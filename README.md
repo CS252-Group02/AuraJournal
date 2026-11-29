@@ -227,7 +227,7 @@ The backend also provides `POST /api/weekly-reflections` for a selected seven-da
 period and a summary with exactly two questions. Successful generation saves the
 result; `GET /api/weekly-reflections/{period_start}` reads it without calling AI.
 The Groq generator returns supporting `source_dates`, saved with the result.
-Run `alembic upgrade head` (revision `0009`) before starting the updated backend;
+Run `alembic upgrade head` (current head `0012`, source dates introduced in `0009`) before starting the updated backend;
 configure `GROQ_API_KEY` to generate nonempty results. Historical reflections
 return `source_dates: null` until regenerated. See
 [weekly reflection integration](docs/weekly-reflections.md).

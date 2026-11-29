@@ -2,7 +2,7 @@
 
 AuraJournal uses PostgreSQL 14+ and Alembic. For local development, create `.venv` and install `src/backend/requirements.txt` manually before running `npm start`; the launcher checks the environment and applies migrations before starting the app. Alembic reads the repository-root `.env`; an exported `DATABASE_URL` takes precedence. Manual Alembic commands below run from `src/backend` with `.venv`'s Python.
 
-The current head is **0008**. The history below lists the schema changes. See [authentication](../authentication.md) for account setup.
+The current head is **0012**. The history below lists the schema changes. See [authentication](../authentication.md) for account setup and the [Week 9 recovery procedure](week-09-data-security.md#d08-migration-seed-va-khoi-phuc) for an empty-target recovery drill.
 
 ## Fresh database
 
@@ -18,7 +18,7 @@ The current revision should be marked `(head)`. Return to the repository root an
 ## Version history
 
 ```text
-<base> → 0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 (head)
+<base> → 0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 (head)
 ```
 
 - `0001_legacy_entries.py`: the initial journal table with integer IDs, content, and creation time.
@@ -28,6 +28,11 @@ The current revision should be marked `(head)`. Return to the repository root an
 - `0005_journal_date.py` adds a required journal day, backfills existing rows using UTC+7 and supplies a database default for new entries.
 - `0006_weekly_reflections.py` stores one summary and two questions per owner and seven-day start date. Deleting the owner cascades to their reflections. Downgrading this revision removes saved reflections.
 - `0007_journal_browse_index.py` replaces the single-column journal owner index with `(user_id, journal_date, created_at, id)`, supporting date range filters and stable browsing order. Downgrade restores the earlier index.
+- `0008_security_limits.py` adds shared request budgets and email/IP login indexes.
+- `0009_reflection_source_dates.py` adds nullable source dates to historical weekly reflections.
+- `0010_pixel_art_jobs.py` adds journal content versions and durable pixel jobs; it does not queue historical entries. Each entry/version pair is unique, with bounded attempts and constrained statuses.
+- `0011_reflection_chat.py` adds owner-scoped conversations and messages, with unique roles per turn/revision.
+- `0012_reflection_chat_journals.py` adds journal-access consent/version fields and citation links that cascade when a source entry or message is deleted.
 
 An empty database runs the complete chain with `python -m alembic upgrade head`. To inspect it, run `python -m alembic history`.
 
