@@ -16,8 +16,25 @@ def test_setup_migrates_empty_database_and_is_repeatable(isolated_engine):
 
 
 def test_query_measurement_rolls_back_synthetic_data(migrated_engine):
-    result = benchmark(migrated_engine, rows=200)
-    assert set(result['plans']) == {'day_lookup', 'month_counts'}
+    result = benchmark(migrated_engine, rows=2000, users=4, repeats=1)
+    assert set(result['plans']) == {'day_lookup', 'month_counts', 'keyword_range',
+                                    'keyword_history', 'keyword_literal', 'keyword_miss'}
+    assert result['verified_counts']['month_counts'] == 29
+    assert result['verified_counts']['day_lookup'] == 1
+    assert result['verified_counts']['keyword_literal'] > 0
+    with Session(migrated_engine) as session:
+        assert session.scalar(select(func.count()).select_from(JournalEntry)) == 0
+
+
+def test_failed_measurement_also_rolls_back_data(migrated_engine, monkeypatch):
+    import pytest
+
+    def fail(*args):
+        raise RuntimeError('forced measurement failure')
+
+    monkeypatch.setattr('scripts.explain_journal_queries.entries_in_range', fail)
+    with pytest.raises(RuntimeError, match='forced'):
+        benchmark(migrated_engine, rows=200)
     with Session(migrated_engine) as session:
         assert session.scalar(select(func.count()).select_from(JournalEntry)) == 0
 
