@@ -46,7 +46,11 @@ function installFixture(f) {
     }
     if (match[2] && method === 'POST') {
       if (control.hold) await new Promise(resolve => { control.release = resolve; });
-      if (control.fail) { const status = control.fail; control.fail = 0; return json({ detail: 'Try again' }, status, { 'Retry-After': '1' }); }
+      if (control.fail) {
+        const { fail: status, failCode: code } = control;
+        control.fail = 0; control.failCode = undefined;
+        return json({ detail: 'Try again', code }, status, { 'Retry-After': '1' });
+      }
       if (control.conflict) { control.conflict = false; detail.chat.revision++; return json({ detail: 'Conversation changed.' }, 409); }
       const existing = detail.turns.find(turn => turn.turn_id === body.turn_id); if (existing) return json(existing);
       const turn = { ...f.turn_responses[control.outcome], turn_id: body.turn_id, message: body.message, revision: ++detail.chat.revision };
@@ -126,6 +130,17 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     assert.equal(cooldownCalls.length, 2);
     assert.equal(cooldownCalls[0], cooldownCalls[1]);
   });
+  await context.test('review rejection asks for rephrasing and preserves the draft', async () => {
+    await evaluate("__chat.fail=502;__chat.failCode='reflection_review_rejected'");
+    await draft('Reflection to rephrase'); await button('Send');
+    await browser.waitFor("document.querySelector('.chat-conversation [role=alert]')?.textContent.includes('Try rephrasing it')");
+    assert.equal(await evaluate("document.querySelector('#chat-draft').value"), 'Reflection to rephrase');
+    assert.equal(await evaluate("__chat.savedFor('Reflection to rephrase')"), 0);
+    const failedId = await evaluate("__chat.calls.filter(c=>c.path.endsWith('/turns')).at(-1).body.turn_id");
+    await draft('Rephrased reflection'); await button('Send'); await waitReply('Rephrased reflection');
+    assert.equal(await evaluate("__chat.savedFor('Rephrased reflection')"), 1);
+    assert.notEqual(await evaluate("__chat.calls.filter(c=>c.path.endsWith('/turns')).at(-1).body.turn_id"), failedId);
+  });
   await context.test('switching chats discards pending results and preserves in-memory drafts', async () => {
     await evaluate('__chat.hold=true'); await draft('Pending in first chat'); await button('Send');
     await browser.waitFor('__chat.release');
@@ -155,8 +170,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     // Clear citations in the server fixture to represent an edited/deleted source.
     await evaluate("__chat.clearSources=true");
     await button('New chat', "document.querySelector('.chat-history')");
-    await browser.waitFor(`location.pathname !== ${JSON.stringify(firstUrl)} && document.querySelector('.chat-journal-access input')`);
-    assert.equal(await evaluate(`document.querySelector('${toggle}').checked`), false);
+    await browser.waitFor(`location.pathname !== ${JSON.stringify(firstUrl)} && document.querySelector('${toggle}')?.checked === false`);
     await click(`.chat-history a[href="${firstUrl}"]`);
     await browser.waitFor(`location.pathname === ${JSON.stringify(firstUrl)} && document.querySelector('#chat-draft')?.value === 'Pending journal reflection' && document.querySelectorAll('.chat-sources a').length === 0`);
     await evaluate("__chat.outcome='reflection';__chat.fail=0"); await draft('No matching journal evidence'); await button('Send'); await waitReply('No matching journal evidence');
