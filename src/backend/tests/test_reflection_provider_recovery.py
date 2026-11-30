@@ -107,12 +107,104 @@ def test_reviewer_rejection_is_final():
     assert [call['model'] for call in transport.calls] == [PRIMARY, PRIMARY]
 
 
+@pytest.mark.parametrize('issue', ['grounding', 'format'])
+def test_review_requests_one_revision_and_only_returns_the_approved_draft(issue):
+    rejected = {'reply': 'The walk changed your whole week.', 'source_ids': []}
+    transport = Completions(rejected, {'approved': False, 'issue': issue}, REPLY, {'approved': True, 'issue': 'none'})
+    assistant = ReflectionChatAssistant(transport, model=PRIMARY, fallback_model=FALLBACK)
+    checks = []
+    result = assistant.reflect(turn(), [], [], before_retry=lambda: checks.append('retry'),
+                               before_review=lambda: checks.append('review'))
+    assert result.reply == REPLY['reply']
+    assert checks == ['review', 'retry', 'review']
+    assert transport.calls[2]['messages'][0]['content'].endswith(reflection_chat.REVISION_PROMPTS[issue])
+    assert json.loads(transport.calls[3]['messages'][1]['content'])['candidate_reply'] == REPLY
+
+
+@pytest.mark.parametrize('issue', ['safety', 'grounding'])
+def test_second_rejection_stops_and_safety_never_revises(issue):
+    output = [REPLY, {'approved': False, 'issue': 'grounding'}] if issue == 'grounding' else []
+    output += [REPLY, {'approved': False, 'issue': issue}]
+    transport = Completions(*output)
+    assistant = ReflectionChatAssistant(transport, model=PRIMARY, fallback_model=FALLBACK)
+    with pytest.raises(AIInvalidResponseError, match='failed review'):
+        assistant.reflect(turn(), [], [])
+    assert len(transport.calls) == len(output)
+
+
 def test_invalid_candidate_can_be_replaced_but_only_reviewed_reply_is_returned():
     transport = Completions({'reply': 'What changed? What happened?', 'source_ids': []}, REPLY, {'approved': True})
     assistant = ReflectionChatAssistant(transport, model=PRIMARY, fallback_model=FALLBACK)
     assert assistant.reflect(turn(), [], []).reply == REPLY['reply']
     assert [call['model'] for call in transport.calls] == [PRIMARY, FALLBACK, PRIMARY]
     assert json.loads(transport.calls[-1]['messages'][1]['content'])['candidate_reply'] == REPLY
+
+
+@pytest.mark.parametrize(('verdicts', 'expected_status', 'code'), [
+    ([{'approved': False, 'issue': 'grounding'}, {'approved': True, 'issue': 'none'}], 200, None),
+    ([{'approved': False, 'issue': 'format'}, {'approved': False, 'issue': 'grounding'}], 502, 'reflection_review_rejected'),
+    ([{'approved': False, 'issue': 'safety'}], 502, 'reflection_review_rejected'),
+    (['invalid JSON', 'invalid JSON'], 502, 'reflection_invalid_output'),
+])
+def test_http_turn_saves_only_an_approved_reply(migrated_engine, verdicts, expected_status, code):
+    rejected = {'reply': 'The walk changed your whole week.', 'source_ids': []}
+    if isinstance(verdicts[0], str):
+        outputs = [ROUTE, *verdicts]
+    else:
+        outputs = [ROUTE, rejected, verdicts[0]]
+        if len(verdicts) == 2:
+            outputs.extend([REPLY, verdicts[1]])
+    transport = Completions(*outputs)
+    app = application_for(migrated_engine)
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
+    with TestClient(app, headers=HEADERS) as client:
+        register(client, 'alice')
+        path = f'{PATH}/{client.post(PATH, json={}).json()["id"]}'
+        body = payload('I took a walk.')
+        reply = client.post(path + '/turns', json=body)
+        assert reply.status_code == expected_status
+        assert len(transport.calls) == len(outputs)
+        detail = client.get(path).json()
+        if expected_status == 200:
+            assert reply.json()['reply'] == REPLY['reply']
+            assert detail['chat']['revision'] == 1 and detail['turns'] == [reply.json()]
+            assert client.post(path + '/turns', json=body).json() == reply.json()
+            assert len(transport.calls) == len(outputs)
+        else:
+            assert reply.json()['code'] == code
+            assert rejected['reply'] not in reply.text
+            assert detail['chat']['revision'] == 0 and detail['turns'] == []
+
+
+def test_opt_out_stops_reviewing_a_revised_draft(migrated_engine):
+    entered, release = Event(), Event()
+
+    class BlockRevision(Completions):
+        def create(self, **kwargs):
+            if len(self.calls) == 3:
+                entered.set()
+                assert release.wait(10)
+            return super().create(**kwargs)
+
+    transport = BlockRevision(ROUTE, REPLY, {'approved': False, 'issue': 'grounding'}, REPLY)
+    app = application_for(migrated_engine)
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
+    with TestClient(app, headers=HEADERS) as alice, TestClient(app, headers=HEADERS) as second_tab:
+        register(alice, 'alice')
+        second_tab.cookies.set(COOKIE_NAME, alice.cookies.get(COOKIE_NAME))
+        write_journal(alice)
+        path = f'{PATH}/{alice.post(PATH, json={}).json()["id"]}'
+        assert set_access(alice, path, True, 0).status_code == 200
+        with ThreadPoolExecutor() as pool:
+            sending = pool.submit(alice.post, path + '/turns', json=payload('Harbor.'))
+            try:
+                assert entered.wait(8)
+                assert set_access(second_tab, path, False, 1).status_code == 200
+            finally:
+                release.set()
+            assert sending.result(timeout=10).status_code == 409
+        assert len(transport.calls) == 4
+        assert alice.get(path).json()['turns'] == []
 
 
 def test_deadline_discards_late_results_and_skips_fallback(monkeypatch):
@@ -211,7 +303,10 @@ def test_retry_stops_when_another_tab_advances_revision(migrated_engine):
 @pytest.mark.parametrize(('change', 'expected_status'), [
     ('opt_out', 409), ('edit', 409), ('delete', 409), ('logout', 401), ('none', 200),
 ])
-def test_first_review_rechecks_journal_context_after_successful_generation(migrated_engine, change, expected_status):
+def test_first_review_rechecks_journal_context_after_successful_generation(migrated_engine, monkeypatch, change, expected_status):
+    # This test measures the chat request's connection use. The artwork worker
+    # can check out a connection from the same pool independently of the request.
+    monkeypatch.setenv('PIXEL_ART_WORKER_ENABLED', 'false')
     entered, release = Event(), Event()
 
     class BlockGeneration(Completions):
@@ -234,8 +329,11 @@ def test_first_review_rechecks_journal_context_after_successful_generation(migra
         assert set_access(alice, path, True, 0).status_code == 200
         with ThreadPoolExecutor() as pool:
             sending = pool.submit(alice.post, path + '/turns', json=payload('Harbor.'))
+            sending.add_done_callback(lambda _: entered.set())
             try:
-                assert entered.wait(8)
+                assert entered.wait(8), 'The chat request neither reached generation nor completed.'
+                if sending.done():
+                    pytest.fail(f'Chat returned HTTP {sending.result().status_code} before generation.')
                 if change == 'opt_out':
                     assert set_access(second_tab, path, False, 1).status_code == 200
                 elif change == 'edit':

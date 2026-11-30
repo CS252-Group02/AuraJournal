@@ -7,6 +7,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session, aliased
@@ -23,7 +24,7 @@ from app.schemas.reflection_chat import (
 from app.services import AIInvalidResponseError, AIServiceNotConfiguredError, AIServiceUnavailableError
 from app.services._groq import AIRateLimitError
 from app.services.journal_retrieval import ReflectionJournalContext, lock_reflection_sources, retrieve_reflection_journals
-from app.services.reflection_chat import REFLECTION_PROVIDER_SECONDS, is_direct_urgent
+from app.services.reflection_chat import REFLECTION_PROVIDER_SECONDS, ReflectionReviewRejected, is_direct_urgent
 from app.services.reflection_support import BOUNDARY_COPY, support_for
 
 router = APIRouter(prefix='/api/reflection-chats', tags=['reflection chats'])
@@ -271,7 +272,16 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
         except AIRateLimitError as error:
             raise HTTPException(429, 'Reflection chat is busy. Please try again later.',
                                 headers={'Retry-After': str(error.retry_after)}) from None
-        except (AIInvalidResponseError, ValidationError, AIServiceNotConfiguredError, AIServiceUnavailableError) as error:
+        except ReflectionReviewRejected:
+            return JSONResponse(status_code=502, content={
+                'code': 'reflection_review_rejected',
+                'detail': 'Couldn’t prepare a reply for this message. Try rephrasing it.',
+            })
+        except (AIInvalidResponseError, ValidationError):
+            return JSONResponse(status_code=502, content={
+                'code': 'reflection_invalid_output', 'detail': 'AI service returned an invalid reflection.',
+            })
+        except (AIServiceNotConfiguredError, AIServiceUnavailableError) as error:
             raise ai_service_error(error, invalid_detail='AI service returned an invalid reflection.',
                                    unavailable_detail='Reflection chat is unavailable. Please try again later.') from None
 

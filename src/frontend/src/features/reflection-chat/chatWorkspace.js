@@ -98,7 +98,9 @@ export function createChatWorkspace(api = chatApi) {
       list();
     } catch (error) {
       if (!task.current()) return;
-      update({ sending: false, pending: null, error: error.message,
+      const message = error.status === 502 && error.code === 'reflection_review_rejected'
+        ? 'Couldn’t prepare a reply for this message. Try rephrasing it.' : error.message;
+      update({ sending: false, pending: null, error: message,
         retryAt: error.status === 429 ? Date.now() + (error.retryAfter ?? 30) * 1000 : 0 });
       if (error.status === 409) {
         update({ needsRefresh: true });
