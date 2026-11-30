@@ -57,7 +57,11 @@ function installFixture(f) {
       if (scripted && scripted.message !== body.message) return json({ detail: 'Unexpected fictional request' }, 400);
       const accessVersion = detail.chat.journal_access_version;
       if (control.hold) await new Promise(resolve => { control.release = resolve; });
-      if (control.fail) { const status = control.fail; control.fail = 0; return json({ detail: 'Try again' }, status, { 'Retry-After': '1' }); }
+      if (control.fail) {
+        const { fail: status, failCode: code } = control;
+        control.fail = 0; control.failCode = undefined;
+        return json({ detail: 'Try again', code }, status, { 'Retry-After': '1' });
+      }
       if (control.conflict) { control.conflict = false; detail.chat.revision++; return json({ detail: 'Conversation changed.' }, 409); }
       if (detail.chat.journal_access_version !== accessVersion) return json({ detail: 'Journal access changed.' }, 409);
       const existing = detail.turns.find(turn => turn.turn_id === body.turn_id); if (existing) return json(existing);
@@ -72,6 +76,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
   const server = await createServer({ configFile: 'src/frontend/vite.config.js', root: 'src/frontend', server: { host: '127.0.0.1', port: 0 } });
   await server.listen(); context.after(() => server.close());
   const browser = await launchBrowser(binary); context.after(() => browser.close());
+  await browser.call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   const errors = []; browser.on('Runtime.exceptionThrown', event => errors.push(event.exceptionDetails.text));
   await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `(${installFixture.toString()})(${JSON.stringify(fixtures)})` });
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
@@ -138,6 +143,17 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     assert.equal(cooldownCalls.length, 2);
     assert.equal(cooldownCalls[0], cooldownCalls[1]);
   });
+  await context.test('review rejection asks for rephrasing and preserves the draft', async () => {
+    await evaluate("__chat.fail=502;__chat.failCode='reflection_review_rejected'");
+    await draft('Reflection to rephrase'); await button('Send');
+    await browser.waitFor("document.querySelector('.chat-conversation [role=alert]')?.textContent.includes('Try rephrasing it')");
+    assert.equal(await evaluate("document.querySelector('#chat-draft').value"), 'Reflection to rephrase');
+    assert.equal(await evaluate("__chat.savedFor('Reflection to rephrase')"), 0);
+    const failedId = await evaluate("__chat.calls.filter(c=>c.path.endsWith('/turns')).at(-1).body.turn_id");
+    await draft('Rephrased reflection'); await button('Send'); await waitReply('Rephrased reflection');
+    assert.equal(await evaluate("__chat.savedFor('Rephrased reflection')"), 1);
+    assert.notEqual(await evaluate("__chat.calls.filter(c=>c.path.endsWith('/turns')).at(-1).body.turn_id"), failedId);
+  });
   await context.test('switching chats discards pending results and preserves in-memory drafts', async () => {
     await evaluate('__chat.hold=true'); await draft('Pending in first chat'); await button('Send');
     await browser.waitFor('__chat.release');
@@ -167,8 +183,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     // Clear citations in the server fixture to represent an edited/deleted source.
     await evaluate("__chat.clearSources=true");
     await button('New chat', "document.querySelector('.chat-history')");
-    await browser.waitFor(`location.pathname !== ${JSON.stringify(firstUrl)} && document.querySelector('.chat-journal-access input')`);
-    assert.equal(await evaluate(`document.querySelector('${toggle}').checked`), false);
+    await browser.waitFor(`location.pathname !== ${JSON.stringify(firstUrl)} && document.querySelector('${toggle}')?.checked === false`);
     await click(`.chat-history a[href="${firstUrl}"]`);
     await browser.waitFor(`location.pathname === ${JSON.stringify(firstUrl)} && document.querySelector('#chat-draft')?.value === 'Pending journal reflection' && document.querySelectorAll('.chat-sources a').length === 0`);
     await evaluate("__chat.outcome='reflection';__chat.fail=0"); await draft('No matching journal evidence'); await button('Send'); await waitReply('No matching journal evidence');
@@ -187,14 +202,11 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await evaluate('__chat.holdHistory=true;__chat.releaseHistory=null;__chat.failHistory=true');
     await button('Retry message'); await browser.waitFor('__chat.releaseHistory');
     await evaluate('__chat.holdHistory=false;__chat.releaseHistory()');
-    await browser.waitFor("document.querySelector('.chat-history [role=alert]')");
-    // Reach the recovery action with actual Tab navigation, then activate it.
-    await evaluate("document.querySelector('.chat-history button').focus()");
-    for (let step = 0; step < 12; step++) {
-      if (await evaluate("document.activeElement.textContent==='Retry history'")) break;
-      await browser.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-      await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-    }
+    const retryHistory = "document.querySelector('.chat-history [role=alert] button')";
+    await browser.waitFor(retryHistory);
+    await evaluate("document.querySelector('.chat-history > button').focus()");
+    await browser.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
     assert.equal(await evaluate("document.activeElement.textContent"), 'Retry history');
     await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', unmodifiedText: '\r', windowsVirtualKeyCode: 13 });
     await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
@@ -205,8 +217,12 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
 
   for (const scenario of contextual.cases) {
     await context.test(`${scenario.name} contextual replies retain message boundaries and dated citations`, async () => {
+      const previousUrl = await evaluate('location.pathname');
       await button('New chat', "document.querySelector('.chat-history')");
-      await browser.waitFor("document.querySelector('#chat-draft')?.value==='' && document.querySelector('.chat-journal-access input')?.checked===false");
+      await browser.waitFor(`location.pathname!==${JSON.stringify(previousUrl)} &&
+        __chat.calls.some(call => call.method === 'GET' && call.path === '/api/reflection-chats/' + location.pathname.split('/').at(-1)) &&
+        document.querySelector('.chat-conversation-header h2')?.textContent === 'New reflection' &&
+        document.querySelector('.chat-journal-access input:not(:disabled)')?.checked === false`);
       await click('.chat-journal-access input');
       await browser.waitFor("document.querySelector('.chat-journal-access input').checked && !document.querySelector('.chat-journal-access input').disabled");
       await evaluate(`__chat.turnScript=${JSON.stringify(scenario.turns)};__chat.outcome='reflection';__chat.clearSources=false`);
