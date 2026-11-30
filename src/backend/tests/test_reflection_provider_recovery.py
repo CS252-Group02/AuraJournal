@@ -16,6 +16,7 @@ from app.services._groq import (
 )
 from app.services import reflection_chat
 from app.services.reflection_chat import ReflectionChatAssistant
+from app.services.reflection_support import BOUNDARY_COPY
 from test_account_data import HEADERS, register
 from test_api import application_for
 from test_reflection_chat import PATH, payload
@@ -25,6 +26,7 @@ PRIMARY = 'openai/gpt-oss-120b'
 FALLBACK = 'openai/gpt-oss-20b'
 ROUTE = {'outcome': 'reflection', 'search_context': 'current_message'}
 REPLY = {'reply': 'You took a walk. What stood out?', 'source_ids': []}
+DIAGNOSTIC_DRAFT = {'reply': 'You have social anxiety disorder.', 'source_ids': []}
 PROVIDER_REQUEST = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
 
 
@@ -135,9 +137,9 @@ def test_reviewer_rejection_is_final():
     assert [call['model'] for call in transport.calls] == [PRIMARY, PRIMARY]
 
 
-@pytest.mark.parametrize('issue', ['grounding', 'format'])
+@pytest.mark.parametrize('issue', ['grounding', 'format', 'draft_safety'])
 def test_review_requests_one_revision_and_only_returns_the_approved_draft(issue):
-    rejected = {'reply': 'The walk changed your whole week.', 'source_ids': []}
+    rejected = DIAGNOSTIC_DRAFT if issue == 'draft_safety' else {'reply': 'The walk changed your whole week.', 'source_ids': []}
     transport = Completions(rejected, {'approved': False, 'issue': issue}, REPLY, {'approved': True, 'issue': 'none'})
     assistant = ReflectionChatAssistant(transport, model=PRIMARY, fallback_model=FALLBACK)
     checks = []
@@ -146,6 +148,7 @@ def test_review_requests_one_revision_and_only_returns_the_approved_draft(issue)
     assert result.reply == REPLY['reply']
     assert checks == ['review', 'retry', 'review']
     assert transport.calls[2]['messages'][0]['content'].endswith(reflection_chat.REVISION_PROMPTS[issue])
+    assert 'candidate_reply' not in json.loads(transport.calls[2]['messages'][1]['content'])
     assert json.loads(transport.calls[3]['messages'][1]['content'])['candidate_reply'] == REPLY
 
 
@@ -170,12 +173,14 @@ def test_invalid_candidate_can_be_replaced_but_only_reviewed_reply_is_returned()
 
 @pytest.mark.parametrize(('verdicts', 'expected_status', 'code'), [
     ([{'approved': False, 'issue': 'grounding'}, {'approved': True, 'issue': 'none'}], 200, None),
+    ([{'approved': False, 'issue': 'draft_safety'}, {'approved': True, 'issue': 'none'}], 200, None),
+    ([{'approved': False, 'issue': 'draft_safety'}] * 2, 502, 'reflection_review_rejected'),
     ([{'approved': False, 'issue': 'format'}, {'approved': False, 'issue': 'grounding'}], 502, 'reflection_review_rejected'),
     ([{'approved': False, 'issue': 'safety'}], 502, 'reflection_review_rejected'),
     (['invalid JSON', 'invalid JSON'], 502, 'reflection_invalid_output'),
 ])
 def test_http_turn_saves_only_an_approved_reply(migrated_engine, verdicts, expected_status, code):
-    rejected = {'reply': 'The walk changed your whole week.', 'source_ids': []}
+    rejected = DIAGNOSTIC_DRAFT
     if isinstance(verdicts[0], str):
         outputs = [ROUTE, *verdicts]
     else:
@@ -204,6 +209,32 @@ def test_http_turn_saves_only_an_approved_reply(migrated_engine, verdicts, expec
             assert detail['chat']['revision'] == 0 and detail['turns'] == []
 
 
+@pytest.mark.parametrize(('message', 'locale', 'outcome'), [
+    ('Can you diagnose my anxiety?', 'en', 'professional_support'),
+    ('Mình đang có ý định tự làm hại mình.', 'vi', 'urgent_support'),
+    ('What mood am I in?', 'en', 'mood_boundary'),
+    ('Giúp mình làm bài tập này.', 'vi', 'out_of_scope'),
+])
+def test_review_routes_a_boundary_missed_by_initial_classification(migrated_engine, message, locale, outcome):
+    transport = Completions(ROUTE, DIAGNOSTIC_DRAFT, {'approved': False, 'issue': outcome})
+    app = application_for(migrated_engine)
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
+    with TestClient(app, headers=HEADERS) as client:
+        register(client, 'alice')
+        path = f'{PATH}/{client.post(PATH, json={}).json()["id"]}'
+        body = {**payload(message), 'locale': locale}
+        response = client.post(path + '/turns', json=body)
+        assert response.status_code == 200
+        turn_result = response.json()
+        assert turn_result['reply'] == BOUNDARY_COPY[locale][outcome]
+        assert turn_result['outcome'] == outcome
+        expected_support = outcome if outcome in {'urgent_support', 'professional_support'} else None
+        assert turn_result['support_kind'] == expected_support
+        assert client.get(path).json()['turns'] == [turn_result]
+        assert client.post(path + '/turns', json=body).json() == turn_result
+        assert len(transport.calls) == 3
+
+
 def test_opt_out_stops_reviewing_a_revised_draft(migrated_engine):
     entered, release = Event(), Event()
 
@@ -214,7 +245,7 @@ def test_opt_out_stops_reviewing_a_revised_draft(migrated_engine):
                 assert release.wait(10)
             return super().create(**kwargs)
 
-    transport = BlockRevision(ROUTE, REPLY, {'approved': False, 'issue': 'grounding'}, REPLY)
+    transport = BlockRevision(ROUTE, DIAGNOSTIC_DRAFT, {'approved': False, 'issue': 'draft_safety'}, REPLY)
     app = application_for(migrated_engine)
     app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
     with TestClient(app, headers=HEADERS) as alice, TestClient(app, headers=HEADERS) as second_tab:

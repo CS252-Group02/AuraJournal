@@ -6,7 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Locale = Literal['en', 'vi']
 SupportKind = Literal['urgent_support', 'professional_support']
-Outcome = Literal['urgent_support', 'professional_support', 'mood_boundary', 'out_of_scope', 'reflection']
+BoundaryOutcome = Literal[SupportKind, 'mood_boundary', 'out_of_scope']
+Outcome = Literal[BoundaryOutcome, 'reflection']
 
 
 class ReflectionTurnRequest(BaseModel):

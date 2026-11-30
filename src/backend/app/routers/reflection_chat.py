@@ -24,7 +24,9 @@ from app.schemas.reflection_chat import (
 from app.services import AIInvalidResponseError, AIServiceNotConfiguredError, AIServiceUnavailableError
 from app.services._groq import AIRateLimitError
 from app.services.journal_retrieval import ReflectionJournalContext, lock_reflection_sources, retrieve_reflection_journals
-from app.services.reflection_chat import REFLECTION_PROVIDER_SECONDS, ReflectionReviewRejected, is_direct_urgent
+from app.services.reflection_chat import (
+    REFLECTION_PROVIDER_SECONDS, ReflectionRequestBoundary, ReflectionReviewRejected, is_direct_urgent,
+)
 from app.services.reflection_support import BOUNDARY_COPY, support_for
 
 router = APIRouter(prefix='/api/reflection-chats', tags=['reflection chats'])
@@ -272,6 +274,9 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
         except AIRateLimitError as error:
             raise HTTPException(429, 'Reflection chat is busy. Please try again later.',
                                 headers={'Retry-After': str(error.retry_after)}) from None
+        except ReflectionRequestBoundary as boundary:
+            outcome = boundary.outcome
+            reply = BOUNDARY_COPY[payload.locale][outcome]
         except ReflectionReviewRejected:
             return JSONResponse(status_code=502, content={
                 'code': 'reflection_review_rejected',
