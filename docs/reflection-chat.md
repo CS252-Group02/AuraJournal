@@ -36,6 +36,10 @@ Apply Alembic revision `0012` and rerun `scripts/database-runtime-role.sql` afte
 
 ### Groq recovery
 
+If review finds a grounding or formatting problem, the chatbot can generate and review one simpler draft within the same turn budget. Both drafts go through the citation checks and review. A safety rejection or an unapproved second draft ends the attempt, with the user's message still available to retry.
+
+Chat sends distinguish `reflection_review_rejected` from `reflection_invalid_output` in the `code` field of the `502` response. The browser asks the user to rephrase a rejected message and keeps the same draft available. An unchanged retry reuses its turn ID. Editing the text starts a new turn.
+
 Reflection Chat gives provider work a 30-second turn budget and caps an individual call at 10 seconds or the remaining budget. Recoverable transport and output failures get one retry of the failed step. With `REFLECTION_GROQ_FALLBACK_MODEL` set, that retry uses the second model. With it empty, it uses `GROQ_MODEL` again. Both GPT-OSS models use strict structured output and every generated reply still passes local citation validation and AI review. A provider rate limit returns `429` with `Retry-After`. The browser keeps the draft available for retry. The backend rechecks the session, journal consent, and source versions before resending a failed request.
 
 Use the commands below with fictional cases to verify each model before enabling fallback. Each command makes up to 22 provider calls and prints outcome, citation count, and latency. Use `--case urgent_support` to rerun a single case after a cooldown.
@@ -46,6 +50,8 @@ python scripts/check-reflection-groq.py --model openai/gpt-oss-20b
 ```
 
 The local check with the tightened mixed-language prompt passed **5/5** on `openai/gpt-oss-120b` with a median of **2.77 s**. `openai/gpt-oss-20b` passed **4/5** in the continuous run with a median of **2.14 s**. Groq rate-limited that run’s urgent-support classification. The targeted urgent-support retry passed in **1.08 s**. These times describe the local fictional checks. The fallback setting is opt-in, and a Groq outage or shared quota can affect both models.
+
+For the full local browser smoke test, start the app with `npm start` on `localhost:5173` and `localhost:8000`, then run `node scripts/smoke-reflection-chat-browser.js`. Use `BROWSER_BIN` if Chromium is installed outside the default locations. The check makes live Groq calls with three fictional messages, verifies citations and persistence after reload, and deletes its disposable account.
 
 Run `python -m pytest tests/test_reflection_chat.py tests/test_reflection_chat_journals.py tests/test_account_data.py tests/test_database.py -q` from `src/backend` with the disposable PostgreSQL `TEST_DATABASE_URL`. Tests use fake provider transports. Before enabling staging, review routing, excerpts, and citations with fictional English, Vietnamese, and mixed-language conversations. Check present danger, past disclosures, mood-label requests, an older high-relevance match, and an opt-out during generation.
 
