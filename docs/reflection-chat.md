@@ -36,7 +36,7 @@ Apply Alembic revision `0012` and rerun `scripts/database-runtime-role.sql` afte
 
 ### Groq recovery
 
-If review finds a grounding or formatting problem, the chatbot can generate and review one simpler draft within the same turn budget. Both drafts go through the citation checks and review. A safety rejection or an unapproved second draft ends the attempt, with the user's message still available to retry.
+If review finds that a safe reflection request received an unsafe, ungrounded, or poorly formatted draft, the chatbot can generate and review one simpler reply within the same turn budget. If review identifies a request that needs support or a scope boundary, the API saves the corresponding localized response. An uncertain safety verdict or a second draft rejection ends the attempt, with the user's message still available to retry.
 
 Chat sends distinguish `reflection_review_rejected` from `reflection_invalid_output` in the `code` field of the `502` response. The browser asks the user to rephrase a rejected message and keeps the same draft available. An unchanged retry reuses its turn ID. Editing the text starts a new turn.
 
