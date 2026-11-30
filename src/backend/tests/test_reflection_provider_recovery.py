@@ -303,7 +303,10 @@ def test_retry_stops_when_another_tab_advances_revision(migrated_engine):
 @pytest.mark.parametrize(('change', 'expected_status'), [
     ('opt_out', 409), ('edit', 409), ('delete', 409), ('logout', 401), ('none', 200),
 ])
-def test_first_review_rechecks_journal_context_after_successful_generation(migrated_engine, change, expected_status):
+def test_first_review_rechecks_journal_context_after_successful_generation(migrated_engine, monkeypatch, change, expected_status):
+    # This test measures the chat request's connection use. The artwork worker
+    # can check out a connection from the same pool independently of the request.
+    monkeypatch.setenv('PIXEL_ART_WORKER_ENABLED', 'false')
     entered, release = Event(), Event()
 
     class BlockGeneration(Completions):
@@ -326,8 +329,11 @@ def test_first_review_rechecks_journal_context_after_successful_generation(migra
         assert set_access(alice, path, True, 0).status_code == 200
         with ThreadPoolExecutor() as pool:
             sending = pool.submit(alice.post, path + '/turns', json=payload('Harbor.'))
+            sending.add_done_callback(lambda _: entered.set())
             try:
-                assert entered.wait(8)
+                assert entered.wait(8), 'The chat request neither reached generation nor completed.'
+                if sending.done():
+                    pytest.fail(f'Chat returned HTTP {sending.result().status_code} before generation.')
                 if change == 'opt_out':
                     assert set_access(second_tab, path, False, 1).status_code == 200
                 elif change == 'edit':
