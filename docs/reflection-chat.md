@@ -20,6 +20,8 @@ Render `reply` as plain text. The five outcomes are `reflection`, `mood_boundary
 
 Retry a network error with the original `turn_id` and message. A completed turn is replayed without another provider call, with its currently valid citations. On `409`, refresh the conversation and keep the draft. A stale consent change also requires the current `journal_access_version` before trying again. Honor `Retry-After` on `429`. Show the safe server error for `502` or `503` and retain the draft for retry. A `404` covers a missing chat and any chat that belongs to another account. The [JSON fixtures](fixtures/reflection-chat.json) include the successful response shapes, safety outcomes, and errors for development mocks.
 
+Off-topic requests receive a short, reviewed redirect back to reflection. Redirect generation and review use the latest user message, locale, and scope reason. A rejected redirect or provider failure uses a localized boundary reply. A standalone number asks for clarification without starting a journal search.
+
 ## Journal access and citations
 
 With **Use my journals** enabled, ask about a saved topic or ask “What did I do last week?” to recap the previous Monday through Sunday. The turn request may include the browser’s IANA timezone and defaults to UTC. Topic lookups can match common variants such as “run” and “running” or “noodles” and “mì”. When the lookup finds entries, the answer cites them. “Did I say [phrase]?” checks recent user messages from the current chat.

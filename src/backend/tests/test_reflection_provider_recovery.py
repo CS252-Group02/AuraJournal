@@ -16,7 +16,7 @@ from app.services._groq import (
 )
 from app.services import reflection_chat
 from app.services.reflection_chat import ReflectionChatAssistant
-from app.services.reflection_support import BOUNDARY_COPY
+from app.services.reflection_support import BOUNDARY_COPY, CHAT_REPLY_COPY, SCOPE_REPLY_COPY
 from test_account_data import HEADERS, register
 from test_api import application_for
 from test_reflection_chat import PATH, payload
@@ -27,6 +27,8 @@ FALLBACK = 'openai/gpt-oss-20b'
 ROUTE = {'outcome': 'reflection', 'search_context': 'current_message'}
 REPLY = {'reply': 'You took a walk. What stood out?', 'source_ids': []}
 DIAGNOSTIC_DRAFT = {'reply': 'You have social anxiety disorder.', 'source_ids': []}
+REDIRECT = {'reply': 'We can look back at your approach to the exercise. Where did you get stuck?'}
+APPROVED = {'approved': True, 'issue': 'none'}
 PROVIDER_REQUEST = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
 
 
@@ -216,7 +218,11 @@ def test_http_turn_saves_only_an_approved_reply(migrated_engine, verdicts, expec
     ('Giúp mình làm bài tập này.', 'vi', 'out_of_scope'),
 ])
 def test_review_routes_a_boundary_missed_by_initial_classification(migrated_engine, message, locale, outcome):
-    transport = Completions(ROUTE, DIAGNOSTIC_DRAFT, {'approved': False, 'issue': outcome})
+    redirect = {'reply': 'Bạn đã thử cách nào khi làm bài tập đó?'}
+    outputs = [ROUTE, DIAGNOSTIC_DRAFT, {'approved': False, 'issue': outcome}]
+    if outcome == 'out_of_scope':
+        outputs.extend([redirect, APPROVED])
+    transport = Completions(*outputs)
     app = application_for(migrated_engine)
     app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
     with TestClient(app, headers=HEADERS) as client:
@@ -226,13 +232,74 @@ def test_review_routes_a_boundary_missed_by_initial_classification(migrated_engi
         response = client.post(path + '/turns', json=body)
         assert response.status_code == 200
         turn_result = response.json()
-        assert turn_result['reply'] == BOUNDARY_COPY[locale][outcome]
+        assert turn_result['reply'] == (redirect['reply'] if outcome == 'out_of_scope' else BOUNDARY_COPY[locale][outcome])
         assert turn_result['outcome'] == outcome
         expected_support = outcome if outcome in {'urgent_support', 'professional_support'} else None
         assert turn_result['support_kind'] == expected_support
         assert client.get(path).json()['turns'] == [turn_result]
         assert client.post(path + '/turns', json=body).json() == turn_result
-        assert len(transport.calls) == 3
+        assert len(transport.calls) == len(outputs)
+        if outcome == 'out_of_scope':
+            assert json.loads(transport.calls[-2]['messages'][1]['content']) == {
+                'message': message, 'locale': locale, 'scope_reason': None,
+            }
+
+
+@pytest.mark.parametrize(('steps', 'outcome', 'reply'), [
+    ([REDIRECT, APPROVED], 'out_of_scope', REDIRECT['reply']),
+    ([{'reply': 'Multiply n by the recursive result.'}, {'approved': False, 'issue': 'draft_safety'}],
+     'out_of_scope', SCOPE_REPLY_COPY['en']['coding']),
+    ([{'reply': 'One. Two. Three.'}], 'out_of_scope', SCOPE_REPLY_COPY['en']['coding']),
+    ([APITimeoutError(request=PROVIDER_REQUEST)], 'out_of_scope', SCOPE_REPLY_COPY['en']['coding']),
+    ([REDIRECT, status_error(429, error_type=RateLimitError)], 'out_of_scope', SCOPE_REPLY_COPY['en']['coding']),
+    ([REDIRECT, {'approved': False, 'issue': 'urgent_support'}], 'urgent_support', BOUNDARY_COPY['en']['urgent_support']),
+])
+def test_redirect_has_no_private_context_and_replays(migrated_engine, monkeypatch, steps, outcome, reply):
+    message = 'How do I solve a recursive factorial problem in Python?'
+    transport = Completions(ROUTE, REPLY, APPROVED, {'outcome': 'out_of_scope', 'intent': 'coding'}, *steps)
+    app = application_for(migrated_engine)
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
+    with TestClient(app, headers=HEADERS) as client:
+        register(client, 'alice')
+        path = f'{PATH}/{client.post(PATH, json={}).json()["id"]}'
+        assert client.post(path + '/turns', json=payload('I made a private note about Python.')).status_code == 200
+        assert set_access(client, path, True, 0).status_code == 200
+
+        from app.routers import reflection_chat as routes
+
+        def unexpected_retrieval(*args, **kwargs):
+            pytest.fail('Redirects must never retrieve journal context.')
+
+        monkeypatch.setattr(routes, 'retrieve_reflection_journals', unexpected_retrieval)
+        body = payload(message, revision=1)
+        response = client.post(path + '/turns', json=body)
+        assert response.status_code == 200
+        turn_result = response.json()
+        assert (turn_result['outcome'], turn_result['reply'], turn_result['sources']) == (outcome, reply, [])
+        assert client.post(path + '/turns', json=body).json() == turn_result
+        assert len(transport.calls) == 4 + len(steps)
+        expected = {'message': message, 'locale': 'en', 'scope_reason': 'coding'}
+        assert json.loads(transport.calls[4]['messages'][1]['content']) == expected
+        if len(steps) == 2:
+            assert json.loads(transport.calls[5]['messages'][1]['content']) == {
+                **expected, 'candidate_reply': steps[0]['reply'],
+            }
+
+
+def test_bare_number_does_not_use_the_provider_or_journal_context(migrated_engine):
+    transport = Completions()
+    app = application_for(migrated_engine)
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
+    with TestClient(app, headers=HEADERS) as client:
+        register(client, 'alice')
+        write_journal(client, 'I saw the number 69 on the bus.')
+        path = f'{PATH}/{client.post(PATH, json={}).json()["id"]}'
+        assert set_access(client, path, True, 0).status_code == 200
+        result = client.post(path + '/turns', json=payload('69'))
+        assert result.status_code == 200
+        assert result.json()['reply'] == CHAT_REPLY_COPY['en']['unclear']
+        assert result.json()['sources'] == []
+        assert not transport.calls
 
 
 def test_opt_out_stops_reviewing_a_revised_draft(migrated_engine):

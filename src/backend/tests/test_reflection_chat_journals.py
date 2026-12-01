@@ -36,6 +36,9 @@ class JournalAssistant:
         self.generated.append((history, sources))
         return GeneratedReflection(reply=REPLY, source_ids=[UUID(sources[0]['id'])] if sources else [])
 
+    def redirect(self, request, scope_reason, **_):
+        return None
+
 
 @pytest.fixture
 def application(migrated_engine):
