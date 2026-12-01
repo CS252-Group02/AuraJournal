@@ -2,9 +2,11 @@ from base64 import urlsafe_b64decode, urlsafe_b64encode
 from binascii import Error as Base64Error
 from collections import defaultdict
 from datetime import datetime
+import re
 from time import monotonic
 from typing import Annotated
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -23,11 +25,14 @@ from app.schemas.reflection_chat import (
 )
 from app.services import AIInvalidResponseError, AIServiceNotConfiguredError, AIServiceUnavailableError
 from app.services._groq import AIRateLimitError
-from app.services.journal_retrieval import ReflectionJournalContext, lock_reflection_sources, retrieve_reflection_journals
+from app.services.journal_retrieval import (
+    DATE_PATTERN, ReflectionJournalContext, fold_text, lock_reflection_sources, previous_calendar_week,
+    retrieve_reflection_journals,
+)
 from app.services.reflection_chat import (
     REFLECTION_PROVIDER_SECONDS, ReflectionRequestBoundary, ReflectionReviewRejected, is_direct_urgent,
 )
-from app.services.reflection_support import BOUNDARY_COPY, support_for
+from app.services.reflection_support import BOUNDARY_COPY, CHAT_REPLY_COPY, support_for
 
 router = APIRouter(prefix='/api/reflection-chats', tags=['reflection chats'])
 CHAT_PAGE = 20
@@ -117,6 +122,12 @@ def prompt_history(session: Session, chat: ReflectionChat, *, include_grounded: 
         turns.append({'message': user.text, 'reply': assistant.text})
         used_journals |= assistant.journal_context_used
     return turns[::-1], used_journals
+
+
+def contains_phrase(text: str, phrase: str) -> bool:
+    folded = ' '.join(fold_text(text).split())
+    query = ' '.join(fold_text(phrase).split())
+    return bool(query and re.search(rf'(?<!\w){re.escape(query)}(?!\w)', folded))
 
 
 def completed_turn(session: Session, owner: UUID, chat_id: UUID, payload: ReflectionTurnRequest
@@ -241,6 +252,11 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
         reply = BOUNDARY_COPY[payload.locale][outcome]
     else:
         history, _ = prompt_history(session, chat)
+        if use_journals and re.fullmatch(r'[?？]+', payload.message):
+            # Use the preceding user question without exposing its grounded reply.
+            latest = recent_messages(session, chat, 1)
+            if latest:
+                history = [{'message': latest[0][0].text, 'reply': ''}]
         consume_ai_budget(request, user, session)
         session.rollback()
         assistant = request.app.state.reflection_chat_assistant
@@ -248,7 +264,22 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
         try:
             decision = assistant.classify(payload, history, deadline=deadline, before_retry=recheck_provider_context)
             outcome = decision.outcome
-            if outcome == 'reflection':
+            copy = CHAT_REPLY_COPY[payload.locale]
+            if outcome != 'reflection':
+                reply = BOUNDARY_COPY[payload.locale][outcome]
+            elif decision.intent in {'greeting', 'dismissive'}:
+                reply = copy[decision.intent]
+            elif decision.intent == 'chat_recall':
+                history, _ = prompt_history(session, chat, include_grounded=True)
+                if not contains_phrase(payload.message, decision.reference):
+                    reply = copy['recall_clarify']
+                else:
+                    found = any(contains_phrase(turn['message'], decision.reference) for turn in history)
+                    reply = copy['recall_found' if found else 'recall_empty']
+            elif decision.intent == 'journal_lookup' and not use_journals:
+                reply = copy['journal_disabled']
+            else:
+                journal_query = None
                 if use_journals:
                     revalidate_session_owner(request, session, owner)
                     # Serialize the short retrieval with consent changes. Never
@@ -262,15 +293,28 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
                     history, used_history = prompt_history(session, chat, include_grounded=True)
                     previous_message = (history[-1]['message']
                                         if decision.search_context == 'previous_user_message' and history else None)
-                    context = retrieve_reflection_journals(session, owner, payload.message,
-                                                           previous_user_message=previous_message)
+                    if decision.intent == 'journal_lookup':
+                        journal_query = previous_message or payload.message
+                        topic = decision.reference if contains_phrase(journal_query, decision.reference) else ''
+                        today = utcnow().astimezone(ZoneInfo(payload.timezone)).date()
+                        last_week = previous_calendar_week(journal_query, today)
+                        if topic or last_week or DATE_PATTERN.search(journal_query):
+                            context = retrieve_reflection_journals(session, owner, journal_query,
+                                                                   topic=topic, last_week=last_week)
+                            reply = copy['journal_empty']
+                        else:
+                            reply = copy['journal_clarify']
+                    else:
+                        context = retrieve_reflection_journals(session, owner, payload.message,
+                                                               previous_user_message=previous_message)
                     session.rollback()
-                result = assistant.reflect(payload, history, context.sources, deadline=deadline,
-                                           before_retry=recheck_provider_context,
-                                           before_review=recheck_provider_context)
-                reply, cited_ids = result.reply, result.source_ids
-            else:
-                reply = BOUNDARY_COPY[payload.locale][outcome]
+                if journal_query is None or context.sources:
+                    result = assistant.reflect(payload, history, context.sources, deadline=deadline,
+                                               before_retry=recheck_provider_context,
+                                               before_review=recheck_provider_context, journal_query=journal_query)
+                    reply, cited_ids = result.reply, result.source_ids
+                    if journal_query is not None and context.limited:
+                        reply = f"{reply}\n\n{copy['journal_limited']}"
         except AIRateLimitError as error:
             raise HTTPException(429, 'Reflection chat is busy. Please try again later.',
                                 headers={'Retry-After': str(error.retry_after)}) from None

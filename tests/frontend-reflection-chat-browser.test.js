@@ -128,6 +128,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await evaluate('__chat.fail=503'); await draft('Retry my reflection'); await button('Send');
     await browser.waitFor("document.querySelector('[role=alert]')"); await button('Retry message'); await waitReply('Retry my reflection');
     assert.equal(await evaluate("{const calls=__chat.calls.filter(c=>c.path.endsWith('/turns'));calls.at(-1).body.turn_id===calls.at(-2).body.turn_id}"), true);
+    assert.equal(await evaluate("{const calls=__chat.calls.filter(c=>c.path.endsWith('/turns'));calls.at(-1).body.timezone===calls.at(-2).body.timezone}"), true);
     await evaluate('__chat.conflict=true'); await draft('Concurrent reflection'); await button('Send');
     await browser.waitFor("document.body.innerText.includes('Review the latest messages')");
     assert.equal(await evaluate("document.querySelector('#chat-draft').value"), 'Concurrent reflection');
@@ -158,7 +159,9 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await evaluate('__chat.hold=true'); await draft('Pending in first chat'); await button('Send');
     await browser.waitFor('__chat.release');
     await button('New chat', "document.querySelector('.chat-history')");
-    await browser.waitFor(`location.pathname !== ${JSON.stringify(firstUrl)} && document.querySelector('#chat-draft')`);
+    await browser.waitFor(`location.pathname !== ${JSON.stringify(firstUrl)} &&
+      document.querySelector('.chat-history a[aria-current=page]')?.getAttribute('href') === location.pathname &&
+      document.querySelector('#chat-draft')`);
     await evaluate('__chat.hold=false;__chat.release()');
     await browser.waitFor("document.querySelector('.chat-messages')");
     assert.equal(await evaluate("document.querySelector('.chat-messages').innerText.includes('Pending in first chat')"), false);
@@ -183,7 +186,9 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     // Clear citations in the server fixture to represent an edited/deleted source.
     await evaluate("__chat.clearSources=true");
     await button('New chat', "document.querySelector('.chat-history')");
-    await browser.waitFor(`location.pathname !== ${JSON.stringify(firstUrl)} && document.querySelector('${toggle}')?.checked === false`);
+    await browser.waitFor(`location.pathname !== ${JSON.stringify(firstUrl)} &&
+      document.querySelector('.chat-history a[aria-current=page]')?.getAttribute('href') === location.pathname &&
+      document.querySelector('${toggle}')?.checked === false`);
     await click(`.chat-history a[href="${firstUrl}"]`);
     await browser.waitFor(`location.pathname === ${JSON.stringify(firstUrl)} && document.querySelector('#chat-draft')?.value === 'Pending journal reflection' && document.querySelectorAll('.chat-sources a').length === 0`);
     await evaluate("__chat.outcome='reflection';__chat.fail=0"); await draft('No matching journal evidence'); await button('Send'); await waitReply('No matching journal evidence');
@@ -232,7 +237,8 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
         await draft(turn.message); await button('Send'); await waitReply(turn.reply);
         await browser.waitFor("document.querySelector('#chat-draft')?.value===''");
         const request = await evaluate("__chat.calls.filter(call=>call.path.endsWith('/turns')).at(-1)");
-        assert.deepEqual(Object.keys(request.body).sort(), ['expected_revision', 'locale', 'message', 'turn_id']);
+        assert.deepEqual(Object.keys(request.body).sort(), ['expected_revision', 'locale', 'message', 'timezone', 'turn_id']);
+        assert.equal(request.body.timezone, await evaluate('Intl.DateTimeFormat().resolvedOptions().timeZone'));
         assert.equal(request.body.message, turn.message);
         assert.equal(request.body.locale, scenario.locale);
         assert.equal(request.body.expected_revision, revision);

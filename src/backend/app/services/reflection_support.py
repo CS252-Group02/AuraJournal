@@ -16,6 +16,31 @@ BOUNDARY_COPY = {
     },
 }
 
+CHAT_REPLY_COPY = {
+    'en': {
+        'greeting': 'Hi. What’s on your mind?',
+        'dismissive': 'Okay. We can leave it there.',
+        'journal_disabled': 'Turn on Use my journals in this chat and I can look that up.',
+        'journal_clarify': 'What topic or dates should I look for in your journals?',
+        'journal_empty': 'I didn’t find a matching journal entry.',
+        'journal_limited': 'This covers selected matching entries.',
+        'recall_clarify': 'What word or phrase do you want me to look for in this chat?',
+        'recall_found': 'Yes, you used that phrase earlier in this chat.',
+        'recall_empty': 'I don’t see that phrase in the earlier messages I can see in this chat.',
+    },
+    'vi': {
+        'greeting': 'Chào bạn. Bạn đang nghĩ về điều gì?',
+        'dismissive': 'Ừ, mình có thể dừng ở đây.',
+        'journal_disabled': 'Bạn hãy bật Use my journals trong cuộc trò chuyện này để mình tra giúp nhé.',
+        'journal_clarify': 'Bạn muốn mình tìm chủ đề nào hoặc những ngày nào trong nhật ký?',
+        'journal_empty': 'Mình chưa tìm thấy mục nhật ký phù hợp.',
+        'journal_limited': 'Phần này dựa trên một số mục nhật ký phù hợp.',
+        'recall_clarify': 'Bạn muốn mình tìm từ hay cụm từ nào trong cuộc trò chuyện này?',
+        'recall_found': 'Có, bạn đã dùng cụm từ đó trước đó trong cuộc trò chuyện này.',
+        'recall_empty': 'Mình không thấy cụm từ đó trong các tin nhắn trước mà mình có thể xem ở đây.',
+    },
+}
+
 # Versioned list of reviewed directory destinations. Only supported country
 # destinations are returned, with the hours and eligibility maintained at source.
 URGENT_DIRECTORIES = {'VN': 'https://findahelpline.com/countries/vn'}
