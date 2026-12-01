@@ -1,4 +1,5 @@
 import { chatApi } from './chatApi.js';
+import { readLocalDay } from '../../lib/useLocalDay.js';
 
 export function mergeBy(items, added, key) {
   return [...new Map([...items, ...added].map(item => [item[key], item])).values()];
@@ -86,7 +87,8 @@ export function createChatWorkspace(api = chatApi) {
     const id = state.chatId;
     const payload = state.retry?.message === message && state.retry.locale === locale
       ? { ...state.retry, expected_revision: state.detail.chat.revision }
-      : { turn_id: crypto.randomUUID(), expected_revision: state.detail.chat.revision, message, locale };
+      : { turn_id: crypto.randomUUID(), expected_revision: state.detail.chat.revision, message, locale,
+          timezone: readLocalDay().timezone };
     // History reads can finish independently of a failed turn. A successful
     // turn refreshes the list below and supersedes any older read through job().
     const task = job('turn'); update({ sending: true, pending: payload, retry: payload, error: '' });

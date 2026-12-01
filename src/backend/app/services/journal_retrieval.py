@@ -1,6 +1,6 @@
 """Local, bounded, owner-scoped lexical retrieval. No external service calls."""
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 import json
 import re
 import unicodedata
@@ -25,6 +25,8 @@ qua nhat ky xin hay ke lai biet the nao lam toi cung nhieu rat
 DATE_PATTERN = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 DATE_RANGE_PATTERN = re.compile(r"\b(\d{4}-\d{2}-\d{2})\s+(?:to|đến)\s+(\d{4}-\d{2}-\d{2})\b", re.IGNORECASE)
 WORD_PATTERN = re.compile(r"[^\W_]+", re.UNICODE)
+LAST_WEEK_PATTERN = re.compile(r'\b(?:last week|tuan truoc)\b')
+TOPIC_VARIANTS = (('run', 'ran', 'running', 'runs'), ('noodle', 'noodles', 'mi'))
 
 
 def fold_text(text: str) -> str:
@@ -58,6 +60,7 @@ class RetrievedJournals:
 class ReflectionJournalContext:
     sources: list[JournalQASource]
     versions: dict[UUID, tuple[date, int]]
+    limited: bool = False
 
 
 def _excerpt(content: str, terms: list[str], maximum: int) -> str:
@@ -79,15 +82,19 @@ def _excerpt(content: str, terms: list[str], maximum: int) -> str:
     return content[start:start + maximum].strip()
 
 
-def _lexical_matches(question: str):
+def _lexical_matches(question: str, *, topic_lookup: bool = False):
     terms = list(dict.fromkeys(word for word in WORD_PATTERN.findall(fold_text(DATE_PATTERN.sub(" ", question)))
                                if len(word) > 1 and word not in STOP_WORDS))[:12]
     folded = func.lower(func.translate(JournalEntry.content, FOLD_FROM, FOLD_TO))
-    conditions = [folded.op("~")(r"(^|[^[:alnum:]])" + re.escape(term) + r"([^[:alnum:]]|$)") for term in terms]
+    aliases = {term: group for group in TOPIC_VARIANTS for term in group} if topic_lookup else {}
+    groups = list(dict.fromkeys(aliases.get(term, (term,)) for term in terms))
+    conditions = [folded.op("~")(r"(^|[^[:alnum:]])(" + "|".join(map(re.escape, group))
+                                 + r")([^[:alnum:]]|$)") for group in groups]
+    excerpt_terms = list(dict.fromkeys(term for group in groups for term in group))
     ordering = [JournalEntry.journal_date.desc(), JournalEntry.created_at.desc(), JournalEntry.id.desc()]
     if conditions:
         ordering.insert(0, sum(case((condition, 1), else_=0) for condition in conditions).desc())
-    return terms, conditions, ordering
+    return excerpt_terms, conditions, ordering
 
 
 def _bounded_excerpts(rows, terms: list[str], question: str):
@@ -126,7 +133,8 @@ def retrieve_journals(session: Session, user_id: UUID, question: str) -> Retriev
 
 
 def retrieve_reflection_journals(session: Session, owner: UUID, message: str, *,
-                                previous_user_message: str | None = None) -> ReflectionJournalContext:
+                                previous_user_message: str | None = None, topic: str | None = None,
+                                last_week: tuple[date, date] | None = None) -> ReflectionJournalContext:
     date_filters = []
     try:
         for match in DATE_RANGE_PATTERN.finditer(message):
@@ -139,20 +147,36 @@ def retrieve_reflection_journals(session: Session, owner: UUID, message: str, *,
     except ValueError:
         return ReflectionJournalContext([], {})
 
-    search_text = DATE_RANGE_PATTERN.sub(' ', message)
+    if last_week and not date_filters:
+        date_filters.append(JournalEntry.journal_date.between(*last_week))
+    search_text = (LAST_WEEK_PATTERN.sub(' ', fold_text(topic)) if topic is not None
+                   else DATE_RANGE_PATTERN.sub(' ', message))
     if previous_user_message and not date_filters:
         previous_text = DATE_PATTERN.sub(' ', DATE_RANGE_PATTERN.sub(' ', previous_user_message)).strip()
         if previous_text:
             search_text = f'{search_text}\n{previous_text}'
-    terms, matches, ordering = _lexical_matches(search_text)
-    filters = date_filters or matches
-    if not filters:
+    terms, matches, ordering = _lexical_matches(search_text, topic_lookup=topic is not None)
+    if not (date_filters or matches):
         return ReflectionJournalContext([], {})
+    filters = [or_(*date_filters)] if date_filters else []
+    if topic is not None:
+        filters.extend(matches)
+    elif not date_filters:
+        filters.append(or_(*matches))
+    scan_limit = MAX_QA_SOURCES + (topic is not None)
     rows = session.execute(select(
         JournalEntry.id, JournalEntry.journal_date, JournalEntry.content, JournalEntry.content_version,
-    ).where(JournalEntry.user_id == owner, or_(*filters)).order_by(*ordering).limit(MAX_QA_SOURCES)).all()
-    sources, included_rows = _bounded_excerpts(rows, terms, message)
-    return ReflectionJournalContext(sources, {row.id: (row.journal_date, row.content_version) for row in included_rows})
+    ).where(JournalEntry.user_id == owner, *filters).order_by(*ordering).limit(scan_limit)).all()
+    sources, included_rows = _bounded_excerpts(rows[:MAX_QA_SOURCES], terms, message)
+    return ReflectionJournalContext(sources, {row.id: (row.journal_date, row.content_version) for row in included_rows},
+                                    limited=len(rows) > len(included_rows))
+
+
+def previous_calendar_week(message: str, today: date) -> tuple[date, date] | None:
+    if not LAST_WEEK_PATTERN.search(fold_text(message)):
+        return None
+    monday = today - timedelta(days=today.weekday())
+    return monday - timedelta(days=7), monday - timedelta(days=1)
 
 
 def lock_reflection_sources(session: Session, owner: UUID, context: ReflectionJournalContext) -> bool:

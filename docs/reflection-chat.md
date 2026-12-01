@@ -22,6 +22,8 @@ Retry a network error with the original `turn_id` and message. A completed turn 
 
 ## Journal access and citations
 
+With **Use my journals** enabled, ask about a saved topic or ask “What did I do last week?” to recap the previous Monday through Sunday. The turn request may include the browser’s IANA timezone and defaults to UTC. Topic lookups can match common variants such as “run” and “running” or “noodles” and “mì”. When the lookup finds entries, the answer cites them. “Did I say [phrase]?” checks recent user messages from the current chat.
+
 New and existing chats default to `use_journals: false`. The frontend should explain that opting in lets AuraJournal search that account’s saved journals and send selected excerpts to Groq. Access is checked per chat. Journal retrieval runs only on reflection turns after safety classification. Journal matches are ranked by distinct search terms, then by newest journal date. A message can request an exact `YYYY-MM-DD` date or an inclusive range such as `2024-02-27 to 2024-02-29` or `2024-02-27 đến 2024-02-29`. When there are no matches, the reply uses conversation context.
 
 For an underspecified follow-up, the safety classifier can also suggest searching with the latest completed turn’s user message from the same opted-in chat. Prior dates are removed before search. Explicit dates in the current message take precedence, and new topics use only the current message. The expanded search text stays inside retrieval. The classifier still receives chat-only history without journal-grounded turns or excerpts.

@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -34,6 +35,48 @@ def chat_path(client):
     response = client.post(PATH, json={})
     assert response.status_code == 201
     return f'{PATH}/{response.json()["id"]}'
+
+
+def test_reflection_chat_lookup_and_recall(migrated_engine, monkeypatch):
+    from app.routers import reflection_chat as routes
+
+    monkeypatch.setattr(routes, 'utcnow', lambda: datetime(2024, 3, 3, 17, 30, tzinfo=timezone.utc))
+    monkeypatch.setattr(routes, 'consume_ai_budget', lambda *_: None)
+    app = application_for(migrated_engine)
+    transport = CapturingGroq()
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(transport)
+
+    def send(path, message, revision, *, intent='journal_lookup', previous=False, zone='Asia/Bangkok'):
+        transport.routing = {'outcome': 'reflection', 'intent': intent, 'reference': message,
+                             'search_context': 'previous_user_message' if previous else 'current_message'}
+        result = alice.post(path + '/turns', json={**payload(message, revision), 'timezone': zone})
+        assert result.status_code == 200, result.text
+        return result.json()
+
+    with TestClient(app, headers=HEADERS) as alice, TestClient(app, headers=HEADERS) as bob:
+        register(alice, 'alice')
+        register(bob, 'bob')
+        noodles = write_journal(alice, 'Mình tập nấu mì với em gái.', '2024-02-26')
+        running = write_journal(alice, 'I ran before breakfast.', '2024-03-03')
+        prior_sunday = write_journal(alice, 'I baked bread.', '2024-02-25')
+        write_journal(bob, 'I made noodles after cycling.', '2024-03-03')
+        path = chat_path(alice)
+        noodles_query = 'have i written anything about noodles'
+        assert 'Use my journals' in send(path, noodles_query, 0)['reply']
+        assert len(transport.requests) == 1
+        assert set_access(alice, path, True, 0).status_code == 200
+        assert send(path, noodles_query, 1)['sources'][0]['entry_id'] == noodles
+        running_query = 'have i written anything about running'
+        assert send(path, running_query, 2)['sources'][0]['entry_id'] == running
+        assert send(path, '?', 3, previous=True)['sources'][0]['entry_id'] == running
+        assert transport.requests[-3]['history'] == [{'message': running_query, 'reply': ''}]
+        assert transport.requests[-2]['journal_query'] == running_query
+        assert 'didn’t find' in send(path, 'any entry about cycling', 4)['reply']
+        assert send(path, 'What did I do last week?', 5)['sources'][0]['entry_id'] == running
+        assert {source['id'] for source in transport.requests[-2]['journal_excerpts']} == {noodles, running}
+        assert send(path, 'What did I do last week?', 6, zone='UTC')['sources'][0]['entry_id'] == prior_sunday
+        assert send(path, 'Did I say noodles?', 7, intent='chat_recall', previous=True)['reply'].startswith('Yes')
+        assert send(chat_path(alice), 'Did I say noodles?', 0, intent='chat_recall')['reply'].startswith('I don’t see')
 
 
 def test_provider_receives_context_after_login_and_never_from_another_chat(migrated_engine):

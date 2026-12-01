@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -16,6 +17,16 @@ class ReflectionTurnRequest(BaseModel):
     expected_revision: int = Field(ge=0, le=2_147_483_646, strict=True)
     message: str = Field(min_length=1, max_length=2000)
     locale: Locale
+    timezone: str = Field(default='UTC', min_length=1, max_length=100)
+
+    @field_validator('timezone')
+    @classmethod
+    def validate_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ValueError, ZoneInfoNotFoundError):
+            raise ValueError('Choose a valid IANA timezone.') from None
+        return value
 
     @field_validator('message')
     @classmethod
