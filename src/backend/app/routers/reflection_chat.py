@@ -20,7 +20,7 @@ from app.database import get_session
 from app.limits import consume_ai_budget
 from app.models import AuthSession, JournalEntry, ReflectionChat, ReflectionChatMessage, ReflectionChatSource, User
 from app.schemas.reflection_chat import (
-    Locale, ReflectionChatAccess, ReflectionChatDetail, ReflectionChatList, ReflectionChatMetadata,
+    BoundaryOutcome, Locale, ReflectionChatAccess, ReflectionChatDetail, ReflectionChatList, ReflectionChatMetadata,
     ReflectionSource, ReflectionSupport, ReflectionTurn, ReflectionTurnRequest,
 )
 from app.services import AIInvalidResponseError, AIServiceNotConfiguredError, AIServiceUnavailableError
@@ -32,7 +32,7 @@ from app.services.journal_retrieval import (
 from app.services.reflection_chat import (
     REFLECTION_PROVIDER_SECONDS, ReflectionRequestBoundary, ReflectionReviewRejected, is_direct_urgent,
 )
-from app.services.reflection_support import BOUNDARY_COPY, CHAT_REPLY_COPY, support_for
+from app.services.reflection_support import BOUNDARY_COPY, CHAT_REPLY_COPY, boundary_reply, support_for
 
 router = APIRouter(prefix='/api/reflection-chats', tags=['reflection chats'])
 CHAT_PAGE = 20
@@ -261,13 +261,27 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
         session.rollback()
         assistant = request.app.state.reflection_chat_assistant
         deadline = monotonic() + REFLECTION_PROVIDER_SECONDS
+
+        def respond_to_boundary(outcome: BoundaryOutcome, scope_reason: str | None = None) -> tuple[BoundaryOutcome, str]:
+            if outcome == 'out_of_scope':
+                reason = scope_reason if scope_reason in ('abusive', 'coding') else None
+                try:
+                    redirect = assistant.redirect(payload, reason, deadline=deadline,
+                                                  before_provider=recheck_provider_context)
+                except ReflectionRequestBoundary as boundary:
+                    outcome, scope_reason = boundary.outcome, boundary.scope_reason
+                else:
+                    if redirect is not None:
+                        return outcome, redirect
+            return outcome, boundary_reply(payload.locale, outcome, scope_reason)
+
         try:
             decision = assistant.classify(payload, history, deadline=deadline, before_retry=recheck_provider_context)
             outcome = decision.outcome
             copy = CHAT_REPLY_COPY[payload.locale]
             if outcome != 'reflection':
-                reply = BOUNDARY_COPY[payload.locale][outcome]
-            elif decision.intent in {'greeting', 'dismissive'}:
+                outcome, reply = respond_to_boundary(outcome, decision.intent)
+            elif decision.intent in {'greeting', 'dismissive', 'unclear'}:
                 reply = copy[decision.intent]
             elif decision.intent == 'chat_recall':
                 history, _ = prompt_history(session, chat, include_grounded=True)
@@ -319,8 +333,7 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
             raise HTTPException(429, 'Reflection chat is busy. Please try again later.',
                                 headers={'Retry-After': str(error.retry_after)}) from None
         except ReflectionRequestBoundary as boundary:
-            outcome = boundary.outcome
-            reply = BOUNDARY_COPY[payload.locale][outcome]
+            outcome, reply = respond_to_boundary(boundary.outcome, boundary.scope_reason)
         except ReflectionReviewRejected:
             return JSONResponse(status_code=502, content={
                 'code': 'reflection_review_rejected',
