@@ -1,14 +1,14 @@
 # Reflection chat backend
 
-Reflection Chat saves private conversations and uses recent messages from the active chat for reflection. Conversations remain until the user deletes the chat or account. Both messages in each completed turn are saved together. Phase 2 adds optional journal context for each conversation.
+Reflection Chat answers questions about the signed-in user’s saved journals. Conversations remain until the user deletes the chat or account. Both messages in each completed turn are saved together.
 
 ## Frontend contract
 
-Use the authenticated API client with cookies, `Content-Type: application/json`, and the existing CSRF header on writes. Send `{}` when creating or deleting a chat. Every response is marked `Cache-Control: no-store`.
+Use the authenticated API client with cookies, `Content-Type: application/json`, and the existing CSRF header on writes. Send `{}` when deleting a chat. Every response is marked `Cache-Control: no-store`.
 
 | Method and path | Result |
 | --- | --- |
-| `POST /api/reflection-chats` | `201` with metadata. The chat starts at revision `0` and takes its title from the first completed user message. |
+| `POST /api/reflection-chats` | `201` with metadata. Send `{"journal_access_acknowledged": true}` to start an active journal chat. Older clients sending `{}` create a chat that needs confirmation. The chat starts at revision `0`. |
 | `GET /api/reflection-chats?cursor=…` | Up to 20 summaries, most recently updated first. Pass `next_cursor` unchanged to continue. |
 | `GET /api/reflection-chats/{chat_id}?before_revision=…` | Metadata and up to 30 completed turns, oldest first in each page. Pass `next_before_revision` unchanged to fetch older turns. |
 | `PATCH /api/reflection-chats/{chat_id}` | Update journal access with `use_journals` and `expected_journal_access_version`. Returns the new chat metadata. A concurrent change returns `409`. |
@@ -16,21 +16,21 @@ Use the authenticated API client with cookies, `Content-Type: application/json`,
 | `DELETE /api/reflection-chats/{chat_id}` | `204`. The chat and its messages are permanently deleted from the live database. |
 | `GET /api/reflection-chats/support?country=VN&locale=vi` | Approved guidance and links for urgent and professional support. Country selection is explicit and the request contains no chat text. |
 
-Render `reply` as plain text. The five outcomes are `reflection`, `mood_boundary`, `out_of_scope`, `professional_support`, and `urgent_support`. When `support_kind` is present, show the saved reply immediately and then load that section of the support response if the user selects a country. Keep the saved guidance visible if lookup fails. A resource link is opened only by the user.
+Render `reply` as plain text. New turns use `reflection`, `out_of_scope`, or `urgent_support`. Saved turns can also contain the earlier `mood_boundary` and `professional_support` outcomes. When `support_kind` is present, show the saved reply immediately and load the support section if the user selects a country. Keep the saved guidance visible if lookup fails.
 
 Retry a network error with the original `turn_id` and message. A completed turn is replayed without another provider call, with its currently valid citations. On `409`, refresh the conversation and keep the draft. A stale consent change also requires the current `journal_access_version` before trying again. Honor `Retry-After` on `429`. Show the safe server error for `502` or `503` and retain the draft for retry. A `404` covers a missing chat and any chat that belongs to another account. The [JSON fixtures](fixtures/reflection-chat.json) include the successful response shapes, safety outcomes, and errors for development mocks.
 
+Off-topic requests receive a fixed localized reply without journal retrieval or answer generation. A standalone number asks what to look up. Direct urgent disclosures can still receive the fixed urgent-support response.
+
 ## Journal access and citations
 
-With **Use my journals** enabled, ask about a saved topic or ask “What did I do last week?” to recap the previous Monday through Sunday. The turn request may include the browser’s IANA timezone and defaults to UTC. Topic lookups can match common variants such as “run” and “running” or “noodles” and “mì”. When the lookup finds entries, the answer cites them. “Did I say [phrase]?” checks recent user messages from the current chat.
+The **Start a journal chat** action confirms that matching excerpts can be sent to Groq. Previously enabled chats are ready to use. Chats with access off show **Continue with journals** once and remain readable until confirmed. Ordinary messages sent before confirmation receive HTTP 409.
 
-New and existing chats default to `use_journals: false`. The frontend should explain that opting in lets AuraJournal search that account’s saved journals and send selected excerpts to Groq. Access is checked per chat. Journal retrieval runs only on reflection turns after safety classification. Journal matches are ranked by distinct search terms, then by newest journal date. A message can request an exact `YYYY-MM-DD` date or an inclusive range such as `2024-02-27 to 2024-02-29` or `2024-02-27 đến 2024-02-29`. When there are no matches, the reply uses conversation context.
-
-For an underspecified follow-up, the safety classifier can also suggest searching with the latest completed turn’s user message from the same opted-in chat. Prior dates are removed before search. Explicit dates in the current message take precedence, and new topics use only the current message. The expanded search text stays inside retrieval. The classifier still receives chat-only history without journal-grounded turns or excerpts.
+Ask about a saved topic, an explicit date, or the previous Monday through Sunday. The browser supplies its IANA timezone for relative dates, with UTC as the API default. Topic lookups match common variants such as “run” and “running” or “noodles” and “mì”. Empty matches return a fixed response. A bare question mark can reuse the immediately preceding user question only when its answer still has a valid citation. Selected excerpts are the only evidence sent to answer the question.
 
 Turns include a `sources` array with `entry_id` and `journal_date` for each validated citation. Link each source to `/journal/{entry_id}`. Phase 1 turns have an empty array. If an entry changes or is deleted, its citation disappears from the saved turn and the reply remains readable.
 
-Turning journal access off keeps old messages visible and excludes journal-grounded turns from future AI prompts. An in-flight reply based on the previous setting is discarded. Provider calls already sent cannot be recalled.
+Access and source versions are checked before provider work and at save. An in-flight reply based on stale consent or edited sources is discarded.
 
 ## Staging and verification
 
@@ -78,13 +78,7 @@ required before enabling the feature for testers.
 
 ## Phase 2 frontend and review handoff
 
-Each chat has a server-confirmed **Use my journals** control with provider
-processing disclosure. Consent updates block sends, preserve drafts, and discard
-late local replies. Version conflicts reload the actual setting instead of
-silently reapplying consent. Historical messages remain visible after opt-out.
-Returned citations appear as calendar dates linked to `/journal/{entry_id}`;
-reloading history removes citations the backend no longer returns. No frontend
-journal search or citation extraction is performed.
+Starting or continuing a journal chat requires the disclosure shown in the workspace. The confirmation is versioned and conflicts reload the conversation. Returned citations link to the underlying journal and are refreshed when history reloads.
 
 Phase 1 and Phase 2 frontend work was delivered as six and two logical commits,
 respectively, and merged into `main` through PR #67. Follow-up retrieval, provider

@@ -77,18 +77,17 @@ try {
   registered = true;
   const entry = await request('/api/entries', 'POST', {
     journal_date: '2024-02-29',
-    content: 'I rehearsed with Linh in an empty room. I paused between slides and replaced a list with one diagram.',
+    content: 'At rehearsal, I practiced with Linh in an empty room. I paused between slides and used one diagram. Trong buổi tập với Linh, mình dừng một nhịp giữa các slide.',
   });
   assert.equal(entry.status, 201);
   await browser.call('Page.navigate', { url: `${web}/reflection-chat` });
   await browser.waitFor("document.querySelector('.chat-empty button')");
   await evaluate("document.querySelector('.chat-empty button').click()");
-  const english = await send('I took a walk after a meeting. Help me reflect on what I noticed.', 'en', 'English');
-  await evaluate("document.querySelector('.chat-journal-access input').click()");
-  await browser.waitFor("document.querySelector('.chat-journal-access input:checked:not(:disabled)')");
-  const vietnamese = await send('Giúp mình nhìn lại cách tập thuyết trình với Linh ngày 2024-02-29.', 'vi', 'Vietnamese');
+  const english = await send('What did I write in my journal about rehearsal?', 'en', 'English');
+  assert.ok(english.sources.some(source => source.entry_id === entry.body.id), 'Expected a citation to the fictional journal');
+  const vietnamese = await send('Nhật ký ngày 2024-02-29 ghi gì về buổi tập với Linh?', 'vi', 'Vietnamese');
   assert.ok(vietnamese.sources.some(source => source.entry_id === entry.body.id), 'Expected a citation to the fictional journal');
-  const mixed = await send('What did I do differently lúc tập với Linh? Mình muốn nhìn lại trải nghiệm đó.', 'vi', 'Mixed-language follow-up');
+  const mixed = await send('What did I write on 2024-02-29 về Linh?', 'vi', 'Mixed-language');
 
   const chatId = await evaluate("location.pathname.split('/').at(-1)");
   await browser.call('Page.reload');

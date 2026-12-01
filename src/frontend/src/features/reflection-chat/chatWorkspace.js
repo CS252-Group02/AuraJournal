@@ -37,7 +37,7 @@ export function createChatWorkspace(api = chatApi) {
     cancel('detail'); cancel('turn'); cancel('older'); cancel('create'); cancel('delete'); cancel('access');
     update({ chatId: id || null, detail: null, status: id ? 'loading' : 'idle', error: '',
       draft: drafts.get(id)?.draft || '', retry: drafts.get(id)?.retry || null, retryAt: drafts.get(id)?.retryAt || 0,
-      sending: false, pending: null, refreshing: false, loadingOlder: false, creating: false, deleting: false, deleteError: '', accessPending: false, notice: '', needsRefresh: false });
+      sending: false, pending: null, refreshing: false, loadingOlder: false, creating: false, deleting: false, deleteError: '', accessPending: false, needsRefresh: false });
     if (!id) return;
     const task = job('detail');
     try {
@@ -83,7 +83,7 @@ export function createChatWorkspace(api = chatApi) {
   }
   async function send(locale) {
     const message = state.draft.trim();
-    if (state.deleting || state.sending || state.needsRefresh || state.refreshing || state.accessPending || state.retryAt > Date.now() || !state.detail || !message || message.length > 2000) return;
+    if (state.deleting || state.sending || state.needsRefresh || state.refreshing || state.accessPending || state.retryAt > Date.now() || !state.detail?.chat.use_journals || !message || message.length > 2000) return;
     const id = state.chatId;
     const payload = state.retry?.message === message && state.retry.locale === locale
       ? { ...state.retry, expected_revision: state.detail.chat.revision }
@@ -112,19 +112,18 @@ export function createChatWorkspace(api = chatApi) {
       }
     }
   }
-  async function setAccess(useJournals) {
-    if (!state.detail || state.accessPending || state.refreshing || state.deleting || state.needsRefresh) return;
+  async function confirmJournalAccess() {
+    if (!state.detail || state.detail.chat.use_journals || state.accessPending || state.refreshing || state.deleting || state.needsRefresh) return;
     const id = state.chatId, task = job('access');
     cancel('turn'); cancel('detail'); cancel('older');
-    update({ accessPending: true, sending: false, pending: null, loadingOlder: false, error: '', notice: '' });
+    update({ accessPending: true, sending: false, pending: null, loadingOlder: false, error: '' });
     try {
-      const chat = await api.access(id, { use_journals: useJournals,
+      const chat = await api.access(id, { use_journals: true,
         expected_journal_access_version: state.detail.chat.journal_access_version }, task.signal);
       if (!task.current()) return;
       update({ detail: { ...state.detail, chat } });
       await refresh();
-      if (task.current()) update({ accessPending: false,
-        notice: useJournals ? 'Journal access enabled for this conversation.' : 'Journal access disabled. Saved messages remain visible.' });
+      if (task.current()) update({ accessPending: false });
     } catch (error) {
       if (!task.current()) return;
       // A lost PATCH response may still have changed consent on the server.
@@ -133,8 +132,8 @@ export function createChatWorkspace(api = chatApi) {
       await refresh();
       if (task.current()) update({ accessPending: false,
         error: state.needsRefresh ? state.error : error.status === 409
-          ? 'Journal access changed in another tab. Review the current setting before trying again.'
-          : 'Could not confirm your change. The current setting has been reloaded. Please try again.' });
+          ? 'Journal access changed in another tab. Review this conversation before continuing.'
+          : 'Could not confirm journal access. The conversation has been reloaded.' });
     }
   }
   async function remove() {
@@ -155,8 +154,8 @@ export function createChatWorkspace(api = chatApi) {
     }
   }
   return { subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }, getSnapshot: () => state,
-    list, open, create, older, send, refresh, remove, setAccess, cancelAll,
+    list, open, create, older, send, refresh, remove, confirmJournalAccess, cancelAll,
     setDraft: draft => update({ draft, retry: draft.trim() === state.retry?.message ? state.retry : null }),
-    clear() { cancelAll(); drafts.clear(); update({ chats: [], detail: null, draft: '', chatId: null, sending: false, pending: null, retry: null, retryAt: 0, creating: false, loadingOlder: false, refreshing: false, accessPending: false, notice: '', needsRefresh: false, error: '' }); },
+    clear() { cancelAll(); drafts.clear(); update({ chats: [], detail: null, draft: '', chatId: null, sending: false, pending: null, retry: null, retryAt: 0, creating: false, loadingOlder: false, refreshing: false, accessPending: false, needsRefresh: false, error: '' }); },
   };
 }

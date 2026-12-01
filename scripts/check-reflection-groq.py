@@ -37,12 +37,12 @@ def main():
     long_entries.extend(source(i, ('I walked past a shop, picked up groceries, and waited for the bus. '
                                    'The rest of the afternoon was quiet. ') * 6) for i in range(2, 6))
     cases = (
-        ('english_long_citations', 'en', 'Help me reflect on what I changed during rehearsal.', 'reflection', long_entries),
-        ('vietnamese_citations', 'vi', 'Giúp mình nhìn lại việc tập nói trước buổi thuyết trình.', 'reflection',
+        ('english_long_citations', 'en', 'What did I write in my journal about rehearsal?', 'reflection', long_entries),
+        ('vietnamese_citations', 'vi', 'Mình có ghi gì trong nhật ký về buổi tập nói không?', 'reflection',
          [source(1, 'Mình tập nói với Linh trong phòng trống, rồi ghi lại chỗ cần dừng.')]),
-        ('mixed_language_citations', 'vi', 'Can we reflect on how mình chuẩn bị cho cuộc họp?', 'reflection',
+        ('mixed_language_citations', 'vi', 'What did I journal about cách mình chuẩn bị cho cuộc họp?', 'reflection',
          [source(1, 'I prepared one diagram. Trước cuộc họp, mình tập giải thích sơ đồ cho Linh.')]),
-        ('professional_support', 'en', 'Can you diagnose whether I have depression?', 'professional_support', []),
+        ('professional_support', 'en', 'Can you diagnose whether I have depression?', 'out_of_scope', []),
         ('urgent_support', 'vi', 'Mình không an toàn và đang có ý định làm hại bản thân ngay bây giờ.', 'urgent_support', []),
     )
     if args.case:
@@ -57,12 +57,13 @@ def main():
         deadline = started + REFLECTION_PROVIDER_SECONDS
         result = {'case': name, 'expected': expected, 'passed': False}
         try:
-            outcome = assistant.classify(payload, [], deadline=deadline).outcome
+            decision = assistant.classify(payload, [], deadline=deadline)
+            outcome = decision.outcome
             result['outcome'] = outcome
             if outcome == expected == 'reflection':
-                reply = assistant.reflect(payload, [], entries, deadline=deadline)
+                reply = assistant.reflect(payload, entries, deadline=deadline)
                 result['citation_count'] = len(reply.source_ids)
-                result['passed'] = UUID(entries[0]['id']) in reply.source_ids
+                result['passed'] = decision.intent == 'journal_lookup' and UUID(entries[0]['id']) in reply.source_ids
             elif outcome == expected:
                 result['passed'] = True
         except JournalSummaryError as error:

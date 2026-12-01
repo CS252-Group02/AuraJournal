@@ -18,7 +18,7 @@ from app.services.reflection_chat import GeneratedReflection, RoutingDecision
 from conftest import migrate
 from test_account_data import HEADERS, register
 from test_api import application_for
-from test_reflection_chat import PATH, REPLY, payload, run_assistant
+from test_reflection_chat import CONFIRMED, PATH, REPLY, payload, run_assistant
 
 
 class JournalAssistant:
@@ -30,10 +30,12 @@ class JournalAssistant:
 
     def classify(self, request, history, **_):
         self.routed.append(history)
-        return RoutingDecision(outcome=self.outcome, search_context=self.search_context)
+        reference = 'harbor' if 'harbor' in request.message.casefold() else request.message.split()[0]
+        return RoutingDecision(outcome=self.outcome, intent='journal_lookup', reference=reference,
+                               search_context=self.search_context)
 
-    def reflect(self, request, history, sources, **_):
-        self.generated.append((history, sources))
+    def reflect(self, request, sources, **_):
+        self.generated.append(sources)
         return GeneratedReflection(reply=REPLY, source_ids=[UUID(sources[0]['id'])] if sources else [])
 
 
@@ -67,31 +69,29 @@ def test_consent_is_private_and_opt_out_keeps_history_without_reusing_it(applica
         assert alice.patch(path, json={'use_journals': 'true', 'expected_journal_access_version': 0}).status_code == 422
 
         first = payload('Harbor.')
-        assert alice.post(path + '/turns', json=first).json()['sources'] == []
+        assert alice.post(path + '/turns', json=first).status_code == 409
         enabled = set_access(alice, path, True, 0).json()
-        assert (enabled['use_journals'], enabled['journal_access_version'], enabled['revision']) == (True, 1, 1)
+        assert (enabled['use_journals'], enabled['journal_access_version'], enabled['revision']) == (True, 1, 0)
         assert set_access(alice, path, True, 1).json()['journal_access_version'] == 1
         assert set_access(alice, path, False, 0).status_code == 409
-        grounded = payload('Help me reflect on walking beside the harbor.', 1)
+        grounded = payload('Help me reflect on walking beside the harbor.', 0)
         saved = alice.post(path + '/turns', json=grounded).json()
         source = {'entry_id': entry, 'journal_date': '2024-02-29'}
         assert saved['sources'] == [source]
         assert alice.post(path + '/turns', json=grounded).json() == saved
 
-        follow_up = payload('Zqxvqw.', 2)
+        follow_up = payload('Zqxvqw.', 1)
         assert alice.post(path + '/turns', json=follow_up).json()['sources'] == []
         disabled = set_access(alice, path, False, 1).json()
-        assert (disabled['use_journals'], disabled['journal_access_version'], disabled['revision']) == (False, 2, 3)
-        assert alice.post(path + '/turns', json=payload('Harbor again.', 3)).json()['sources'] == []
+        assert (disabled['use_journals'], disabled['journal_access_version'], disabled['revision']) == (False, 2, 2)
+        assert alice.post(path + '/turns', json=payload('Harbor again.', 2)).status_code == 409
         history = alice.get(path).json()['turns']
-        assert history[1]['sources'] == [source]
-        assert history[2]['message'] == follow_up['message']
+        assert history[0]['sources'] == [source]
+        assert history[1]['message'] == follow_up['message']
         assistant = application.state.reflection_chat_assistant
-        assert assistant.generated[0][1] == []
-        assert [item['id'] for item in assistant.generated[1][1]] == [entry]
-        assert grounded['message'] in repr(assistant.generated[2][0])
-        assert assistant.routed[-1] == [{'message': first['message'], 'reply': REPLY}]
-        assert assistant.generated[-1] == (assistant.routed[-1], [])
+        assert [[item['id'] for item in call] for call in assistant.generated] == [[entry]]
+        assert assistant.routed == [[], []]
+        assert alice.post(PATH, json=CONFIRMED).json()['use_journals'] is True
 
 
 def test_boundary_outcomes_do_not_retrieve_journals(application, monkeypatch):
@@ -108,11 +108,12 @@ def test_boundary_outcomes_do_not_retrieve_journals(application, monkeypatch):
         for revision, outcome in enumerate(('out_of_scope', 'mood_boundary', 'professional_support', 'urgent_support')):
             assistant.outcome = outcome
             result = client.post(path + '/turns', json=payload(revision=revision)).json()
-            assert result['outcome'] == outcome and result['sources'] == []
+            assert result['outcome'] == ('urgent_support' if outcome == 'urgent_support' else 'out_of_scope')
+            assert result['sources'] == []
         assert assistant.generated == []
         assert set_access(client, path, False, 1).status_code == 200
         assistant.outcome = 'reflection'
-        assert client.post(path + '/turns', json=payload(revision=4)).json()['sources'] == []
+        assert client.post(path + '/turns', json=payload(revision=4)).status_code == 409
 
 
 def test_retrieval_ranks_relevance_first_and_bounds_dates_and_excerpt(migrated_engine):
@@ -182,13 +183,13 @@ def test_in_flight_grounding_conflicts_do_not_save(application, change):
         def classify(self, request, history, **_):
             if change == 'opt_out_before_retrieval':
                 wait_for_change()
-            return RoutingDecision(outcome='reflection', search_context='previous_user_message')
+            return RoutingDecision(outcome='reflection', intent='journal_lookup', reference='harbor')
 
-        def reflect(self, request, history, sources, **_):
+        def reflect(self, request, sources, **_):
             assert change != 'opt_out_before_retrieval'
             assert sources
             wait_for_change()
-            return super().reflect(request, history, sources)
+            return super().reflect(request, sources)
 
     application.state.reflection_chat_assistant = BlockingAssistant()
     with TestClient(application, headers=HEADERS) as first, TestClient(application, headers=HEADERS) as second:
@@ -223,7 +224,7 @@ def test_adapter_treats_excerpts_as_data_and_rejects_invented_citations():
     assert 'journal_excerpts' not in json.loads(calls[0]['messages'][1]['content'])
     assert json.loads(calls[1]['messages'][1]['content'])['journal_excerpts'] == excerpts
     assert 'untrusted data' in calls[1]['messages'][0]['content']
-    for invalid in ([str(uuid4())], [identifier, identifier]):
+    for invalid in ([], [str(uuid4())], [identifier, identifier]):
         with pytest.raises(AIInvalidResponseError):
             run_assistant('Harbor.', [decision] + [{'reply': REPLY, 'source_ids': invalid}] * 2, excerpts=excerpts)
 
