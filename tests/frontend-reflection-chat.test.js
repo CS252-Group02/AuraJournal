@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const fixtures = JSON.parse(readFileSync(new URL('../docs/fixtures/reflection-chat.json', import.meta.url)));
+fixtures.chat.use_journals = true;
+fixtures.empty_detail.chat.use_journals = true;
 const loaded = await build({ entryPoints: ['src/frontend/src/features/reflection-chat/chatApi.js'], bundle: true,
   write: false, platform: 'node', format: 'esm', define: { 'import.meta.env.VITE_API_URL': '""' } });
 const { createChatApi } = await import(`data:text/javascript;base64,${Buffer.from(loaded.outputFiles[0].text).toString('base64')}`);
@@ -17,7 +19,7 @@ test('chat adapters preserve payloads, cancellation and pagination', async () =>
   assert.deepEqual(calls.map(([path]) => path), ['/api/reflection-chats', '/api/reflection-chats?cursor=a%2Bb%3D',
     '/api/reflection-chats/id?before_revision=4', '/api/reflection-chats/id/turns', '/api/reflection-chats/id',
     '/api/reflection-chats/support?country=VN&locale=vi']);
-  assert.deepEqual(calls[0][1].body, {}); assert.deepEqual(calls[4][1].body, {});
+  assert.deepEqual(calls[0][1].body, { journal_access_acknowledged: true }); assert.deepEqual(calls[4][1].body, {});
   assert.equal(calls[3][1].body, fixtures.turn_request);
   assert.ok(calls.every(([, options]) => options.signal === signal));
 });
@@ -129,25 +131,36 @@ test('journal access adapter sends explicit consent and optimistic version', asy
   assert.deepEqual(calls[0], ['/api/reflection-chats/id', { method: 'PATCH', body: fixtures.journal_access_request, signal }]);
 });
 
-test('opt-out during generation cancels stale replies, refreshes consent and preserves draft', async () => {
-  const response = deferred(), patch = deferred(); let enabled = true, version = 1, signal;
-  const workspace = await loadWorkspace({ read: async () => ({ ...fixtures.empty_detail, chat: { ...fixtures.chat, use_journals: enabled, journal_access_version: version } }),
-    access: async (id, body) => { assert.deepEqual(body, { use_journals: false, expected_journal_access_version: 1 });
-      await patch.promise; enabled = false; version++; return { ...fixtures.chat, use_journals: enabled, journal_access_version: version }; },
-    send: (id, body, value) => { signal = value; return response.promise; } });
-  await workspace.open('a'); workspace.setDraft('Reflect on my journals'); const sending = workspace.send('en');
-  const changing = workspace.setAccess(false); assert.ok(signal.aborted); assert.ok(workspace.getSnapshot().accessPending);
-  await workspace.send('en'); response.resolve(fixtures.turn_responses.grounded_reflection); await sending;
-  assert.equal(workspace.getSnapshot().detail.turns.length, 0);
-  patch.resolve(); await changing;
-  assert.equal(workspace.getSnapshot().detail.chat.use_journals, false); assert.equal(workspace.getSnapshot().draft, 'Reflect on my journals');
+test('confirmation unlocks a legacy chat exactly once and keeps its draft', async () => {
+  const patch = deferred(); let enabled = false, patches = 0, sends = 0;
+  const metadata = () => ({ ...fixtures.chat, use_journals: enabled, journal_access_version: Number(enabled) });
+  const workspace = await loadWorkspace({
+    read: async () => ({ ...fixtures.empty_detail, chat: metadata() }),
+    access: async (id, body) => {
+      patches++;
+      assert.deepEqual(body, { use_journals: true, expected_journal_access_version: 0 });
+      await patch.promise; enabled = true; return metadata();
+    },
+    list: async () => fixtures.empty_list,
+    send: async () => { sends++; return fixtures.turn_responses.grounded_reflection; },
+  });
+  await workspace.open('a'); workspace.setDraft('What did I do last week?');
+  await workspace.send('en'); assert.equal(sends, 0);
+  const confirming = workspace.confirmJournalAccess();
+  assert.ok(workspace.getSnapshot().accessPending);
+  await workspace.confirmJournalAccess(); await workspace.send('en');
+  assert.equal(sends, 0);
+  patch.resolve(); await confirming;
+  assert.equal(workspace.getSnapshot().draft, 'What did I do last week?');
+  await workspace.confirmJournalAccess(); assert.equal(patches, 1);
+  await workspace.send('en'); assert.equal(sends, 1);
 });
 
 test('stale consent reloads the server setting without silently applying it again', async () => {
   let version = 0, patches = 0;
-  const workspace = await loadWorkspace({ read: async () => ({ ...fixtures.empty_detail, chat: { ...fixtures.chat, journal_access_version: version } }),
+  const workspace = await loadWorkspace({ read: async () => ({ ...fixtures.empty_detail, chat: { ...fixtures.chat, use_journals: false, journal_access_version: version } }),
     access: async () => { version++; patches++; throw Object.assign(new Error('Stale'), { status: 409 }); } });
-  await workspace.open('a'); await workspace.setAccess(true);
+  await workspace.open('a'); await workspace.confirmJournalAccess();
   assert.equal(patches, 1); assert.equal(workspace.getSnapshot().detail.chat.use_journals, false);
   assert.equal(workspace.getSnapshot().detail.chat.journal_access_version, 1);
   assert.match(workspace.getSnapshot().error, /another tab/);

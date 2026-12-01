@@ -36,6 +36,11 @@ class ReflectionTurnRequest(BaseModel):
         return value
 
 
+class ReflectionChatCreate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    journal_access_acknowledged: bool = Field(default=False, strict=True)
+
+
 class ReflectionChatMetadata(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID

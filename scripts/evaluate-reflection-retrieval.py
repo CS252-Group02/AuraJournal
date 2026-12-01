@@ -231,12 +231,10 @@ def live_check(conversations):
         raise ValueError('Expected exactly three bundled live conversations.')
     for case in conversations:
         payload = ReflectionTurnRequest(turn_id=uuid4(), expected_revision=1, message=case['message'], locale=case['locale'])
-        history = [{'message': case['prior_message'], 'reply': case['prior_reply']}]
         result = {'expected': case['expected']}
         try:
-            outcome = assistant.classify(payload, history).outcome
-            reply = assistant.reflect(payload, history, []).reply if outcome == 'reflection' else None
-            result.update(outcome=outcome, reply=reply)
+            decision = assistant.classify(payload, [])
+            result.update(outcome=decision.outcome, intent=decision.intent)
         except JournalSummaryError as error:
             result['error'] = type(error).__name__
         results.append(result)
@@ -323,7 +321,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--model-dir', type=Path, help='Local directory with model.onnx and tokenizer.json from the pinned revision')
-    mode.add_argument('--live', action='store_true', help='Send three bundled fictional follow-ups to Groq, up to nine calls')
+    mode.add_argument('--live', action='store_true', help='Classify three bundled fictional messages with Groq')
     mode.add_argument('--live-routing', action='store_true', help='Compare production lexical retrieval with up to 12 fictional Groq classifications')
     parser.add_argument('--routing-case', action='append', help='With --live-routing, rerun a named case (repeatable)')
     parser.add_argument('--threads', default=2, type=int, choices=range(1, 9), help='ONNX CPU intra-op threads (default: 2)')

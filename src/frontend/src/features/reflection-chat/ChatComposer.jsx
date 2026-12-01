@@ -13,7 +13,7 @@ export default function ChatComposer({ state, locale, onLocale, onDraft, onSend 
   return <form className="chat-composer" onSubmit={event => { event.preventDefault(); if (!disabled) onSend(locale); }}>
     <label htmlFor="chat-draft">Your message</label>
     <textarea id="chat-draft" value={state.draft} maxLength={2000} rows={4} disabled={state.sending}
-      placeholder="What happened?" onChange={event => onDraft(event.target.value)}
+      placeholder="Ask about your saved journals" onChange={event => onDraft(event.target.value)}
       onKeyDown={event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
           event.preventDefault(); if (!disabled) onSend(locale);
