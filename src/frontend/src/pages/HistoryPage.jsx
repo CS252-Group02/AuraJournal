@@ -34,7 +34,6 @@ function RecentlyOpened({ entry, openedAt }) {
     <section className="history-recent" aria-labelledby="recent-heading">
       <div className="aj-section-head">
         <h2 id="recent-heading">Recently opened</h2>
-        <span className="aj-kicker">Pick up where you left off</span>
       </div>
       <Link to={`/journal/${entry.id}`} className="recent-card">
         <div className="recent-paper" aria-hidden="true">
@@ -135,9 +134,7 @@ export default function HistoryPage() {
   } else if (all.entries.length === 0) {
     content = (
       <StatePanel icon="✦" title="No journals yet"
-        action={<Link className="aj-btn" to="/">Write your first entry</Link>}>
-        Everything you write will be kept here, newest first.
-      </StatePanel>
+        action={<Link className="aj-btn" to="/">Write your first entry</Link>} />
     );
   } else if (badRange) {
     content = (

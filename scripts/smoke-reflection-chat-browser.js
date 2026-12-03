@@ -81,8 +81,8 @@ try {
   });
   assert.equal(entry.status, 201);
   await browser.call('Page.navigate', { url: `${web}/reflection-chat` });
-  await browser.waitFor("document.querySelector('.chat-empty button')");
-  await evaluate("document.querySelector('.chat-empty button').click()");
+  await browser.waitFor("document.querySelector('.chat-new')");
+  await evaluate("document.querySelector('.chat-new').click()");
   const english = await send('What did I write in my journal about rehearsal?', 'en', 'English');
   assert.ok(english.sources.some(source => source.entry_id === entry.body.id), 'Expected a citation to the fictional journal');
   const vietnamese = await send('Nhật ký ngày 2024-02-29 ghi gì về buổi tập với Linh?', 'vi', 'Vietnamese');

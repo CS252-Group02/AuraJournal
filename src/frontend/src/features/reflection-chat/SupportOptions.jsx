@@ -18,7 +18,7 @@ export default function SupportOptions({ kind, locale }) {
     } catch (error) { if (pending.current === controller && !controller.signal.aborted) setState({ error: error.message }); }
   }
   return <section className="chat-support" aria-label="Support options">
-    <form onSubmit={lookup}><label>Country (two-letter code, for example VN)
+    <form onSubmit={lookup}><label>Country
       <input aria-label="Support country code" value={country} maxLength={2} pattern="[A-Za-z]{2}" required autoComplete="country" onChange={event => { cancel(); setCountry(event.target.value.toUpperCase()); }} />
     </label><button type="submit" className="aj-btn" disabled={state.loading || !/^[A-Z]{2}$/.test(country)}>Find support options</button></form>
     <p>Choose your country to see reviewed support options. Opening a link is your choice. AuraJournal does not contact anyone or send your writing to a support service.</p>

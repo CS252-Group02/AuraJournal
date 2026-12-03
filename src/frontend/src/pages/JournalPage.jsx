@@ -154,7 +154,7 @@ function HomeContent() {
           <section className="home-recent" aria-labelledby="home-recent-heading" aria-busy={status === 'loading'}>
             <div className="home-section-head"><h2 id="home-recent-heading">Recent pages</h2><Link to="/history">View all entries <span aria-hidden="true">↗</span></Link></div>
             {ready && entries.length > 0 && <ul>{entries.slice(0, 3).map(entry => <li key={entry.id}><JournalCard entry={entry} /></li>)}</ul>}
-            {ready && entries.length === 0 && <div className="home-empty"><span aria-hidden="true">✦</span><p>No journals yet. Record or write one and it shows up here.</p><Link to="/record">Record</Link></div>}
+            {ready && entries.length === 0 && <div className="home-empty"><span aria-hidden="true">✦</span><p>No journals yet.</p><Link to="/record">Record</Link></div>}
             {!ready && <p className="home-recent-placeholder">{status === 'loading' ? 'Loading…' : 'Could not load your journals.'}</p>}
           </section>
         </div>

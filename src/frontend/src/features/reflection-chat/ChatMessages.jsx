@@ -25,7 +25,6 @@ export default function ChatMessages({ state, onOlder, renderSupport, renderSour
   return <div ref={scroller} className="chat-messages" role="region" aria-label="Messages" tabIndex={0}
     onScroll={event => { const el = event.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
     {state.detail.next_before_revision && <button disabled={state.loadingOlder} onClick={older}>Load older messages</button>}
-    {!turns.length && <p>Ask about a topic or date in your saved journals.</p>}
     {turns.map(turn => <article key={turn.turn_id}>
       <div className="chat-message chat-message-user"><strong>You</strong><p>{turn.message}</p></div>
       <div className="chat-message"><strong>{replyLabels[turn.outcome] ?? 'AuraJournal'}</strong><p>{turn.reply}</p>{renderSupport?.(turn)}{renderSources?.(turn)}</div>

@@ -72,7 +72,7 @@ function RecapBody({ state, onGenerate, onRefresh }) {
         action={state.code === 409
           ? <button type="button" className="aj-btn" onClick={onRefresh}>Refresh entries</button>
           : state.code !== 413 && <button type="button" className="aj-btn" onClick={onGenerate}>Try again</button>}>
-        {state.error} Your entries are unchanged.
+        {state.error}
       </StatePanel>
     );
   }
@@ -86,9 +86,7 @@ function RecapBody({ state, onGenerate, onRefresh }) {
   }
   const { summary, highlights, entry_count: count } = state.data;
   if (!count) return (
-    <StatePanel title="No entries in this week" action={<button type="button" className="aj-btn" onClick={onRefresh}>Refresh entries</button>}>
-      There are no journals to summarize. No AI request was needed.
-    </StatePanel>
+    <StatePanel title="No entries in this week" action={<button type="button" className="aj-btn" onClick={onRefresh}>Refresh entries</button>} />
   );
   return (
     <>
@@ -169,9 +167,7 @@ export default function ReflectionPage() {
         action={isCurrentWeek
           ? <Link className="aj-btn" to="/">Write today’s entry</Link>
           : <button type="button" className="aj-btn aj-btn-outline" onClick={() => move(-7)}>See the week before</button>}>
-        {isCurrentWeek
-          ? 'Write an entry this week, then generate a recap whenever you choose.'
-          : `You didn’t write any entries ${weekLabel(start)}.`}
+        {isCurrentWeek ? null : `You didn’t write any entries ${weekLabel(start)}.`}
       </StatePanel>
     );
   } else {
