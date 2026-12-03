@@ -122,7 +122,7 @@ export default function Calendar({ month, todayKey, selectedKey, mode, byDay, st
         {legend.map(item => <li key={item.label}><span style={{ background: item.color }} aria-hidden="true" />{item.label}</li>)}
       </ul>
       {ready && mode === 'mood' && moodsByDay.size === 0 && <p className="calendar-mood-note">
-        Mood information is not available for these entries yet. Dots mark dates with journals.{' '}
+        Mood information is not available for these entries yet.{' '}
         <button type="button" className="calendar-text-action" onClick={() => onModeChange('heatmap')}>See activity heatmap</button>
       </p>}
       <p className="visually-hidden">Use arrow keys to move between dates, Home and End within a row, and Page Up or Page Down to change months.</p>

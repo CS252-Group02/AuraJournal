@@ -114,7 +114,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     assert.equal(await evaluate("document.querySelector('.chat-messages').innerText.indexOf('Earlier archive message') < document.querySelector('.chat-messages').innerText.indexOf('Latest archive message')"), true);
     await click('a[aria-label="Reflection Chat"]'); await browser.waitFor("document.querySelector('.chat-empty')");
   });
-  await button('Start a journal chat'); await browser.waitFor("document.querySelector('#chat-draft')");
+  await click('.chat-new'); await browser.waitFor("document.querySelector('#chat-draft')");
   const firstUrl = await evaluate('location.pathname');
 
   await context.test('composer sends English/Vietnamese and displays all five outcomes as text', async () => {
@@ -169,7 +169,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
   await context.test('switching chats discards pending results and preserves in-memory drafts', async () => {
     await evaluate('__chat.hold=true'); await draft('Pending in first chat'); await button('Send');
     await browser.waitFor('__chat.release');
-    await button('New journal chat', "document.querySelector('.chat-history')");
+    await click('.chat-new');
     await browser.waitFor(`location.pathname !== ${JSON.stringify(firstUrl)} &&
       document.querySelector('.chat-history a[aria-current=page]')?.getAttribute('href') === location.pathname &&
       document.querySelector('#chat-draft')`);
@@ -186,7 +186,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     assert.equal(await evaluate("document.querySelector('.chat-sources a').getAttribute('href')"), '/journal/3514c39a-4637-40e5-b332-4b4b423fa82c');
     assert.equal(await evaluate("document.querySelector('.chat-sources a').textContent"), 'Nov 27, 2026');
     await evaluate("__chat.clearSources=true");
-    await button('New journal chat', "document.querySelector('.chat-history')");
+    await click('.chat-new');
     await browser.waitFor("location.pathname !== " + JSON.stringify(firstUrl) + " && document.querySelector('.chat-history a[aria-current=page]')?.getAttribute('href') === location.pathname && document.querySelector('#chat-draft')");
     await click('.chat-history a[href="' + firstUrl + '"]');
     await browser.waitFor("location.pathname === " + JSON.stringify(firstUrl) + " && document.querySelector('.chat-messages')?.innerText.includes('Find my harbor walk') && !document.querySelector('.chat-sources a')");
@@ -208,7 +208,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await evaluate('__chat.holdHistory=false;__chat.releaseHistory()');
     const retryHistory = "document.querySelector('.chat-history [role=alert] button')";
     await browser.waitFor(retryHistory);
-    await evaluate("document.querySelector('.chat-history > button').focus()");
+    await evaluate("document.querySelector('.chat-new').focus()");
     await browser.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
     await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
     assert.equal(await evaluate("document.activeElement.textContent"), 'Retry history');
@@ -222,7 +222,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
   for (const scenario of contextual.cases) {
     await context.test(`${scenario.name} contextual replies retain message boundaries and dated citations`, async () => {
       const previousUrl = await evaluate('location.pathname');
-      await button('New journal chat', "document.querySelector('.chat-history')");
+      await click('.chat-new');
       await browser.waitFor(`location.pathname!==${JSON.stringify(previousUrl)} &&
         __chat.calls.some(call => call.method === 'GET' && call.path === '/api/reflection-chats/' + location.pathname.split('/').at(-1)) &&
         document.querySelector('.chat-conversation-header h2')?.textContent === 'New reflection' &&
@@ -255,7 +255,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     const late = { ...contextual.cases[0].turns[1], message: 'A private contextual follow-up pending in another chat' };
     await evaluate(`__chat.turnScript=[${JSON.stringify(late)}];__chat.hold=true;__chat.release=null`);
     await draft(late.message); await button('Send'); await browser.waitFor('__chat.release');
-    await button('New journal chat', "document.querySelector('.chat-history')");
+    await click('.chat-new');
     await browser.waitFor(`location.pathname!==${JSON.stringify(oldUrl)} && document.querySelector('.chat-history a[aria-current=page]')?.getAttribute('href')===location.pathname && document.querySelector('#chat-draft')?.value===''`);
     const newUrl = await evaluate('location.pathname');
     await evaluate('__chat.hold=false;__chat.release()');
@@ -291,7 +291,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await button('Delete chat'); await button('Delete conversation'); await browser.waitFor("location.pathname==='/reflection-chat' && document.querySelector('.chat-empty')");
   });
   await context.test('session expiry discards pending replies and a new account has no inherited draft', async () => {
-    await button('Start a journal chat'); await browser.waitFor("document.querySelector('#chat-draft')");
+    await click('.chat-new'); await browser.waitFor("document.querySelector('#chat-draft')");
     await evaluate(`__chat.turnScript=[${JSON.stringify({ ...contextual.cases[0].turns[1], message: 'Private old account message' })}];__chat.hold=true;__chat.release=null;__chat.outcome='reflection'`);
     await draft('Private old account message'); await button('Send'); await browser.waitFor('__chat.release');
     await evaluate("dispatchEvent(new Event('aurajournal:unauthorized'))");
@@ -301,9 +301,9 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await evaluate("for (const [id,value] of [['email','other@example.test'],['password','fictional-password']]) { const el=document.getElementById(id);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true})); }");
     await button('Log in'); await browser.waitFor("location.pathname==='/'");
     // Use a same-document route change through the real React Router link.
-    await evaluate("document.querySelector('a[href=\"/reflection-chat\"]').click()");
+    await click('a[href="/reflection-chat"]');
     await browser.waitFor("document.querySelector('.chat-empty')");
-    await button('Start a journal chat'); await browser.waitFor("document.querySelector('#chat-draft')");
+    await click('.chat-new'); await browser.waitFor("document.querySelector('#chat-draft')");
     assert.equal(await evaluate("document.querySelector('#chat-draft').value"), '');
     assert.equal(await evaluate("document.body.innerText.includes('Private old account message')"), false);
     assert.equal(await evaluate("document.querySelector('.chat-journal-access input')"), null);

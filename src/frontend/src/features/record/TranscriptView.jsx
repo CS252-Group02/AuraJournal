@@ -104,7 +104,7 @@ export default function TranscriptView({ model }) {
                 onChange={event => flow.edit(event.target.value)} readOnly={phase === 'saving' || saveUnknown}
                 aria-describedby={`record-draft-help record-art-disclosure${incomplete ? ' record-incomplete' : ''}`} aria-invalid={count > 5000} />
               <p id="record-draft-help" className="record-draft-help">
-                {count}/5000 characters. {count > 5000 ? 'Shorten the draft before saving. Your full text has been kept.' : 'Only the text in this editor will be saved.'}
+                {count}/5000 characters.{count > 5000 ? ' Shorten the draft before saving. Your full text has been kept.' : ''}
               </p>
               <AutomaticArtDisclosure id="record-art-disclosure" />
               <button className="record-action record-save" type="button" onClick={flow.save}

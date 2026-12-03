@@ -1,15 +1,21 @@
 .chat-page { max-width: 1300px; margin: auto; padding: 36px clamp(16px, 4vw, 48px); }
-.chat-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.chat-page .chat-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 32px; }
 .chat-header h1 { margin: 0; font-family: var(--aj-serif); font-size: clamp(2rem, 4vw, 3rem); }
 .chat-workspace { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 65vh; gap: 24px; }
 .chat-history { border-right: 1px solid var(--aj-line); padding-right: 20px; }
+.chat-history, .chat-history-dialog[open] { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.chat-history > *, .chat-history-dialog > * { margin: 0; }
+.chat-history-close { align-self: flex-end; }
 .chat-page h2 { font-size: 1.2rem; }
-.chat-history-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.chat-page h2.aj-kicker { font-family: var(--aj-sans); }
+.chat-history-list { list-style: none; padding: 0; display: grid; gap: 4px; align-self: stretch; }
 .chat-history-list a { display: block; padding: 12px; border-radius: 8px; color: var(--aj-ink); overflow-wrap: anywhere; text-decoration: none; }
 .chat-history-list a:hover, .chat-history-list a[aria-current] { background: var(--aj-soft); }
-.chat-conversation { min-width: 0; padding: clamp(16px, 3vw, 32px); background: var(--aj-surface); border: 1px solid var(--aj-line); border-radius: 16px; }
-.chat-empty { max-width: 480px; margin: 60px auto; line-height: 1.7; }
-.chat-history-toggle { display: none; }
+.chat-conversation { min-width: 0; display: flex; flex-direction: column; padding: clamp(16px, 3vw, 32px); background: var(--aj-surface); border: 1px solid var(--aj-line); border-radius: 16px; }
+.chat-empty { flex: 1; min-height: 240px; display: grid; place-items: center; font-size: 28px; color: #7b9b7d; }
+.chat-header-actions { display: flex; align-items: center; gap: 12px; }
+.chat-new > span { font-size: 1.1em; line-height: 1; }
+.chat-history-toggle { display: none; white-space: nowrap; }
 .chat-history-dialog { color: var(--aj-ink); background: var(--aj-surface); border: 1px solid var(--aj-line); border-radius: 12px; width: min(360px, 90vw); max-height: 85dvh; padding: 24px; }
 .chat-history-dialog::backdrop { background: #0006; }
 .chat-message { background: var(--aj-bg); border-radius: 12px; padding: 16px; margin: 16px 0; overflow-wrap: anywhere; }
@@ -18,15 +24,21 @@
 .chat-page button:focus-visible, .chat-page a:focus-visible, .chat-page textarea:focus-visible, .chat-page select:focus-visible, .chat-page input:focus-visible { outline: 2px solid var(--aj-focus); outline-offset: 3px; }
 @media (max-width: 767px) {
   .chat-page { padding-top: 70px; }
+  .chat-page .chat-header { flex-wrap: wrap; margin-bottom: 20px; }
+  .chat-header h1 { font-size: 1.75rem; }
+  .chat-header-actions { flex: 1 0 100%; }
+  .chat-header-actions > button { flex: 1 1 auto; white-space: nowrap; }
+  .chat-composer-actions > button { flex: 1 0 100%; justify-content: center; }
   .chat-workspace { display: block; }
   .chat-history { display: none; }
   .chat-history-toggle { display: inline-flex; }
   .chat-message-user { margin-left: 5%; }
 }
-.chat-messages { max-height: 55dvh; overflow-y: auto; overflow-anchor: none; padding: 2px 6px; }
+.chat-messages { flex: 1; max-height: 55dvh; overflow-y: auto; overflow-anchor: none; padding: 2px 6px; }
 .chat-composer { display: grid; gap: 10px; padding-top: 20px; border-top: 1px solid var(--aj-line); margin-top: 20px; }
 .chat-composer textarea { box-sizing: border-box; width: 100%; resize: vertical; padding: 14px; background: var(--aj-bg); color: var(--aj-ink); border: 1px solid var(--aj-line); border-radius: 8px; font: inherit; }
-.chat-composer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; }
+.chat-composer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.chat-composer-actions > span { margin-left: auto; color: var(--aj-muted); font-size: .85rem; }
 .chat-page select, .chat-page input { background: var(--aj-bg); color: var(--aj-ink); border: 1px solid var(--aj-line); padding: 8px; border-radius: 6px; font: inherit; }
 .chat-composer > p { color: var(--aj-muted); font-size: .85rem; margin: 0; }
 .chat-conversation-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

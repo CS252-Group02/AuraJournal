@@ -32,12 +32,9 @@ function ChatWorkspace() {
   function closeDelete() { deleteDialog.current?.close(); deleteButton.current?.focus(); }
   function closeHistory() { drawer.current?.close(); historyButton.current?.focus(); }
   const history = <>
-    <h2>Saved chats</h2>
-    <p>{journalNotice}</p>
-    <button type="button" className="aj-btn" onClick={newChat} disabled={state.creating}>{state.creating ? 'Creating…' : 'New journal chat'}</button>
+    <h2 className="aj-kicker">Saved chats</h2>
     {state.listStatus === 'loading' && <p role="status">Loading chats…</p>}
     {state.listError && <div role="alert"><p>{state.listError}</p><button onClick={() => workspace.list()}>Retry history</button></div>}
-    {state.listStatus === 'ready' && !state.chats.length && <p>Your saved conversations will appear here.</p>}
     <ul className="chat-history-list">{state.chats.map(chat => <li key={chat.id}>
       <Link to={`/reflection-chat/${chat.id}`} aria-current={chat.id === chatId ? 'page' : undefined}>{chat.title}</Link>
     </li>)}</ul>
@@ -45,16 +42,21 @@ function ChatWorkspace() {
   </>;
   return <main className="aj-page chat-page">
     <PageHeader />
-    <header className="chat-header"><div><p className="aj-kicker">A space to think</p><h1>Reflection Chat</h1></div>
-      <button ref={historyButton} type="button" className="aj-btn chat-history-toggle" onClick={() => drawer.current?.showModal()}>Saved chats</button>
+    <header className="chat-header"><h1>Reflection Chat</h1>
+      <div className="chat-header-actions">
+        <button ref={historyButton} type="button" className="aj-btn aj-btn-quiet chat-history-toggle" onClick={() => drawer.current?.showModal()}>Saved chats</button>
+        <button type="button" className="aj-btn chat-new" onClick={newChat} disabled={state.creating}>
+          {state.creating ? 'Creating…' : <><span aria-hidden="true">+</span> New journal chat</>}
+        </button>
+      </div>
     </header>
     <div className="chat-workspace">
       <aside className="chat-history" aria-label="Saved conversations">{history}</aside>
       <dialog ref={drawer} className="chat-history-dialog" aria-label="Saved conversations" onCancel={event => { event.preventDefault(); closeHistory(); }}>
-        <button type="button" className="aj-btn" onClick={closeHistory}>Close history</button>{history}
+        <button type="button" className="aj-btn aj-btn-quiet chat-history-close" onClick={closeHistory}>Close history</button>{history}
       </dialog>
       <section className="chat-conversation" aria-label="Reflection conversation" aria-busy={state.status === 'loading'}>
-        {!chatId && <div className="chat-empty"><h2>What would you like to look up?</h2><p>{journalNotice}</p><button className="aj-btn" onClick={newChat} disabled={state.creating}>Start a journal chat</button></div>}
+        {!chatId && <div className="chat-empty" aria-hidden="true">✦</div>}
         {state.status === 'loading' && <p role="status">Loading conversation…</p>}
         {state.error && <div role="alert"><p>{state.error}</p><button onClick={() => workspace.refresh()}>Reload conversation</button> <Link to="/reflection-chat">Back to chats</Link></div>}
         {state.chatId === chatId && state.detail && <><div className="chat-conversation-header"><h2>{state.detail.chat.title}</h2>

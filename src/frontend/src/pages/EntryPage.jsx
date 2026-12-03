@@ -154,9 +154,7 @@ export default function EntryPage() {
   } else if (!entry) {
     content = (
       <StatePanel icon="?" title="Entry not found"
-        action={<Link className="aj-btn" to="/history">See all entries</Link>}>
-        It may have been deleted, or the link is wrong.
-      </StatePanel>
+        action={<Link className="aj-btn" to="/history">See all entries</Link>} />
     );
   } else {
     const edited = new Date(entry.updated_at) - new Date(entry.created_at) > 60_000;

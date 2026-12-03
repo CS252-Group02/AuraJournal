@@ -140,7 +140,7 @@ export function RecentEntries({ entries, status, moodsByEntry = new Map() }) {
   return <section className="dashboard-recent" aria-labelledby="dashboard-recent-heading" aria-busy={status === 'loading'}>
     <div className="dashboard-section-heading"><h2 id="dashboard-recent-heading">Recent memories</h2><Link to="/history">All entries ↗</Link></div>
     {status !== 'ready' ? <PendingSection status={status} /> : entries.length === 0
-      ? <p className="dashboard-muted">No journals yet. Record or write one and it shows up here.</p>
+      ? <p className="dashboard-muted">No journals yet.</p>
       : <ul className="dashboard-recent-list">{entries.slice(0, 3).map(entry => {
         const key = journalDayKey(entry), mood = moodPresentation(moodsByEntry.get(entry.id));
         return <li key={entry.id}><Link to={`/journal/${encodeURIComponent(entry.id)}`}>

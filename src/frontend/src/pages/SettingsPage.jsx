@@ -40,11 +40,10 @@ function Switch({ id, checked, onChange }) {
     onClick={() => onChange(!checked)}><span aria-hidden="true" /></button>;
 }
 
-function Row({ title, titleId, htmlFor, hint, children }) {
+function Row({ title, titleId, htmlFor, children }) {
   return <div className="settings-row">
     <div className="settings-row-text">
       {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <span id={titleId}>{title}</span>}
-      {hint && <p>{hint}</p>}
     </div>
     {children}
   </div>;
@@ -61,7 +60,6 @@ function SettingsContent({ user }) {
   const [preferences, update] = usePreferences();
   const microphones = useMicrophones(preferences.microphone);
   const [remembered, setRemembered] = useState(() => Boolean(getLastOpened(user.id)));
-  const unnamed = microphones.some(option => /^Microphone \d+$/.test(option.label));
 
   function forget() {
     clearLastOpened(user.id);
@@ -72,29 +70,29 @@ function SettingsContent({ user }) {
     <main className="aj-page settings-page">
       <div className="aj-inner">
         <PageHeader />
-        <header className="aj-title"><div><h1>Settings</h1><p>Saved on this device.</p></div></header>
+        <header className="aj-title"><div><h1>Settings</h1></div></header>
 
         <Section id="settings-look" title="Look and feel">
           <Row title="Appearance" titleId="settings-appearance"><AppearanceToggle /></Row>
-          <Row title="Animations" titleId="settings-motion" hint="System follows your device’s reduced-motion setting.">
+          <Row title="Animations" titleId="settings-motion">
             <Choice label="Animations" value={preferences.motion} onChange={motion => update({ motion })}
               options={[['system', 'System'], ['reduced', 'Reduced']]} />
           </Row>
         </Section>
 
         <Section id="settings-journaling" title="Journaling">
-          <Row title="Start journaling with" titleId="settings-start" hint="The main button on the home page.">
+          <Row title="Start journaling with" titleId="settings-start">
             <Choice label="Start journaling with" value={preferences.startWith} onChange={startWith => update({ startWith })}
               options={[['voice', 'Voice'], ['writing', 'Writing']]} />
           </Row>
-          <Row title="Microphone" htmlFor="settings-microphone" hint={unnamed ? 'Names appear after you allow microphone access.' : ''}>
+          <Row title="Microphone" htmlFor="settings-microphone">
             <select id="settings-microphone" className="settings-select" value={preferences.microphone}
               onChange={event => update({ microphone: event.target.value })}>
               <option value="">Default microphone</option>
               {microphones.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>
           </Row>
-          <Row title="AI proofreading" titleId="settings-proofread" hint="Tidy the transcript before you review it.">
+          <Row title="AI proofreading" titleId="settings-proofread">
             <Switch id="settings-proofread" checked={preferences.proofread} onChange={proofread => update({ proofread })} />
           </Row>
         </Section>
@@ -103,7 +101,7 @@ function SettingsContent({ user }) {
           <Row title="Quote of the day" titleId="settings-quote">
             <Switch id="settings-quote" checked={preferences.showQuote} onChange={showQuote => update({ showQuote })} />
           </Row>
-          <Row title="Show streak" titleId="settings-streak" hint="The dashboard always shows it.">
+          <Row title="Show streak" titleId="settings-streak">
             <Switch id="settings-streak" checked={preferences.showStreak} onChange={showStreak => update({ showStreak })} />
           </Row>
         </Section>
