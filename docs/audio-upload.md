@@ -64,7 +64,7 @@ silently truncate longer results.
 
 ### Record flow
 
-- With `VITE_RECORD_TRANSCRIPTION_PATH` unset, recording stays local until Stop.
+- With `VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED=false`, recording stays local until Stop.
   The existing recorder waits for its final chunk, releases microphone tracks,
   and retains its Blob/playback URL. Supported, nonempty audio up to 10 MiB is
   uploaded once, then its exact transcript enters the existing review editor.
