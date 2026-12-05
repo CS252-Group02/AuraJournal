@@ -96,7 +96,20 @@ inside Compose. Restrict SSH to operators. Run commands from the checkout root.
    CSRF checks. The migration credentials are available only to the one-shot
    migration container. PixelLab is disabled in this staging configuration.
 
+Reflection Chat and live recording transcription are enabled by default.
+For Reflection Chat, set `REFLECTION_CHAT_ENABLED=false` in `api.env` and
+re-create the API container with `stage up -d --force-recreate --wait api`.
+For live transcription, set `VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED=false` in
+`deploy/staging/.env`, run `stage build web`, then run
+`stage up -d --force-recreate --no-build --wait web`. Record will capture
+locally and can still upload the completed take. Both provider keys belong
+in `api.env`.
+
 ## Verify the release
+
+In the HTTPS browser, ask Reflection Chat about a fictional journal and open
+the cited entry. On Record, start a separate fictional take and confirm that
+text appears before Stop. Verify a finalized transcript after Stop.
 
 Run the normal scenario from an operator workstation with backend requirements
 installed, using a short fictional speech recording. Record the commit, URL,

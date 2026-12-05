@@ -70,7 +70,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
 }, async context => {
   const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'),
     logLevel: 'error', define: {
-      'import.meta.env.VITE_RECORD_TRANSCRIPTION_PATH': '""',
+      'import.meta.env.VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED': '"false"',
       'import.meta.env.VITE_RECORD_PROOFREAD_PATH': '""',
       'import.meta.env.VITE_RECORD_IDEMPOTENT_SAVE': '"false"',
     }, server: { host: '127.0.0.1', port: 0 } });

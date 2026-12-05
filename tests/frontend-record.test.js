@@ -1,6 +1,49 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { build } from 'esbuild';
 import { createAudioRecorder } from '../src/frontend/src/features/record/audioRecorder.js';
+
+test('Record defaults to live transcription and honors the path and opt-out settings', async t => {
+  const urls = [];
+  const originalSocket = globalThis.WebSocket;
+  t.after(() => { globalThis.WebSocket = originalSocket; });
+  globalThis.WebSocket = class extends EventTarget {
+    constructor(url) {
+      super();
+      urls.push(url);
+      queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', {
+        data: JSON.stringify({ type: 'ready', session_id: 'fake-session', accepted_mime_types: ['audio/webm;codecs=opus'] }),
+      })));
+    }
+    close() {}
+  };
+  for (const [env, expected] of [
+    [{}, 'ws://localhost:8000/api/transcriptions/live'],
+    [{ VITE_API_URL: 'https://journal.example', VITE_RECORD_TRANSCRIPTION_PATH: '' },
+      'wss://journal.example/api/transcriptions/live'],
+    [{ VITE_API_URL: 'https://journal.example', VITE_RECORD_TRANSCRIPTION_PATH: '/api/alternate/live' },
+      'wss://journal.example/api/alternate/live'],
+    [{ VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED: 'false' }, null],
+  ]) {
+    const { outputFiles: [bundle] } = await build({
+      entryPoints: ['src/frontend/src/features/record/recordServices.js'],
+      bundle: true, write: false, format: 'esm', define: { 'import.meta.env': JSON.stringify(env) },
+    });
+    const { recordServices } = await import('data:text/javascript;base64,' + Buffer.from(bundle.text).toString('base64'));
+    assert.equal(recordServices.transcriptionAvailable, Boolean(expected));
+    assert.equal(recordServices.uploadAvailable, true);
+    if (expected) {
+      const session = recordServices.createSession({});
+      await session.open();
+      session.close();
+    }
+  }
+  assert.deepEqual(urls, [
+    'ws://localhost:8000/api/transcriptions/live',
+    'wss://journal.example/api/transcriptions/live',
+    'wss://journal.example/api/alternate/live',
+  ]);
+});
 
 function event(type, properties = {}) {
   return Object.assign(new Event(type), properties);
