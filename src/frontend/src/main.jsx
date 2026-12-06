@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import JournalPage from './pages/JournalPage.jsx';
+import JournalEditorPage from './pages/JournalEditorPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import RecordPage from './pages/RecordPage.jsx';
@@ -31,6 +32,7 @@ createRoot(document.getElementById('root')).render(
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/memories" element={<PixelMemoriesPage />} />
               <Route path="/history" element={<HistoryPage />} />
+              <Route path="/journal/new" element={<JournalEditorPage />} />
               <Route path="/journal/:id" element={<EntryPage />} />
               <Route path="/reflection-chat" element={<ReflectionChatPage />} />
               <Route path="/reflection-chat/:chatId" element={<ReflectionChatPage />} />

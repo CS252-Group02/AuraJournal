@@ -92,10 +92,13 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
   await navigate('/memories', '.pixel-memories-page');
   await browser.waitFor("document.querySelector('.pixel-memory-art img')?.complete && document.querySelectorAll('.pixel-memory-day').length === 7");
 
-  await context.test('route, active navigation and record destination use the shared shell', async () => {
+  await context.test('route, active navigation and New Journal chooser use the shared shell', async () => {
     assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
     assert.equal(await evaluate("document.querySelector('.sidebar-link[aria-current=page]').getAttribute('href')"), '/memories');
-    assert.equal(await evaluate("document.querySelector('.floating-record').getAttribute('href')"), '/record');
+    assert.equal(await evaluate("document.querySelector('.floating-record').getAttribute('aria-label')"), 'New Journal');
+    await click('.floating-record');
+    assert.equal(await evaluate("document.querySelector('.journal-method-dialog[open] a[href=\"/record\"]').textContent").then(text=>text.includes('Record a journal')), true);
+    await click('.journal-method-dialog[open] button');
     assert.equal(await evaluate("document.querySelectorAll('.pixel-memory-day').length"), 7);
     assert.equal(await evaluate("document.querySelectorAll('.pixel-generate-button').length"), 0);
     assert.ok(!await evaluate("Array.from(document.querySelectorAll('button')).some(button=>/Generate|Retry generation/.test(button.textContent))"));
@@ -190,8 +193,8 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
   });
 
   await context.test('written saves and content edits disclose external artwork processing before submission', async () => {
-    await navigate('/', '.home-page'); await click('.home-write-link');
-    assert.ok(await evaluate(`(() => {const note=document.querySelector('#home-art-disclosure'),save=document.querySelector('.home-writing button[type=submit],.home-writing-footer button');
+    await navigate('/journal/new', '.journal-editor');
+    assert.ok(await evaluate(`(() => {const note=document.querySelector('#journal-art-disclosure'),save=document.querySelector('.journal-editor button[type=submit]');
       return note&&/Groq.*PixelLab/.test(note.textContent)&&Boolean(note.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
     await navigate('/journal/00000000-0000-4000-8000-000000000001', '.entry-paper');
     await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Edit').click()");
