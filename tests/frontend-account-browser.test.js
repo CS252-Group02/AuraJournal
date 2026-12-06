@@ -321,24 +321,24 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await click('.record-back'); await browser.waitFor("document.querySelector('.home-page')");
   });
 
-  await context.test('Main logout and links confirm once, respect cancellation, and block during save', async () => {
-    await navigate('/', '.home-page'); await click('.home-write-link'); await fill('#home-entry', 'An unsaved journal draft');
+  await context.test('Journal editor logout and links confirm once, respect cancellation, and block during save', async () => {
+    await navigate('/journal/new', '.journal-editor'); await fill('#journal-content', 'An unsaved journal draft');
     const start = dialogs.length;
     await openMenu(); await clickText('Log out');
     assert.equal(dialogs.length, start + 1);
     assert.equal(await logoutCalls(), 0);
-    assert.equal(await evaluate("document.querySelector('#home-entry').value"), 'An unsaved journal draft');
-    await key('Escape'); await click('.home-nav a[href="/history"]');
+    assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'An unsaved journal draft');
+    await key('Escape'); await click('.sidebar-link[href="/history"]');
     assert.equal(dialogs.length, start + 2);
-    assert.equal(await evaluate('location.pathname'), '/');
-    await evaluate('__fixture.holdSave = true'); await click('.home-writing button[type="submit"], .home-writing-footer button');
+    assert.equal(await evaluate('location.pathname'), '/journal/new');
+    await evaluate('__fixture.holdSave = true'); await click('.journal-editor button[type="submit"]');
     await browser.waitFor('__fixture.releaseSave');
     await openMenu(); await clickText('Log out');
     assert.equal(dialogs.length, start + 2);
     assert.equal(await logoutCalls(), 0);
     await evaluate('__fixture.releaseSave()');
-    await browser.waitFor("!document.querySelector('#home-entry')");
-    await key('Escape'); await click('.home-write-link'); await fill('#home-entry', 'Approved discard');
+    await browser.waitFor("document.querySelector('.entry-paper')");
+    await navigate('/journal/new', '.journal-editor'); await fill('#journal-content', 'Approved departure');
     await openMenu(); acceptDialogs = true;
     await clickText('Log out');
     await browser.waitFor("location.pathname === '/login' && document.querySelector('.login')");

@@ -17,7 +17,7 @@ test('floating record visibility is limited to the content routes including the 
     assert.equal(navigationMode(path).floatingRecord, true, path);
     assert.equal(navigationMode(path).record, false, path);
   }
-  for (const path of ['/', '/record', '/record/', '/login', '/register', '/missing', '/journal']) {
+  for (const path of ['/', '/record', '/record/', '/login', '/register', '/missing', '/journal', '/journal/new', '/journal/new/']) {
     assert.equal(navigationMode(path).floatingRecord, false, path);
   }
   assert.equal(navigationMode('/record/').record, true);
@@ -55,7 +55,7 @@ test('desktop sidebar starts collapsed with working links, accessible names, and
   const html = render(Sidebar);
   assert.match(html, /data-expanded="false"/);
   assert.match(html, /aria-label="Main navigation"/);
-  for (const [label, path] of [['Main', '/'], ['Dashboard', '/dashboard'], ['History', '/history'], ['Moments in Pixels', '/memories'], ['Weekly recap', '/reflection'], ['Reflection Chat', '/reflection-chat']]) {
+  for (const [label, path] of [['Today', '/'], ['Dashboard', '/dashboard'], ['History', '/history'], ['Moments in Pixels', '/memories'], ['Weekly recap', '/reflection'], ['Reflection Chat', '/reflection-chat']]) {
     assert.match(html, new RegExp(`aria-label="${label}"`));
     assert.ok(html.includes(`href="${path}"`));
   }
@@ -65,11 +65,11 @@ test('desktop sidebar starts collapsed with working links, accessible names, and
 
 test('sidebar highlights exactly one route, including History for a journal detail', async () => {
   const { Sidebar } = await components;
-  for (const [path, label] of [['/', 'Main'], ['/dashboard', 'Dashboard'], ['/history', 'History'],
-    ['/memories', 'Moments in Pixels'], ['/journal/id', 'History'], ['/reflection', 'Weekly recap'], ['/reflection-chat/abc', 'Reflection Chat']]) {
+  for (const [path, label] of [['/', 'Today'], ['/dashboard', 'Dashboard'], ['/history', 'History'],
+    ['/memories', 'Moments in Pixels'], ['/journal/id', 'History'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Weekly recap'], ['/reflection-chat/abc', 'Reflection Chat']]) {
     const html = render(Sidebar, {}, path);
     assert.equal((html.match(/aria-current="page"/g) || []).length, 1, path);
-    const active = html.match(/<a[^>]*aria-current="page"[^>]*>/)?.[0];
+    const active = html.match(/<(?:a|button)[^>]*aria-current="page"[^>]*>/)?.[0];
     assert.ok(active?.includes(`aria-label="${label}"`), active);
   }
 });
@@ -82,13 +82,15 @@ test('drawer has readable labels and a keyboard-accessible close control', async
   assert.doesNotMatch(html, /Keep navigation expanded/);
 });
 
-test('floating control is one navigation link, with no recording or microphone setup', async () => {
+test('floating control opens the shared journal method chooser without starting a microphone', async () => {
   const { Floating } = await components;
   const html = render(Floating);
-  assert.match(html, /aria-label="Start a voice journal"/);
+  assert.match(html, /aria-label="New Journal"/);
+  assert.match(html, /aria-haspopup="dialog"/);
+  assert.match(html, /href="\/journal\/new"/);
   assert.match(html, /href="\/record"/);
-  assert.equal((html.match(/<a /g) || []).length, 1);
-  assert.doesNotMatch(html, /<button|<audio|<textarea/);
+  assert.equal((html.match(/<a /g) || []).length, 2);
+  assert.doesNotMatch(html, /<audio|<textarea/);
 });
 
 test('layout routes render one floating control where needed, fullscreen Record, and shell-free auth pages', async () => {
