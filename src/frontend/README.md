@@ -48,7 +48,7 @@ src/frontend/
 | Location | Responsibility and current examples |
 | --- | --- |
 | `main.jsx` | Mount React with `StrictMode`, `BrowserRouter`, `AuthProvider`, and the route table. |
-| `pages/` | Route-level screens and their existing page state, API orchestration, and interactions. `JournalPage.jsx` owns the journal form, list, editing state, and confirmation dialog. |
+| `pages/` | Route-level screens and their existing page state, API orchestration, and interactions. `JournalPage.jsx` composes Today. `JournalEditorPage.jsx` coordinates new text journals; editor, validation, save and recovery behavior live in `features/journal/`. |
 | `auth/Auth.jsx` | `AuthProvider`, `useAuth`, `PrivatePage`, and `GuestPage`; initial session check, authentication, logout, and unauthorized events. |
 | `auth/AuthLayout.jsx` | Shared login/register shell and theme selection; existing `ThemeSwitch`, `Field`, `SwitchLink`, `GoogleButton`, `Divider`, `useDark`, and `useShake` remain here. |
 | `lib/` | Shared infrastructure. `api.js` handles request configuration, errors, and session-epoch protection. |
@@ -64,6 +64,7 @@ src/frontend/
 | `/login` | `LoginPage.jsx` | `GuestPage` |
 | `/register` | `RegisterPage.jsx` | `GuestPage` |
 | `/record` | `RecordPage.jsx` | `PrivatePage` |
+| `/journal/new` | `JournalEditorPage.jsx` | `PrivatePage` |
 | `/history` | `HistoryPage.jsx` | `PrivatePage` |
 | `/journal/:id` | `EntryPage.jsx` | `PrivatePage` |
 | `/reflection` | `ReflectionPage.jsx` | `PrivatePage` |
@@ -406,3 +407,13 @@ do not establish live retrieval quality. History reads continue during a failed
 send; successful turns refresh the list and supersede any older history read.
 See the [Phase 3 release handoff](../../docs/reflection-chat.md#phase-3-frontend-validation-and-release-handoff)
 for actual validation results and pending staging evidence.
+
+## Shared journal creation
+
+New Journal offers writing and recording from Today, the sidebar and floating
+controls, ordered by the Settings preference. The text editor uses account-scoped
+sessionStorage recovery, explicit unconfirmed-save handling and shared validation.
+Title/category persistence is blocked by the current server schema; those fields
+are disabled and supplied metadata is preserved in drafts. See the
+[journal editor contract](../../docs/journal-editor.md) for ownership, privacy,
+retention, navigation protection and PR2/PR3 integration details.
