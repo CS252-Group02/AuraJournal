@@ -180,7 +180,7 @@ test('live JSX preserves plain text spacing, final-only announcements and decora
   let transcript = createTranscript();
   transcript = mergeSegment(transcript, segment('a', 0, '  Hôm  nay.  ', true));
   transcript = mergeSegment(transcript, segment('b', 1, 'tôi\t vui!', false));
-  const html = renderToStaticMarkup(React.createElement(View, { model: { phase: 'recording', transcript, editorText: '',
+  const html = renderToStaticMarkup(React.createElement(View, { model: { phase: 'recording', transcript, reviewText: '',
     capture: {}, capabilities: {}, flow: {}, transcriptionActive: true } }));
   assert.equal((html.match(/aria-live="polite"/g) || []).length, 1);
   assert.match(html, /aria-live="polite" aria-atomic="false">Hôm  nay\./);
@@ -192,22 +192,14 @@ test('live JSX preserves plain text spacing, final-only announcements and decora
   assert.equal(visible, 'Hôm  nay. tôi\t vui!');
 });
 
-test('finalization and Review remove the caret and leave existing editing/save UI intact', async () => {
+test('finalization removes the caret and TranscriptView never renders an independent editor or save action', async () => {
   const View = await loadView();
-  const transcript = mergeSegment(createTranscript(), segment('a', 0, 'Draft', false));
-  const model = { transcript, editorText: 'Edited journal', originalTranscript: 'Original',
+  const model = { transcript: mergeSegment(createTranscript(), segment('a', 0, 'Draft', false)),
     capture: {}, capabilities: {}, flow: {}, transcriptionActive: true };
-  const finishing = renderToStaticMarkup(React.createElement(View, { model: { ...model, phase: 'finalizing' } }));
-  assert.doesNotMatch(finishing, /has-caret/);
-  const review = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(View, { model: { ...model, phase: 'review' } })));
-  assert.match(review, /<textarea[^>]*>Edited journal<\/textarea>/);
-  assert.match(review, /Save journal/);
-  assert.match(review, /Groq.*PixelLab/);
-  assert.match(review, /symbolic or inaccurate/);
-  assert.match(review, /provider processing, retention and charges/);
-  assert.ok(review.indexOf('id="record-art-disclosure"') < review.indexOf('record-action record-save'));
-  assert.match(review, /aria-describedby="record-draft-help record-art-disclosure/);
-  assert.doesNotMatch(review, /has-caret|record-live-word/);
+  for (const phase of ['finalizing', 'review']) {
+    const html = renderToStaticMarkup(React.createElement(View, { model: { ...model, phase } }));
+    assert.doesNotMatch(html, /has-caret|textarea|Save journal/);
+  }
 });
 
 async function loadButton() {
@@ -236,30 +228,11 @@ test('record controls retain visible Start/Stop labels and disclose HTTP process
   assert.match(uploading, /Discard take/);
 });
 
-test('HTTP processing retains playback and an editable review editor while Save is disabled', async () => {
+test('HTTP processing keeps local playback without a competing recording editor', async () => {
   const View = await loadView();
-  const model = { phase: 'transcribing', transcript: createTranscript(), editorText: 'My working draft', originalTranscript: '',
-    capture: { url: 'blob:retained-audio' }, capabilities: {}, flow: {} };
-  const html = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(View, { model })));
-  assert.match(html, /<textarea[^>]*>My working draft<\/textarea>/);
-  assert.doesNotMatch(html, /readOnly|readonly/);
-  assert.match(html, /record-save[^>]*disabled/);
+  const html = renderToStaticMarkup(React.createElement(View, { model: { phase: 'transcribing', transcript: createTranscript(),
+    capture: { url: 'blob:retained-audio' }, capabilities: {}, flow: {} } }));
   assert.match(html, /<audio[^>]*src="blob:retained-audio"[^>]*controls/);
   assert.match(html, /Replay recording/);
-  assert.doesNotMatch(html, /has-caret|record-live-word|Retry transcription/);
-});
-
-test('HTTP retry and proposed replacement remain separate from the current edited journal', async () => {
-  const View = await loadView();
-  const model = { phase: 'review', transcript: createTranscript(), editorText: 'My corrected draft', originalTranscript: 'Confirmed live text',
-    capture: { url: 'blob:kept' }, capabilities: {}, flow: {}, canUpload: true, uploadStatus: 'failed' };
-  const render = updates => renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(View, { model: { ...model, ...updates } })));
-  assert.match(render({}), /Retry transcription/);
-  assert.match(render({}), /New request.*transcription allowance/);
-  const comparison = render({ canUpload: false, uploadStatus: 'succeeded', uploadTranscript: 'Full recognized text' });
-  assert.match(comparison, /<textarea[^>]*>My corrected draft<\/textarea>/);
-  assert.match(comparison, /Confirmed live text/);
-  assert.match(comparison, /Full recognized text/);
-  assert.match(comparison, /Replace draft with uploaded transcript/);
-  assert.doesNotMatch(comparison, /Retry transcription/);
+  assert.doesNotMatch(html, /textarea|record-save|has-caret|record-live-word/);
 });

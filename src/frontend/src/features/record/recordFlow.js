@@ -2,18 +2,18 @@ import { createTranscript, mergeSegment, transcriptText, validContent } from './
 import { AUDIO_UPLOAD_TIMEOUT, recordingUploadError, validUploadedTranscript } from './audioUpload.js';
 
 const initial = () => ({ phase: 'ready', transcript: createTranscript(), originalTranscript: '',
-  unconfirmedText: '', proposedDraft: '', editorText: '', editRevision: 0,
-  incomplete: false, error: '', warning: '', savedEntry: null, saveUnknown: false,
+  unconfirmedText: '', proposedDraft: '', reviewText: '', takeId: null, draftClaimed: false, reviewPending: false,
+  incomplete: false, error: '', warning: '',
   uploadOffered: false, uploadStatus: 'idle', uploadTranscript: null, uploadRetryable: true });
 
 // Feature orchestration, independent of React, layout and concrete network adapters.
 export function createRecordFlow({ recorder, services, schedule = setTimeout, cancel = clearTimeout,
-  proofreadTimeout = 30000, saveTimeout = 15000, uploadTimeout = AUDIO_UPLOAD_TIMEOUT,
-  makeKey = () => globalThis.crypto.randomUUID(),
+  proofreadTimeout = 30000, uploadTimeout = AUDIO_UPLOAD_TIMEOUT,
+  makeTakeId = () => globalThis.crypto.randomUUID(),
 }) {
   let state = initial(), snapshot = { ...state, capture: recorder.getSnapshot(), transcriptionActive: false };
   let generation = 0, authEpoch, attached = false, transport = null, transportFailed = false;
-  let unsubscribeChunks, pendingAbort, startupTask, stopTask, saveAttempt;
+  let unsubscribeChunks, pendingAbort, startupTask, stopTask;
   let localRecording = false, uploadGeneration = 0;
   const listeners = new Set();
   const current = (token) => attached && token === generation && authEpoch === services.getAuthEpoch();
@@ -23,7 +23,7 @@ export function createRecordFlow({ recorder, services, schedule = setTimeout, ca
     snapshot = { ...state, capture, transcriptionActive: Boolean(transport && !transportFailed),
       uploadAfterStop: Boolean(localRecording && services.uploadAvailable),
       canUpload: state.phase === 'review' && state.uploadOffered && state.uploadRetryable &&
-        !state.saveUnknown && !['succeeded', 'session_changed'].includes(state.uploadStatus) &&
+        !['succeeded', 'session_changed'].includes(state.uploadStatus) &&
         !recordingUploadError(capture.blob) && current(generation) };
     listeners.forEach(listener => listener());
   }
@@ -35,7 +35,7 @@ export function createRecordFlow({ recorder, services, schedule = setTimeout, ca
     ++generation;
     ++uploadGeneration;
     pendingAbort?.abort(); pendingAbort = null;
-    disconnect(); startupTask = null; stopTask = null; saveAttempt = null; transportFailed = false; localRecording = false;
+    disconnect(); startupTask = null; stopTask = null; transportFailed = false; localRecording = false;
     recorder.reset();
     publish(initial());
   }
@@ -68,8 +68,8 @@ export function createRecordFlow({ recorder, services, schedule = setTimeout, ca
   async function start({ localOnly = false } = {}) {
     if (!attached || !['ready', 'error'].includes(state.phase) || recorder.getSnapshot().blob) return;
     const token = ++generation;
-    authEpoch = services.getAuthEpoch(); transportFailed = false; startupTask = null; saveAttempt = null;
-    publish({ ...initial(), phase: 'connecting' });
+    authEpoch = services.getAuthEpoch(); transportFailed = false; startupTask = null;
+    publish({ ...initial(), takeId: makeTakeId(), phase: 'connecting' });
     const live = services.transcriptionAvailable && !localOnly;
     localRecording = !live;
     try {
@@ -105,11 +105,11 @@ export function createRecordFlow({ recorder, services, schedule = setTimeout, ca
       publish({ phase: 'error', error: error.message || 'Recording could not start. Please try again.' });
     }
   }
-  function enterReview({ warning = '', incomplete = state.incomplete } = {}) {
+  function enterReview({ warning = '', incomplete = state.incomplete, reviewPending = false } = {}) {
     const text = transcriptText(state.transcript);
     publish({ phase: 'review', originalTranscript: text.finalizedTranscript,
-      unconfirmedText: incomplete ? text.interimTranscript : '', editorText: text.finalizedTranscript,
-      editRevision: state.editRevision + 1, incomplete, warning, error: '' });
+      unconfirmedText: incomplete ? text.interimTranscript : '', reviewText: text.finalizedTranscript,
+      reviewPending, incomplete, warning, error: '' });
   }
   async function finalize(token, capture) {
     if (!current(token) || capture.cancelled) return;
@@ -137,7 +137,8 @@ export function createRecordFlow({ recorder, services, schedule = setTimeout, ca
     const text = transcriptText(state.transcript).finalizedTranscript;
     publish({ originalTranscript: text, incomplete: !complete });
     if (!complete) {
-      enterReview({ incomplete: true, warning: [capture.error, state.warning].filter(Boolean).join(' ') || 'Transcription is incomplete. Listen to your recording and review the text manually.' });
+      const automaticUpload = Boolean(localRecording && !capture.error && services.uploadAvailable && capture.blob && !recordingUploadError(capture.blob));
+      enterReview({ reviewPending: automaticUpload, incomplete: true, warning: [capture.error, state.warning].filter(Boolean).join(' ') || 'Transcription is incomplete. Listen to your recording and review the text manually.' });
       if (services.uploadAvailable && capture.blob) {
         const invalid = recordingUploadError(capture.blob);
         publish({ uploadOffered: true, ...(invalid ? { uploadStatus: 'unavailable', uploadRetryable: false, error: invalid } : {}) });
@@ -159,13 +160,12 @@ export function createRecordFlow({ recorder, services, schedule = setTimeout, ca
       enterReview({ warning: 'AI proofreading is unavailable. Review and edit the original transcript before saving.' });
       return;
     }
-    const revision = state.editRevision;
     publish({ phase: 'proofreading', error: '', warning: '' });
     try {
       const result = await request(signal => services.proofread(text, { signal }), proofreadTimeout);
-      if (!current(token) || state.phase !== 'proofreading' || state.editRevision !== revision) return;
+      if (!current(token) || state.phase !== 'proofreading') return;
       if (!validContent(result?.proofread_content)) throw new Error('Invalid proofreading result.');
-      publish({ phase: 'review', proposedDraft: result.proofread_content, editorText: result.proofread_content });
+      publish({ phase: 'review', proposedDraft: result.proofread_content, reviewText: result.proofread_content });
     } catch {
       if (current(token) && state.phase === 'proofreading') enterReview({ warning: 'Proofreading could not finish. Your original transcript is ready for manual review.' });
     }
@@ -186,11 +186,11 @@ export function createRecordFlow({ recorder, services, schedule = setTimeout, ca
   async function transcribe() {
     const capture = recorder.getSnapshot();
     if (!attached || state.phase !== 'review' || !state.uploadOffered || !services.uploadAvailable ||
-        !state.uploadRetryable || state.saveUnknown || state.uploadStatus === 'succeeded' || !current(generation)) return;
+        !state.uploadRetryable || state.uploadStatus === 'succeeded' || !current(generation)) return;
     const invalid = recordingUploadError(capture.blob);
     if (invalid) { publish({ error: invalid, uploadStatus: 'unavailable', uploadRetryable: false }); return; }
-    const token = generation, attempt = ++uploadGeneration, revision = state.editRevision;
-    const existingText = Boolean(state.originalTranscript || state.editorText);
+    const token = generation, attempt = ++uploadGeneration;
+    const existingText = Boolean(state.draftClaimed || state.originalTranscript || state.reviewText);
     // Lock before starting the request, so repeated clicks cannot upload twice.
     publish({ phase: 'transcribing', uploadStatus: 'pending', error: '', warning: '' });
     try {
@@ -200,19 +200,19 @@ export function createRecordFlow({ recorder, services, schedule = setTimeout, ca
       const warning = result.outcome === 'no_speech'
         ? 'No speech was recognized. Listen to your recording and write or correct your journal manually.'
         : '';
-      if (existingText || state.editRevision !== revision) {
-        publish({ phase: 'review', uploadStatus: 'succeeded',
+      if (existingText || state.draftClaimed) {
+        publish({ phase: 'review', reviewPending: false, uploadStatus: 'succeeded',
           uploadTranscript: result.outcome === 'transcribed' ? result.transcript : null,
           warning: result.outcome === 'transcribed'
             ? 'The full recording was transcribed. Your existing text is kept. Compare the uploaded transcript below before choosing to replace your draft.' : warning });
       } else {
-        publish({ phase: 'review', uploadStatus: 'succeeded', originalTranscript: result.transcript,
-          editorText: result.transcript, editRevision: state.editRevision + 1,
+        publish({ phase: 'review', reviewPending: false, uploadStatus: 'succeeded', originalTranscript: result.transcript,
+          reviewText: result.transcript,
           unconfirmedText: '', incomplete: false, warning });
       }
     } catch (error) {
       if (!current(token) || attempt !== uploadGeneration || state.phase !== 'transcribing') return;
-      publish({ phase: 'review', uploadStatus: 'failed', uploadRetryable: error.retryable !== false,
+      publish({ phase: 'review', reviewPending: false, uploadStatus: 'failed', uploadRetryable: error.retryable !== false,
         error: error.name === 'TimeoutError'
           ? 'Transcription took too long and was cancelled. Your recording and draft are kept. Retry when ready, or write your journal manually.'
           : error.message || 'Transcription failed. Your recording and draft are kept; retry when ready.' });
@@ -222,33 +222,10 @@ export function createRecordFlow({ recorder, services, schedule = setTimeout, ca
     if (state.phase !== 'transcribing') return;
     ++uploadGeneration;
     pendingAbort?.abort();
-    publish({ phase: 'review', uploadStatus: sessionChanged ? 'session_changed' : 'cancelled',
+    publish({ phase: 'review', reviewPending: false, uploadStatus: sessionChanged ? 'session_changed' : 'cancelled',
       error: '', warning: sessionChanged
         ? 'Your session changed. Transcription was cancelled. This take cannot be submitted in a different session. Discard it to start a new take.'
         : 'Transcription cancelled. Your recording and draft are kept. You can retry or review manually.' });
-  }
-  async function save() {
-    if (!attached || state.phase !== 'review' || !validContent(state.editorText) ||
-        (state.saveUnknown && !services.idempotentSaveAvailable)) return;
-    const token = generation, text = state.editorText;
-    if (!current(token)) return;
-    if (!saveAttempt || (!state.saveUnknown && saveAttempt.content !== text)) saveAttempt = { content: text, key: makeKey() };
-    const attempt = saveAttempt;
-    // Publish synchronously: a second click cannot get past this lock.
-    publish({ phase: 'saving', error: '' });
-    try {
-      const result = await request(signal => services.save(attempt.content, { signal, idempotencyKey: attempt.key }), saveTimeout);
-      if (!current(token)) return;
-      if (typeof result?.id !== 'string' || result.content !== attempt.content.trim()) throw new Error('Invalid save response.');
-      publish({ phase: 'saved', savedEntry: result, saveUnknown: false, warning: '', error: '' });
-      recorder.reset(); // Release audio after confirmed save; retain the reviewed text.
-    } catch (error) {
-      if (!current(token)) return;
-      const unknown = !error.status || error.status === 408 || error.status >= 500;
-      publish({ phase: 'review', saveUnknown: unknown, error: unknown
-        ? 'The save result is unknown. Your journal may already exist. Keep this draft and check your journals before creating another entry.'
-        : error.message || 'Saving failed. Your draft has been kept.' });
-    }
   }
   return {
     getSnapshot: () => snapshot,
@@ -263,15 +240,18 @@ export function createRecordFlow({ recorder, services, schedule = setTimeout, ca
       publish();
       return () => { attached = false; unsubscribe(); unsubscribeAuth?.(); reset(); };
     },
-    start, stop, reset, save, transcribe, cancelUpload: () => cancelUpload(),
-    useUploadTranscript() {
-      if (state.phase !== 'review' || state.saveUnknown || state.uploadTranscript === null || !current(generation)) return;
-      publish({ editorText: state.uploadTranscript, editRevision: state.editRevision + 1,
-        incomplete: false, error: '', warning: '' });
+    start, stop, reset, transcribe, cancelUpload: () => cancelUpload(),
+    claimReview() {
+      if (state.phase !== 'review' || state.reviewPending || state.draftClaimed) return;
+      // After handoff only the shared journal draft is editable. Uploads become
+      // proposals, even if the claimed draft was empty or has since been edited.
+      publish({ draftClaimed: true });
     },
-    edit(text) {
-      if (!['review', 'transcribing'].includes(state.phase) || state.saveUnknown) return;
-      publish({ editorText: text, editRevision: state.editRevision + 1, error: '' });
+    acceptUploadTranscript() {
+      if (state.phase !== 'review' || state.uploadTranscript === null || !current(generation)) return;
+      // Accepting a candidate does not rewrite the provenance of the original
+      // live transcript or remove its unconfirmed phrase from comparison.
+      publish({ error: '', warning: '' });
     },
     useOriginal() {
       if (state.phase !== 'proofreading') return;

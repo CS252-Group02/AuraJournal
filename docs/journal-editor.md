@@ -32,8 +32,9 @@ date uses the browser's local day; the server receives it explicitly.
   before it can send the displayed account’s writing.
 - `useJournalSave` owns validation, the submission lock, request timeout, account
   cancellation and save outcome. It does not automatically retry POSTs.
-- `JournalEditorPage` supplies the authenticated account and coordinates discard,
-  navigation protection and the confirmed-save transition to `/journal/:id`.
+- `useJournalEditor` coordinates the shared draft, save, replacement, discard,
+  navigation protection and confirmed-save transition to `/journal/:id`. Both
+  `JournalEditorPage` and `RecordedJournalReview` compose this same owner.
 
 Confirmed saves replace the editor history entry. Detail and later list screens
 fetch fresh server data on mount; no competing cache or optimistic duplicate is
@@ -46,7 +47,9 @@ This ordering is required: a route-level listener added later can run after the
 router unmounts that route. Cancelled Back/Forward transitions restore the prior
 history index without letting the router render the rejected destination. Link
 and account departures use the existing shell guard. Reload, close and document
-navigation use `beforeunload`. Recording retains its existing guards and engine.
+navigation use `beforeunload`. Capture and review use this same guard, with exactly one active owner at a
+time. Capture disables its registration when the review owner mounts. The
+recording engine remains mounted across the transition.
 
 ## Device privacy and retention
 
@@ -87,13 +90,52 @@ allows a manual correction/retry. Session changes cancel local responses; when
 they interrupt a request, its retained marker stays conservative until reconciled.
 There is no verified backend idempotency contract and no automatic POST retry.
 
-## Following integrations
+## Recorded journals
 
-PR2 can reuse the controlled editor and hooks with an `initialValue` containing
-transcript/content and supported metadata. Use a stable recording-specific
-`draftId` (for example the take ID) so a transcript cannot replace a typed draft.
-Keep capture, audio recovery, transcription and review transitions with the
-recording feature. PR1 does not wire that transition.
+The `/record` route keeps `useRecordFlow` mounted during capture, finalization,
+optional proofreading and shared-editor review. `TranscriptView` renders live
+text and processing playback only. `RecordedJournalReview` combines the shared
+journal owner/editor with audio playback, original/unconfirmed/upload comparisons,
+transcription retry/cancellation and explicit draft replacement. The legacy
+recording textarea, editable buffer, Save handler and save service are retired.
+`VITE_RECORD_IDEMPOTENT_SAVE` is no longer used; all creation uses the current
+non-idempotent journal API and the shared conservative recovery policy.
+
+`recordFlow` generates a stable `takeId` when a take starts. Its `reviewText` is an
+initial candidate, never an independently editable journal. `reviewPending`
+prevents the transient local-review phase before automatic upload from mounting
+an editor. Once stable review mounts, `claimReview()` transfers editable-content
+ownership permanently for that take. Late AI/stream results remain generation-
+and phase-guarded. Subsequent upload results are comparison proposals even when
+the user has intentionally cleared their journal. Explicit replacement updates
+the shared draft and confirms before replacing existing writing. Saving is
+blocked both visually and synchronously while transcription is pending.
+
+Shared draft IDs are `record:<takeId>`, separate from typed `new` and every other
+take. Initialization persists once per mounted owner, including an empty recorded
+draft, and restored edits take precedence over seed text. StrictMode does not
+repeat the initialization write or submission. The same 24-hour expiry and
+account/tab scoping apply.
+
+The ready recording screen lists unfinished recording journals, newest first,
+without journal-content previews. It discovers the shared draft keys directly,
+so there is no separate index or recovery pointer to become stale. Resume opens
+`/record?draft=record%3A<takeId>`, which can also be refreshed or deep-linked in the
+same account/tab. Corrupt records remain visible as unavailable; expired records
+are removed according to the shared policy. A bad key cannot hide valid drafts.
+
+Recovery restores journal text/date/metadata and an unconfirmed-save marker only.
+It explicitly explains that audio and source comparisons were in memory and are
+no longer available. Neither audio Blobs, object URLs, transport state nor original
+transcript alternatives are stored. Navigating away releases in-memory resources;
+kept journal text remains discoverable. "Keep draft and record another" preserves
+the current record before releasing audio and starting a separate take. Intentional
+discard removes only the selected record; confirmed save clears that record,
+releases the audio and replaces the route with the saved journal detail. Failed
+saves keep both the journal text and in-memory audio. Cleanup failures are reported
+without offering a silent duplicate POST.
+
+## Following integration
 
 PR3 can reuse the controlled fields and validation for editing, while owning
 PATCH state and cancellation separately. Enable title/category input and payloads
