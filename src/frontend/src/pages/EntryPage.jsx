@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useAuth } from '../auth/Auth.jsx';
 import { api } from '../lib/api.js';
@@ -61,13 +61,14 @@ export default function EntryPage() {
   const { id } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { entries, setEntries, status, error, reload } = useJournalEntries();
   const entry = entries.find((item) => item.id === id);
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(location.state?.journalNotice || '');
   const [failure, setFailure] = useState('');
   const [summary, setSummary] = useState({ busy: false, error: '' });
   const dialog = useRef(null);

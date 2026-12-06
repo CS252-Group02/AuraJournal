@@ -1,11 +1,22 @@
 import { useLayoutEffect } from 'react';
 import { matchPath, useOutletContext } from 'react-router-dom';
 
+// Register before BrowserRouter mounts. A listener installed by a route can run
+// after the router has already handled a POP and unmounted that route's guard.
+let popNavigationGuard = null;
+globalThis.addEventListener?.('popstate', event => popNavigationGuard?.(event), true);
+
+export function registerPopNavigationGuard(callback) {
+  popNavigationGuard = callback;
+  return () => { if (popNavigationGuard === callback) popNavigationGuard = null; };
+}
+
 export function navigationMode(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';
   return {
     record: path === '/record',
-    floatingRecord: ['/dashboard', '/history', '/memories', '/reflection'].includes(path) || Boolean(matchPath('/journal/:id', path)),
+    floatingRecord: ['/dashboard', '/history', '/memories', '/reflection'].includes(path) ||
+      (path !== '/journal/new' && Boolean(matchPath('/journal/:id', path))),
   };
 }
 
