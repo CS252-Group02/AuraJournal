@@ -308,17 +308,18 @@ test('account menu, appearance, and existing guards work in a real browser', {
     assert.equal(await evaluate('location.pathname'), '/record');
     await key('Escape');
     await evaluate('new Promise(resolve => setTimeout(resolve, 400))');
-    await click('.record-trigger'); await browser.waitFor("document.querySelector('.record-page').dataset.recordPhase === 'review'");
-    await fill('#record-draft', 'A take to keep');
-    await evaluate('__fixture.holdSave = true'); await click('.record-save');
+    await click('.record-trigger'); await browser.waitFor("document.querySelector('.record-review-page .journal-editor')");
+    await fill('#journal-content', 'A take to keep');
+    await evaluate('__fixture.holdSave = true'); await click('.journal-editor button[type=submit]');
     await browser.waitFor('__fixture.releaseSave');
-    assert.equal(await evaluate("document.querySelector('.record-back').getAttribute('aria-disabled')"), 'true');
+    assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').disabled"), true);
     await click('.record-sidebar-toggle'); await click('.is-drawer a[href="/history"]');
     assert.equal(dialogs.length, start + 2);
     assert.equal(await evaluate('location.pathname'), '/record');
     await key('Escape'); await evaluate('__fixture.releaseSave()');
-    await browser.waitFor("document.querySelector('.record-page').dataset.recordPhase === 'saved'");
-    await click('.record-back'); await browser.waitFor("document.querySelector('.home-page')");
+    await browser.waitFor("document.querySelector('.entry-paper')");
+    assert.match(await evaluate('location.pathname'), /^\/journal\//);
+    await click('.sidebar-link[href="/"]'); await browser.waitFor("document.querySelector('.home-page')");
   });
 
   await context.test('Journal editor logout and links confirm once, respect cancellation, and block during save', async () => {

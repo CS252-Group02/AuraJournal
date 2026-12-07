@@ -3,7 +3,7 @@ import { getAuthEpoch, subscribeAuthChanges } from '../../lib/api.js';
 import { journalSaveFailure, saveJournal, verifyJournalSession } from './journalServices.js';
 import { validateJournalDraft } from './journalValidation.js';
 
-export function useJournalSave({ draft, userId, onSaved }) {
+export function useJournalSave({ draft, userId, onSaved, canSave = () => true }) {
   const [status, setStatus] = useState(draft.initialAttempt === 'uncertain' ? 'uncertain' : 'idle');
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
@@ -17,7 +17,7 @@ export function useJournalSave({ draft, userId, onSaved }) {
 
   async function save(event) {
     event?.preventDefault();
-    if (locked.current || uncertain.current || !active.current) return;
+    if (locked.current || uncertain.current || !active.current || !canSave()) return;
     const validation = validateJournalDraft(draft.valueRef.current);
     setErrors(validation); setMessage('');
     if (Object.keys(validation).length) { setStatus('invalid'); return; }
@@ -32,6 +32,7 @@ export function useJournalSave({ draft, userId, onSaved }) {
       // account. Verify that identity before submitting its private writing.
       await verifyJournalSession(userId, { signal: controller.signal });
       if (!active.current || epoch !== getAuthEpoch()) return;
+      if (!canSave()) { setStatus('idle'); return; }
       // Mark before POST. A refresh during the identity GET is a safe retry;
       // interruption after this point must restore as an uncertain submission.
       draft.persist(draft.valueRef.current, 'uncertain');

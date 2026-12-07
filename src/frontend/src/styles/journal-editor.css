@@ -23,3 +23,18 @@
   .journal-editor textarea { padding: 14px; min-height: 320px; }
   .journal-editor-actions .aj-btn { flex: 1; }
 }
+
+.record-review-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+.record-review-header .record-sidebar-toggle { position: static; width: 44px; min-height: 44px; padding: 8px; }
+.record-review-tools { margin-bottom: 32px; line-height: 1.7; }
+.record-review-tools .record-playback { max-width: 460px; margin-bottom: 20px; }
+.record-review-tools audio { width: 100%; }
+.record-review-tools .record-original { margin: 20px 0; }
+.record-review-tools .record-original p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-review-tools .record-original summary { cursor: pointer; min-height: 44px; padding: 8px 0; color: var(--aj-green-dark); }
+.record-review-tools > .aj-btn { margin: 12px 0; }
+.record-draft-recovery { margin: 24px 0; font-size: .85rem; line-height: 1.6; }
+.record-draft-recovery h2 { font: inherit; font-weight: 600; }
+.record-draft-recovery ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+.record-draft-recovery a { display: inline-block; color: inherit; text-decoration: underline; }
+.record-draft-recovery a:focus-visible { outline: 2px solid var(--aj-focus); outline-offset: 3px; }

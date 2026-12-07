@@ -33,6 +33,6 @@ export function shouldGuardLink(event, link, location) {
 export function useNavigationGuard(guard) {
   const shell = useOutletContext();
   const register = shell?.registerNavigationGuard;
-  useLayoutEffect(() => register?.(guard), [register, guard]);
+  useLayoutEffect(() => guard ? register?.(guard) : undefined, [register, guard]);
   return Boolean(register);
 }

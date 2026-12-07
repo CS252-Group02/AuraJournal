@@ -23,7 +23,7 @@ export function createJournalDraftStore({ userId, draftId = 'new', storage = () 
           storage().removeItem(key);
           return { status: 'expired' };
         }
-        return { status: 'restored', draft: createJournalDraft(value.draft), attempt: value.attempt };
+        return { status: 'restored', draft: createJournalDraft(value.draft), attempt: value.attempt, updatedAt: value.updatedAt };
       } catch { return { status: 'unavailable' }; }
     },
     write(draft, attempt = 'idle') {

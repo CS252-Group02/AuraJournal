@@ -5,7 +5,7 @@ import { journalLength, MAX_JOURNAL_LENGTH } from './journalValidation.js';
 // Controlled presentation: recorded review and saved-entry editing can reuse the
 // fields without inheriting creation, storage, navigation or API ownership.
 export default function JournalEditor({ value, onChange, onSubmit, onDiscard, status = 'idle', errors = {},
-  message = '', storageStatus = 'empty', recovery, onAcknowledgeUncertain }) {
+  message = '', storageStatus = 'empty', recovery, onAcknowledgeUncertain, saveDisabled = false, discardLabel = 'Discard draft' }) {
   const busy = status === 'saving';
   const count = journalLength(value.content);
   return <form className="journal-editor" onSubmit={onSubmit} noValidate aria-label="Journal editor" aria-busy={busy}>
@@ -45,8 +45,8 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
     {status === 'session-expired' && <p className="aj-error" role="alert">Your session expired. Sign in to the same account in this tab to recover your draft.</p>}
     {message && <p className="aj-error" role="alert">{message} Your draft is still here.</p>}
     <div className="journal-editor-actions">
-      <button type="button" className="aj-btn aj-btn-quiet" onClick={onDiscard} disabled={busy}>Discard draft</button>
-      <button type="submit" className="aj-btn" disabled={busy || status === 'uncertain'}>{busy ? 'Saving…' : 'Save journal'}</button>
+      <button type="button" className="aj-btn aj-btn-quiet" onClick={onDiscard} disabled={busy}>{discardLabel}</button>
+      <button type="submit" className="aj-btn" disabled={busy || saveDisabled || status === 'uncertain'}>{busy ? 'Saving…' : 'Save journal'}</button>
     </div>
   </form>;
 }

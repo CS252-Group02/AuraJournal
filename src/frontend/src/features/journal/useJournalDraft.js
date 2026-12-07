@@ -4,15 +4,18 @@ import { createJournalDraft, hasJournalText } from './journalValidation.js';
 
 // Mount the owner keyed by user and draftId. PR2 can give each recording take its
 // own draftId and seed a transcript without replacing an unfinished typed draft.
-export function useJournalDraft({ userId, draftId = 'new', initialValue }) {
+export function useJournalDraft({ userId, draftId = 'new', initialValue, persistEmpty = false }) {
   const [store] = useState(() => createJournalDraftStore({ userId, draftId }));
   const [recovery] = useState(() => store.read());
   const [draft, setDraft] = useState(() => recovery.draft || createJournalDraft(initialValue));
   const valueRef = useRef(draft);
   const attempt = useRef(recovery.attempt || 'idle');
   const [storageStatus, setStorageStatus] = useState(recovery.status);
+  const initialized = useRef(false);
   useEffect(() => {
-    if (!recovery.draft && hasJournalText(valueRef.current)) persist();
+    if (initialized.current) return;
+    initialized.current = true;
+    if (!recovery.draft && (persistEmpty || hasJournalText(valueRef.current))) persist();
   }, []);
 
   function persist(next = valueRef.current, nextAttempt = attempt.current) {
