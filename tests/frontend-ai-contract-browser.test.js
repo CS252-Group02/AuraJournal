@@ -60,15 +60,14 @@ test('A10 UI recovers safely from AI and malformed HTTP failures', { skip: !bina
     }
   });
 
-  await context.test('recap and saved reflection recover without replacing saved content', async () => {
+  await context.test('saved reflection recovers without replacing saved content', async () => {
     await navigate('/reflection', '.saved-reflection-summary');
     for (const mode of ['missing', 'quota', 'invalid', 'proxy', 'network']) {
       await browser.evaluate(`window.__aiFixture.mode = ${JSON.stringify(mode)}`);
       await click('Regenerate');
       await browser.waitFor("document.querySelector('.saved-reflection-error') && !document.querySelector('.saved-reflection-foot button').disabled");
       assert.equal(await browser.evaluate("document.querySelector('.saved-reflection-summary').textContent"), 'Previous valid weekly reflection.');
-      await click(mode === 'missing' ? 'Generate weekly recap' : 'Try again');
-      await browser.waitFor("Array.from(document.querySelectorAll('button')).some(node => node.textContent === 'Try again' && !node.disabled)");
+      assert.equal(await browser.evaluate(button('Generate weekly recap')), undefined);
       assert.doesNotMatch(await browser.evaluate('document.body.innerText'), /PRIVATE|Unexpected token|SyntaxError/);
     }
   });
@@ -83,8 +82,9 @@ test('A10 UI recovers safely from AI and malformed HTTP failures', { skip: !bina
   });
 
   await context.test('non-JSON session expiry clears private UI and returns to login', async () => {
+    await navigate('/reflection', '.saved-reflection-summary');
     await browser.evaluate("window.__aiFixture.mode = 'expired'");
-    await click('Try again');
+    await click('Regenerate');
     await browser.waitFor("location.pathname === '/login' && document.querySelector('input[type=password]')");
     assert.doesNotMatch(await browser.evaluate('document.body.innerText'), /Previous valid|PRIVATE/);
   });

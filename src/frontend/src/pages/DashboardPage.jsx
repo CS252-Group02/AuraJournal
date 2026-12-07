@@ -54,7 +54,7 @@ function DashboardContent({ user }) {
         <nav className="dashboard-links" aria-label="Your journal">
           <Link to="/">Back to Main</Link>
           <Link to="/history">All journal entries</Link>
-          <Link to="/memories">Moments in Pixels</Link>
+          <Link to="/reflection">Weekly recap</Link>
           <button type="button" className="aj-btn aj-btn-quiet" disabled={status === 'loading'} onClick={reload}>Refresh entries</button>
         </nav>
         {status === 'loading' && <p className="dashboard-status" role="status">Loading your journal activity…</p>}

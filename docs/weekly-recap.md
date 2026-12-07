@@ -1,15 +1,11 @@
 # Factual weekly recaps
 
-Open **Weekly recap** from the journal page (the URL remains `/reflection`).
-Choose a Monday–Sunday week, then select **Generate weekly recap**. Generation
-is optional; opening the page or changing weeks does not call Groq. **Regenerate**
-requests a new result. The page shows an AI-generated factual recap and up to five
-key events with links to their source entries. It does not ask reflection
-questions, coach the user, or overwrite journal text.
-
-Empty weeks do not call AI. The seven-day strip links to entries by journal date; its
-colored tiles are navigation, not generated pixel art. Image generation remains
-separate work. Entry-level reflections are separate; see [entry reflections](entry-reflections.md).
+The Weekly recap page (`/reflection`) shows the chosen Monday–Sunday week as
+Moments in Pixels artwork (see [pixel art](pixel-art.md)), then the saved weekly
+reflection (see [weekly reflections](weekly-reflections.md)) and an **Ask about this
+week** shortcut to Reflection Chat. Opening the page or changing weeks does not call
+Groq. The page no longer calls the factual recap API below; Dashboard still does.
+Entry-level reflections are separate; see [entry reflections](entry-reflections.md).
 
 ## API and privacy
 

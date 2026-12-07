@@ -68,12 +68,11 @@
 :root[data-theme="dark"] .aj-btn-danger-solid:hover:not(:disabled) { background: #f7c8ba; }
 :root[data-theme="dark"] .aj-state-error { border-color: var(--aj-danger-line); }
 :root[data-theme="dark"] .aj-state-error .aj-state-icon { background: var(--aj-danger-soft); }
-:root[data-theme="dark"] :is(.journal-card-body p, .entry-note-question, .entry-note-empty p, .memory-caption, .aj-dialog blockquote) { color: var(--aj-body-text); }
-:root[data-theme="dark"] :is(.aj-state, .memory-art-empty, .aj-dialog blockquote) { border-color: var(--aj-line); }
+:root[data-theme="dark"] :is(.journal-card-body p, .entry-note-question, .entry-note-empty p, .aj-dialog blockquote) { color: var(--aj-body-text); }
+:root[data-theme="dark"] :is(.aj-state, .aj-dialog blockquote) { border-color: var(--aj-line); }
 :root[data-theme="dark"] .journal-card-top h3 { border-color: var(--aj-line); }
 :root[data-theme="dark"] .recent-paper-line { background: var(--aj-line); }
 :root[data-theme="dark"] :is(.aj-back:hover, .recent-card:hover) { background-color: var(--aj-hover); border-color: var(--aj-line); }
-:root[data-theme="dark"] .memory-art { color: var(--aj-muted); }
 :root[data-theme="dark"] .aj-skeleton { background-image: linear-gradient(90deg, var(--aj-surface) 25%, var(--aj-soft) 50%, var(--aj-surface) 75%); }
 :root[data-theme="dark"] :is(.aj-notice, .status) { color: var(--aj-success); }
 :root[data-theme="dark"] :is(input, textarea)::placeholder { color: var(--aj-muted); opacity: 1; }

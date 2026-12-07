@@ -10,6 +10,7 @@ import { launchBrowser } from './helpers/browser.js';
 function installFixture() {
   const originalFetch = window.fetch;
   const today = new Date();
+  today.setDate(today.getDate() - ((today.getDay() + 6) % 7) - 1);
   const key = value => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
   const day = offset => { const value = new Date(today); value.setDate(value.getDate() - offset); return key(value); };
   const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -72,9 +73,16 @@ function installFixture() {
   };
 }
 
+const lastWeek = (() => {
+  const value = new Date();
+  value.setDate(value.getDate() - ((value.getDay() + 6) % 7) - 7);
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+})();
+const weekPath = `/reflection?week=${lastWeek}`;
+
 const browserBinary = process.env.BROWSER_BIN || ['/usr/bin/chromium', '/usr/bin/google-chrome', '/opt/brave.com/brave/brave'].find(existsSync);
 
-test('dedicated pixel gallery stays private, read-only and responsive in a browser', {
+test('weekly pixel gallery stays private, read-only and responsive in a browser', {
   skip: !browserBinary && 'Set BROWSER_BIN to a Chromium executable', timeout: 180000,
 }, async context => {
   const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'),
@@ -89,24 +97,27 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
   const evaluate = browser.evaluate, origin = `http://127.0.0.1:${server.httpServer.address().port}`;
   const navigate = async (path, selector) => {
     await browser.call('Page.navigate', { url: origin + path });
-    await browser.waitFor(`location.pathname === ${JSON.stringify(path)} && document.querySelector(${JSON.stringify(selector)})`);
+    await browser.waitFor(`location.pathname + location.search === ${JSON.stringify(path)} && document.querySelector(${JSON.stringify(selector)})`);
   };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   await mkdir('/tmp/aurajournal-pr2-gallery', { recursive: true });
   await browser.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
-  await navigate('/memories', '.pixel-memories-page');
+  await browser.call('Page.navigate', { url: origin + '/memories' });
+  await browser.waitFor("location.pathname === '/reflection' && document.querySelector('.reflection-page')");
+  await navigate(weekPath, '.reflection-page .pixel-memory-days');
   await browser.waitFor("document.querySelector('.pixel-memory-art img')?.complete && document.querySelectorAll('.pixel-memory-day').length === 7");
 
   await context.test('route, active navigation and New Journal chooser use the shared shell', async () => {
     assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
-    assert.equal(await evaluate("document.querySelector('.sidebar-link[aria-current=page]').getAttribute('href')"), '/memories');
+    assert.equal(await evaluate("document.querySelector('.sidebar-link[aria-current=page]').getAttribute('href')"), '/reflection');
+    assert.equal(await evaluate("document.querySelector('.sidebar-link[href=\"/memories\"]')"), null);
     assert.equal(await evaluate("document.querySelector('.floating-record').getAttribute('aria-label')"), 'New Journal');
     await click('.floating-record');
     assert.equal(await evaluate("document.querySelector('.journal-method-dialog[open] a[href=\"/record\"]').textContent").then(text=>text.includes('Record a journal')), true);
     await click('.journal-method-dialog[open] button');
     assert.equal(await evaluate("document.querySelectorAll('.pixel-memory-day').length"), 7);
     assert.equal(await evaluate("document.querySelectorAll('.pixel-generate-button').length"), 0);
-    assert.ok(!await evaluate("Array.from(document.querySelectorAll('button')).some(button=>/Generate|Retry generation/.test(button.textContent))"));
+    assert.ok(!await evaluate("Array.from(document.querySelectorAll('.pixel-memories button')).some(button=>/Generate|Retry generation/.test(button.textContent))"));
   });
 
   await context.test('carousel controls are below art and keep the source journal synchronized', async () => {
@@ -125,6 +136,7 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
   await context.test('unchanged polling preserves Blob URLs and ready updates appear automatically', async () => {
     const today = await evaluate('__memories.today');
     const selector = `.pixel-memory-day[data-memory-date="${today}"] img`;
+    await browser.waitFor(`document.querySelector(${JSON.stringify(selector)})?.complete`);
     const url = await evaluate(`document.querySelector(${JSON.stringify(selector)}).src`);
     const requests = await evaluate("__memories.requests.filter(r=>r.path==='/api/entries/pixel-art/memories').length");
     await browser.waitFor(`__memories.requests.filter(r=>r.path==='/api/entries/pixel-art/memories').length>${requests}`);
@@ -151,12 +163,12 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
         }
         const expectedColor = theme === 'light' ? 'rgb(36, 52, 46)' : 'rgb(240, 238, 228)';
         const expectedBackground = theme === 'light' ? 'rgb(247, 246, 241)' : 'rgb(28, 40, 35)';
-        await browser.waitFor(`getComputedStyle(document.querySelector('.pixel-memory-caption')).color===${JSON.stringify(expectedColor)} && getComputedStyle(document.querySelector('.pixel-memories-page')).backgroundColor===${JSON.stringify(expectedBackground)}`);
+        await browser.waitFor(`getComputedStyle(document.querySelector('.pixel-memory-caption')).color===${JSON.stringify(expectedColor)} && getComputedStyle(document.querySelector('.reflection-page')).backgroundColor===${JSON.stringify(expectedBackground)}`);
         const geometry = await evaluate(`(() => {
           function lum(value){return value.match(/[0-9.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)}
           const cards=[...document.querySelectorAll('.pixel-memory-day')], scroller=document.querySelector('.pixel-memory-days');
           return { body:document.documentElement.scrollWidth, viewport:innerWidth, scroll:scroller.scrollWidth, client:scroller.clientWidth,
-            contrast:[...document.querySelectorAll('.pixel-memory-caption')].map(caption=>{const c=getComputedStyle(caption).color,b=getComputedStyle(document.querySelector('.pixel-memories-page')).backgroundColor;
+            contrast:[...document.querySelectorAll('.pixel-memory-caption')].map(caption=>{const c=getComputedStyle(caption).color,b=getComputedStyle(document.querySelector('.reflection-page')).backgroundColor;
               return {c,b,ratio:(Math.max(lum(c),lum(b))+.05)/(Math.min(lum(c),lum(b))+.05)}}),
             cards:cards.map(card=>{const art=card.querySelector('.pixel-memory-art'), image=card.querySelector('img'), controls=card.querySelector('.pixel-memory-carousel');
               const a=art.getBoundingClientRect(),c=controls?.getBoundingClientRect();return {square:Math.abs(a.width-a.height),width:a.width,
@@ -190,10 +202,10 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
     assert.deepEqual(await evaluate("__memories.requests.filter(r=>r.path.includes('/pixel-art')&&r.method==='POST')"), []);
   });
 
-  await context.test('Dashboard keeps activity and links to the gallery without embedding a copy', async () => {
+  await context.test('Dashboard keeps activity and links to the weekly recap without embedding a copy', async () => {
     await navigate('/dashboard', '.calendar');
     assert.equal(await evaluate("document.querySelectorAll('.pixel-memory-day').length"), 0);
-    assert.ok(await evaluate("Boolean(document.querySelector('.dashboard-links a[href=\"/memories\"]'))"));
+    assert.ok(await evaluate("Boolean(document.querySelector('.dashboard-links a[href=\"/reflection\"]'))"));
     assert.ok(await evaluate("document.body.textContent.includes('Current streak') && document.body.textContent.includes('Moods')"));
   });
 
@@ -218,7 +230,7 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
   });
 
   await context.test('logout revokes private URLs and protected gallery cannot show the previous account', async () => {
-    await navigate('/memories', '.pixel-memories-page');
+    await navigate(weekPath, '.reflection-page .pixel-memory-days');
     await browser.waitFor("document.querySelector('.pixel-memory-art img')?.complete");
     const created = await evaluate('__memories.created.length');
     await click('.account-trigger');
@@ -233,8 +245,8 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
     await browser.call('Input.insertText', { text: 'second@example.com' });
     await evaluate("document.querySelector('input[type=password]').focus()");
     await browser.call('Input.insertText', { text: 'test-password-long' });
-    await click('button[type=submit]'); await browser.waitFor("location.pathname==='/' && document.querySelector('.sidebar-link[href=\"/memories\"]')");
-    await click('.sidebar-link[href="/memories"]');
+    await click('button[type=submit]'); await browser.waitFor("location.pathname==='/' && document.querySelector('.sidebar-link[href=\"/reflection\"]')");
+    await navigate(weekPath, '.reflection-page .pixel-memory-days');
     await browser.waitFor("document.querySelector('.pixel-memory-art img')?.complete");
     assert.ok(await evaluate("document.querySelector('.pixel-memory-caption').getAttribute('href').endsWith('000000000020')"));
     assert.ok(!await evaluate("document.querySelector('.pixel-memories').textContent.includes('Fictional moment 1.')"));

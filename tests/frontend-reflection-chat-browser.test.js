@@ -285,10 +285,12 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await waitReply('IME text');
     await evaluate("document.documentElement.dataset.theme='dark'");
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
-    await button('Delete chat'); await browser.waitFor("document.querySelector('.aj-dialog').open");
+    assert.equal(await evaluate("document.querySelector('.chat-more-menu')"), null);
+    await click('.chat-more-toggle'); await button('Delete chat'); await browser.waitFor("document.querySelector('.aj-dialog').open");
+    assert.equal(await evaluate("document.querySelector('.chat-more-menu')"), null);
     await button('Cancel', "document.querySelector('.aj-dialog')");
-    assert.equal(await evaluate("document.activeElement.textContent"), 'Delete chat');
-    await button('Delete chat'); await button('Delete conversation'); await browser.waitFor("location.pathname==='/reflection-chat' && document.querySelector('.chat-empty')");
+    assert.equal(await evaluate("document.activeElement.getAttribute('aria-label')"), 'Chat options');
+    await click('.chat-more-toggle'); await button('Delete chat'); await button('Delete conversation'); await browser.waitFor("location.pathname==='/reflection-chat' && document.querySelector('.chat-empty')");
   });
   await context.test('session expiry discards pending replies and a new account has no inherited draft', async () => {
     await click('.chat-new'); await browser.waitFor("document.querySelector('#chat-draft')");
