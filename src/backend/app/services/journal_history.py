@@ -8,6 +8,7 @@ from sqlalchemy import and_, func, select, text
 from sqlalchemy.orm import Session
 
 from app.models import JournalEntry
+from app.models.journal_entry import PRIMARY_CATEGORIES
 
 
 def _owner_date_range(user_id: UUID, start: date, end: date):
@@ -43,34 +44,59 @@ def daily_entry_counts(
     return {journal_day: count for journal_day, count in session.execute(query)}
 
 
+def _history_filters(user_id, keyword, start, end, category):
+    if start is not None and end is not None and start > end:
+        raise ValueError("The start date must be on or before the end date.")
+    keyword = keyword.strip()
+    if "\x00" in keyword:
+        raise ValueError("The keyword cannot contain a null character.")
+    conditions = [JournalEntry.user_id == user_id]
+    if keyword:
+        conditions.append(JournalEntry.content.icontains(keyword, autoescape=True))
+    if start is not None:
+        conditions.append(JournalEntry.journal_date >= start)
+    if end is not None:
+        conditions.append(JournalEntry.journal_date <= end)
+    if category == "uncategorized":
+        conditions.append(JournalEntry.category.is_(None))
+    elif category is not None:
+        if category not in PRIMARY_CATEGORIES:
+            raise ValueError("Unknown journal category.")
+        conditions.append(JournalEntry.category == category)
+    return conditions
+
+
+def category_counts(
+    session: Session, user_id: UUID, keyword: str = "",
+    start: date | None = None, end: date | None = None, *, category: str | None = None,
+) -> dict[str, int]:
+    """Return all six buckets, counting matches before pagination."""
+    query = (select(JournalEntry.category, func.count())
+             .where(*_history_filters(user_id, keyword, start, end, category))
+             .group_by(JournalEntry.category))
+    counts = dict.fromkeys((*PRIMARY_CATEGORIES, "uncategorized"), 0)
+    for value, count in session.execute(query):
+        counts[value or "uncategorized"] = count
+    return counts
+
+
 def search_entries(
     session: Session, user_id: UUID, keyword: str = "",
     start: date | None = None, end: date | None = None,
     sort: Literal["newest", "oldest"] = "newest", limit: int | None = None,
-    offset: int = 0,
+    offset: int = 0, *, category: str | None = None,
 ) -> list[JournalEntry]:
     """Literal, case-insensitive content search with inclusive optional dates.
 
     Whitespace-only keywords omit the text filter. Accents are preserved.
     """
-    if start is not None and end is not None and start > end:
-        raise ValueError("The start date must be on or before the end date.")
     if sort not in {"newest", "oldest"}:
         raise ValueError("Sort must be 'newest' or 'oldest'.")
     if limit is not None and limit < 1:
         raise ValueError("The result limit must be a positive integer.")
     if offset < 0:
         raise ValueError("The result offset cannot be negative.")
-    keyword = keyword.strip()
-    if "\x00" in keyword:
-        raise ValueError("The keyword cannot contain a null character.")
-    query = select(JournalEntry).where(JournalEntry.user_id == user_id)
-    if keyword:
-        query = query.where(JournalEntry.content.icontains(keyword, autoescape=True))
-    if start is not None:
-        query = query.where(JournalEntry.journal_date >= start)
-    if end is not None:
-        query = query.where(JournalEntry.journal_date <= end)
+    query = select(JournalEntry).where(*_history_filters(user_id, keyword, start, end, category))
     if sort == "newest":
         query = query.order_by(
             JournalEntry.journal_date.desc(), JournalEntry.created_at.desc(),
