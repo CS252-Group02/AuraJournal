@@ -1,0 +1,75 @@
+{
+  "verified_on": "2026-12-08",
+  "mode": "read_only_comparison_of_existing_restore",
+  "verified": true,
+  "revisions": [
+    "0012"
+  ],
+  "table_count": 13,
+  "checks": [
+    "row counts",
+    "ordered SHA-256 row content",
+    "columns and defaults",
+    "primary, foreign, unique and check constraints",
+    "indexes"
+  ],
+  "tables": {
+    "alembic_version": {
+      "rows": 1,
+      "matches": true
+    },
+    "auth_sessions": {
+      "rows": 2,
+      "matches": true
+    },
+    "journal_entries": {
+      "rows": 5,
+      "matches": true
+    },
+    "journal_images": {
+      "rows": 0,
+      "matches": true
+    },
+    "login_attempts": {
+      "rows": 0,
+      "matches": true
+    },
+    "mood_records": {
+      "rows": 0,
+      "matches": true
+    },
+    "pixel_art_jobs": {
+      "rows": 0,
+      "matches": true
+    },
+    "rate_limit_buckets": {
+      "rows": 0,
+      "matches": true
+    },
+    "reflection_chat_messages": {
+      "rows": 0,
+      "matches": true
+    },
+    "reflection_chat_sources": {
+      "rows": 0,
+      "matches": true
+    },
+    "reflection_chats": {
+      "rows": 0,
+      "matches": true
+    },
+    "users": {
+      "rows": 3,
+      "matches": true
+    },
+    "weekly_reflections": {
+      "rows": 0,
+      "matches": true
+    }
+  },
+  "limitations": [
+    "Existing restore was checked; pg_restore was not rerun against the populated target.",
+    "Media files and server roles/grants are outside this verification.",
+    "Empty tables do not demonstrate recovery of populated AI/media/chat records."
+  ]
+}

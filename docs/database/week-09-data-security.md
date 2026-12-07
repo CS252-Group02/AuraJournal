@@ -5,7 +5,7 @@ Nguồn: [CS252 Live Tracker](https://docs.google.com/spreadsheets/d/1iYb4eu5lwM
 | Mã | Yêu cầu | Kết quả |
 | --- | --- | --- |
 | D07 | Cách ly nhật ký, AI và ảnh giữa người dùng | Bổ sung bài kiểm tra xuyên suốt hai tài khoản; dùng lại các kiểm tra chuyên biệt hiện có. |
-| D08 | Migration và khôi phục backup có thể thực hiện lại | Công cụ và kiểm tra migration đã hoàn thiện. **Chưa chạy khôi phục thật vào database riêng**, theo lựa chọn của người phụ trách; bước này cần làm sau. |
+| D08 | Migration và khôi phục backup có thể thực hiện lại | Công cụ và kiểm tra migration đã hoàn thiện. Ngày 08/12/2026 đã kiểm chứng database khôi phục có sẵn: 13 bảng khớp nguồn về nội dung và cấu trúc, cùng revision `0012`. |
 | D09 | Dọn dữ liệu và ảnh khi xóa | Sửa lỗi đường dẫn ảnh cũ có thể xóa nhầm file; kiểm tra cascade, rollback, dọn lại sau lỗi và ranh giới lưu giữ dữ liệu. |
 | D10 | Hiệu năng lịch/tìm kiếm và tính đúng của ngày | Đo truy vấn thật với 20.000/100.000 dòng giả lập; thêm kiểm tra mốc nửa đêm, ngày nhuận, năm mới và ngày được chọn. |
 
@@ -76,7 +76,11 @@ Sau khi chạy thành công, database đích được giữ lại để kiểm t
 
 Phạm vi hiện tại là **các bảng trong schema `public` của AuraJournal**; không sao lưu role/grant của máy chủ hoặc file ảnh. Giữ bản sao thư mục ảnh riêng cùng thời điểm khi ứng dụng đã dừng, bảo vệ quyền truy cập, và khôi phục role/grant riêng theo môi trường. Trước khi mở lại dịch vụ sau disaster recovery, áp dụng lại các yêu cầu xóa tài khoản sau mốc backup, kiểm tra phiên đăng nhập và dọn ảnh không còn tham chiếu. Xem [quy trình vận hành](../data-and-security-overview.md) để biết giới hạn backup/retention.
 
-**Bằng chứng local ngày 29/11/2026:** đã tạo và đọc được archive trước nâng cấp, nâng database ứng dụng `0008 → 0012`, giữ nguyên 5 nhật ký. Đọc được archive **không đồng nghĩa** khôi phục thành công. Người phụ trách đã chọn tự thực hiện diễn tập khôi phục sau; không đánh dấu bước đó là hoàn thành.
+**Bằng chứng local:** ngày 29/11/2026 đã tạo và đọc được archive trước nâng cấp, nâng database ứng dụng `0008 → 0012`, giữ nguyên 5 nhật ký. Ngày 08/12/2026, database `aurajournal_restore_verify` đã có dữ liệu. Kiểm tra chỉ đọc xác nhận cả 13 bảng khớp nguồn: số dòng, SHA-256 nội dung, columns/defaults, PK/FK/unique/check/index và revision `0012`; đủ 5 nhật ký. [Báo cáo kiểm chứng](week-09-recovery-verification.json) không chứa nội dung nhật ký, mật khẩu hay giá trị hash của dữ liệu.
+
+Lần kiểm tra này không chạy lại `pg_restore` vào đích đã có dữ liệu và không xác nhận nguồn gốc archive trước đó. Kết quả xác nhận trạng thái database khôi phục hiện có. Các bảng AI/media/chat hiện rỗng, nên chưa chứng minh recovery với dữ liệu liên quan đã được điền; file ảnh và role/grant ngoài phạm vi. Khi diễn tập lại toàn bộ lệnh, dùng database rỗng mới.
+
+PostgreSQL có thể biểu diễn lại CHECK chứa mảng trạng thái varchar khi dump/restore dù ý nghĩa không đổi. Công cụ chuẩn hóa đúng mẫu cast tương đương này trước khi so sánh. Kiểm tra bổ sung xác nhận thay đổi giá trị trạng thái hợp lệ vẫn bị phát hiện, và chuỗi được trích dẫn/cast không liên quan không bị sửa.
 
 ## D09: Xóa và dọn dữ liệu
 
@@ -145,9 +149,11 @@ Kết quả kiểm chứng local ngày 29/11/2026 trên nhánh `codex/week9-data
 | Frontend production build | Thành công. |
 | Website, API health, API docs | Đều trả HTTP 200 sau khi khởi động lại. |
 | Benchmark | Hai quy mô đều đối chiếu đúng kết quả; không còn journal giả lập sau rollback. |
-| Recovery | Archive trước migration tạo/đọc được; **khôi phục database riêng chưa chạy**. |
+| Recovery | Ngày 08/12/2026: database khôi phục hiện có khớp toàn bộ 13 bảng; xem báo cáo và giới hạn D08 phía trên. |
 
 Chưa kiểm tra production, tải đồng thời hoặc provider AI thật trong đợt này. Các commit tách theo: kiểm tra cách ly, công cụ recovery, sửa dọn ảnh, benchmark/ngày, rồi tài liệu bàn giao.
+
+**Cập nhật trước PR ngày 08/12/2026:** đã hợp nhất `origin/main` tại `e27cb6b`. Bộ backend đầy đủ có 1.276 bài đạt, 1 bài admin-role bỏ qua và 2 bài Week 9 thất bại vì fake định tuyến hội thoại trên main đã đổi cách lấy từ khóa. Sau khi chỉnh câu hỏi mẫu để khớp nhật ký, chạy lại toàn bộ hai file Week 9 liên quan cùng các bài journal-grounding/recovery: **22 passed**. Không thay đổi assertion bảo mật hoặc mã xử lý ứng dụng để làm test đạt. Frontend: **263 passed**; production build thành công. Các số liệu 29/11 ở trên là kết quả lịch sử, không phải số lượng kiểm thử của main mới.
 
 Từ `src/backend`, với `TEST_DATABASE_URL` đã chuẩn bị:
 
