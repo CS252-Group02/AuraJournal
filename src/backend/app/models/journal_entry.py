@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Text, text
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAt, UpdatedAt
@@ -16,9 +16,14 @@ if TYPE_CHECKING:
     from app.models.journal_image import JournalImage
 
 
+PRIMARY_CATEGORIES = ("personal", "study", "work", "habits", "other")
+
+
 class JournalEntry(CreatedAt, UpdatedAt, Base):
     __tablename__ = "journal_entries"
     __table_args__ = (
+        CheckConstraint("category IN ('personal', 'study', 'work', 'habits', 'other')",
+                        name="ck_journal_entries_category"),
         Index("ix_journal_entries_owner_date", "user_id", "journal_date", "created_at", "id"),
     )
 
@@ -27,6 +32,8 @@ class JournalEntry(CreatedAt, UpdatedAt, Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(Text)
     content_version: Mapped[int] = mapped_column(nullable=False, default=1, server_default="1")
     journal_date: Mapped[date] = mapped_column(
         Date, nullable=False,
