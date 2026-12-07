@@ -1,4 +1,4 @@
-import { createJournalDraft } from './journalValidation.js';
+import { createJournalDraft, journalSnapshot } from './journalValidation.js';
 
 export const JOURNAL_DRAFT_PREFIX = 'aurajournal:journal-draft:v1:';
 export const JOURNAL_DRAFT_RETENTION = 24 * 60 * 60 * 1000;
@@ -23,12 +23,12 @@ export function createJournalDraftStore({ userId, draftId = 'new', storage = () 
           storage().removeItem(key);
           return { status: 'expired' };
         }
-        return { status: 'restored', draft: createJournalDraft(value.draft), attempt: value.attempt, updatedAt: value.updatedAt };
+        return { status: 'restored', draft: createJournalDraft(value.draft), attempt: value.attempt, updatedAt: value.updatedAt, base: journalSnapshot(value.base) };
       } catch { return { status: 'unavailable' }; }
     },
-    write(draft, attempt = 'idle') {
+    write(draft, attempt = 'idle', base) {
       try {
-        storage().setItem(key, JSON.stringify({ version: 1, updatedAt: now(), draft: createJournalDraft(draft), attempt }));
+        storage().setItem(key, JSON.stringify({ version: 1, updatedAt: now(), draft: createJournalDraft(draft), attempt, ...(journalSnapshot(base) ? { base: journalSnapshot(base) } : {}) }));
         return true;
       } catch { return false; }
     },

@@ -1,0 +1,27 @@
+import { useLayoutEffect, useRef } from 'react';
+import JournalEditor from './JournalEditor.jsx';
+import { useJournalEdit } from './useJournalEdit.js';
+import { journalDateLabel } from './formatEntryDate.js';
+
+export default function SavedJournalEditor(props) {
+  const edit = useJournalEdit(props), area = useRef(null);
+  const { draft, status, errors, message, dirty, conflict, unknown } = edit;
+  useLayoutEffect(() => { area.current?.querySelector('textarea')?.focus({ preventScroll: true }); }, []);
+  const busy = status === 'saving' || status === 'checking';
+  return <section ref={area} className="entry-edit" aria-label="Edit saved journal">
+    {conflict && <aside className="journal-edit-conflict" role="alert">
+      <p>The saved journal has changed since this draft began. Your edits have not been applied.</p>
+      <details open><summary>Current saved version · {journalDateLabel(props.entry)}</summary><p>{props.entry.content}</p></details>
+      <button className="aj-btn aj-btn-outline" type="button" disabled={busy} onClick={edit.keepAgainstLatest}>Keep my draft against this version</button>
+    </aside>}
+    <JournalEditor value={draft.draft} onChange={edit.change} onSubmit={edit.save} onDiscard={edit.cancel}
+      status={status} errors={errors} message={message} storageStatus={draft.storageStatus} recovery={draft.recovery}
+      submitLabel="Save changes" discardLabel="Cancel" readOnly={unknown || busy}
+      saveDisabled={!dirty || conflict || unknown || busy} showArtDisclosure={draft.draft.content.trim() !== draft.baseline?.content}
+      uncertainFeedback={unknown ? <div className="journal-save-uncertain" role="alert">
+        <p>The update result is unconfirmed. Your edit draft is kept. Check this journal’s saved version before trying another update.</p>
+        <button className="aj-btn aj-btn-outline" type="button" disabled={busy} onClick={() => edit.reconcile()}>Check saved changes</button>
+        <button className="aj-btn aj-btn-quiet" type="button" disabled={busy} onClick={() => edit.reconcile(true)}>Check and allow retry</button>
+      </div> : null} />
+  </section>;
+}

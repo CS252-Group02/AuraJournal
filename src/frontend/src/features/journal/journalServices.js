@@ -1,5 +1,5 @@
 import { api } from '../../lib/api.js';
-import { journalPayload } from './journalValidation.js';
+import { journalPayload, validJournalDate } from './journalValidation.js';
 
 export async function verifyJournalSession(userId, { signal } = {}) {
   try {
@@ -28,4 +28,26 @@ export function journalSaveFailure(error) {
   // invalid success bodies and 5xx errors can all follow a committed write.
   if (!error.status || error.status === 408 || error.status >= 500) return 'uncertain';
   return 'error';
+}
+
+export function entryPath(id) { return `/api/entries/${encodeURIComponent(id)}`; }
+export async function readJournal(id, { signal } = {}) {
+  const entry = await api(entryPath(id), { signal, cache: 'no-store' });
+  if (!entry || entry.id !== id || typeof entry.content !== 'string' || !validJournalDate(entry.journal_date)) throw new Error('Could not read this journal. Try again.');
+  return entry;
+}
+export function sameJournalSnapshot(a, b) {
+  return Boolean(a && b && a.id === b.id && a.content === b.content && a.journal_date === b.journal_date && a.updated_at === b.updated_at);
+}
+export function journalChanges(draft, base) {
+  const body = journalPayload(draft);
+  return Object.fromEntries(Object.entries(body).filter(([key, value]) => (key === 'content' ? value.trim() : value) !== base[key]));
+}
+export async function updateJournal(base, body, { signal } = {}) {
+  const entry = await api(entryPath(base.id), { method: 'PATCH', body, signal });
+  if (!entry || entry.id !== base.id || entry.created_at !== base.created_at ||
+      entry.content !== (body.content?.trim() ?? base.content) || entry.journal_date !== (body.journal_date ?? base.journal_date)) {
+    throw new Error('The journal update could not be confirmed.');
+  }
+  return entry;
 }
