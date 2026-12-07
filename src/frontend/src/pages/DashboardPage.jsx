@@ -9,7 +9,7 @@ import { useCalendarView } from '../features/calendar/useCalendarView.js';
 import JournalCard from '../features/journal/JournalCard.jsx';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
 import { parseDateKey } from '../lib/localDate.js';
-import { activitySummary, dashboardPreview, indexJournalDays, journalDayKey, monthlyActivity, weeklyActivity } from '../features/dashboard/dashboardModel.js';
+import { activitySummary, indexJournalDays, journalDayKey, monthlyActivity, weeklyActivity } from '../features/dashboard/dashboardModel.js';
 import { Activity, DashboardCompanion, MoodAnalytics, MonthlyOverview, RecentEntries, WeeklyRecap } from '../features/dashboard/DashboardSections.jsx';
 
 function SelectedDayEntries({ dateKey, entries }) {
@@ -24,7 +24,7 @@ function SelectedDayEntries({ dateKey, entries }) {
       {entries.length === 0 ? <StatePanel title="No journals on this date" /> : <>
         <ul className="dashboard-entry-list">
           {entries.slice(0, visibleCount).map(entry => <li key={entry.id}><JournalCard entry={entry}
-            previewText={dashboardPreview(entry.content)} dateTime={journalDayKey(entry)}
+            dateTime={journalDayKey(entry)}
             dateLabel={label} /></li>)}
         </ul>
         {visibleCount < entries.length && <button type="button" className="aj-btn aj-btn-outline"

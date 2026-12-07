@@ -225,3 +225,35 @@ a.memory-tile:hover .memory-art { outline: 2px solid #b9cdb9; outline-offset: 2p
   .saved-reflection-top, .saved-reflection-foot, .saved-reflection-empty { flex-direction: column; align-items: stretch; }
   .saved-reflection-meta { padding-top: 0; }
 }
+
+/* Shared journal management: quiet hierarchy and calendar-date metadata. */
+.journal-card { min-width: 0; overflow-wrap: anywhere; }
+.journal-card-top { min-height: 0; padding: 20px 24px 8px; background: var(--aj-surface); }
+.journal-card-top h3 { padding: 0; border: 0; font-family: var(--aj-sans); font-size: 1.1rem; line-height: 1.5; }
+.journal-card-body { padding-top: 4px; }
+.journal-card-meta { flex-wrap: wrap; justify-content: flex-start; gap: 8px 16px; }
+.entry-title h1 { overflow-wrap: anywhere; font-family: var(--aj-sans); }
+.entry-text { overflow-wrap: anywhere; line-height: 1.85; }
+.entry-page .entry-edit { max-width: 820px; }
+.entry-about dd { overflow-wrap: anywhere; }
+.journal-edit-conflict { padding: 16px 0; margin-bottom: 24px; border-block: 1px solid var(--aj-line); }
+.journal-edit-conflict details p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.journal-edit-conflict summary { cursor: pointer; padding-block: 12px; }
+.history-toolbar { grid-template-columns: minmax(180px, 1fr) repeat(2, minmax(150px, auto)); align-items: stretch; gap: 12px; margin-bottom: 24px; }
+.history-toolbar :is(input, select) { min-width: 0; max-width: 100%; }
+.history-toolbar .aj-select select { width: 100%; min-height: 52px; }
+.history-toolbar :is(input, select, button):focus-visible { outline: 2px solid var(--aj-focus); outline-offset: 3px; }
+.history-refresh-status { color: var(--aj-muted); }
+.history-recent .recent-card { display: block; }
+@media (max-width: 700px) {
+  .history-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .history-toolbar .aj-search { grid-column: 1 / -1; }
+  .history-toolbar .aj-date { min-width: 0; padding-inline: 8px; }
+  .history-toolbar > button { grid-column: 1 / -1; }
+}
+
+@media (max-width: 480px) {
+  .history-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .history-toolbar .aj-date { justify-content: space-between; }
+  .history-toolbar .aj-date input { flex: 1; text-align: right; }
+}
