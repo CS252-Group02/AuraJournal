@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import JournalCompanion from '../../components/ui/JournalCompanion.jsx';
 import SlidingPill from '../../components/ui/SlidingPill.jsx';
 import { moodPresentation, MOODS } from '../calendar/calendarModel.js';
-import { entryTitle } from '../journal/entryText.js';
+import { journalPresentation } from '../journal/entryText.js';
 import { weekLabel } from '../reflection/week.js';
 import { parseDateKey } from '../../lib/localDate.js';
-import { dashboardPreview, journalDayKey, moodAnalytics, reflectionScope } from './dashboardModel.js';
+import { journalDayKey, moodAnalytics, reflectionScope } from './dashboardModel.js';
 import { useDashboardReflection } from './useDashboardReflection.js';
 
 function PendingSection({ status }) {
@@ -140,14 +140,14 @@ export function RecentEntries({ entries, status, moodsByEntry = new Map() }) {
   return <section className="dashboard-recent" aria-labelledby="dashboard-recent-heading" aria-busy={status === 'loading'}>
     <div className="dashboard-section-heading"><h2 id="dashboard-recent-heading">Recent memories</h2><Link to="/history">All entries ↗</Link></div>
     {status !== 'ready' ? <PendingSection status={status} /> : entries.length === 0
-      ? <p className="dashboard-muted">No journals yet. Record or write one and it shows up here.</p>
+      ? <p className="dashboard-muted">No journals yet.</p>
       : <ul className="dashboard-recent-list">{entries.slice(0, 3).map(entry => {
         const key = journalDayKey(entry), mood = moodPresentation(moodsByEntry.get(entry.id));
         return <li key={entry.id}><Link to={`/journal/${encodeURIComponent(entry.id)}`}>
           {key ? <time className="aj-kicker" dateTime={key}>{parseDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time>
             : <span className="aj-kicker">Date unavailable</span>}
-          <h3>{entryTitle(typeof entry.content === 'string' ? entry.content : '')}</h3>
-          {entry.content && <p>{dashboardPreview(entry.content)}</p>}
+          <h3>{journalPresentation(entry).title}</h3>
+          {journalPresentation(entry).preview && <p>{journalPresentation(entry).preview}</p>}
           <span className="dashboard-recent-open">Open entry ↗{mood
             ? <span style={{ background: mood.color }}>{mood.label}</span>
             : <span className="dashboard-mood-missing">Mood unavailable</span>}</span>

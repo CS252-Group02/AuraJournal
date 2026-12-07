@@ -1,23 +1,22 @@
 import { api, API_URL, getAuthEpoch, subscribeAuthChanges } from '../../lib/api.js';
 import { createTranscriptionSession } from './transcriptionSession.js';
 import { createAudioUpload } from './audioUpload.js';
+import { readPreferences } from '../settings/preferences.js';
 
-// Set paths only after the backend deploys and verifies the proposed protocol.
-// Missing contracts are intentionally unavailable; no mock is used by the app.
-const transcriptionPath = import.meta.env.VITE_RECORD_TRANSCRIPTION_PATH || '';
+const transcriptionPath = import.meta.env.VITE_RECORD_TRANSCRIPTION_PATH?.trim() || '/api/transcriptions/live';
+const liveTranscriptionEnabled = import.meta.env.VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED?.trim().toLowerCase() !== 'false';
 const proofreadPath = import.meta.env.VITE_RECORD_PROOFREAD_PATH || '';
-const idempotentSaveAvailable = import.meta.env.VITE_RECORD_IDEMPOTENT_SAVE === 'true';
 function backendUrl(path) {
   if (!path.startsWith('/api/') || path.includes('?') || path.includes('#')) throw new Error('Invalid Record backend path.');
   return `${API_URL}${path}`;
 }
 
 export const recordServices = {
-  transcriptionAvailable: Boolean(transcriptionPath),
+  transcriptionAvailable: liveTranscriptionEnabled,
   uploadAvailable: true,
   uploadAudio: createAudioUpload({ apiUrl: API_URL, getAuthEpoch, subscribeAuthChanges }),
   proofreadAvailable: Boolean(proofreadPath),
-  idempotentSaveAvailable,
+  proofreadEnabled: () => readPreferences().proofread,
   getAuthEpoch,
   subscribeAuthChanges,
   unauthorized() { window.dispatchEvent(new Event('aurajournal:unauthorized')); },
@@ -39,9 +38,5 @@ export const recordServices = {
   proofread(content, { signal }) {
     backendUrl(proofreadPath);
     return api(proofreadPath, { method: 'POST', body: { content }, signal });
-  },
-  save(content, { signal, idempotencyKey }) {
-    return api('/api/entries', { method: 'POST', body: { content }, signal,
-      ...(idempotentSaveAvailable ? { idempotencyKey } : {}) });
   },
 };

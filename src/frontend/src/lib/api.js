@@ -59,6 +59,7 @@ export async function api(path, { method = 'GET', body, signal, idempotencyKey, 
       || 'The request failed. Please try again.';
     const error = new Error(message);
     error.status = response.status;
+    if (typeof result?.code === 'string') error.code = result.code;
     const seconds = response.headers?.get('Retry-After');
     if (response.status === 429 && /^\d{1,6}$/.test(seconds || '')) error.retryAfter = Number(seconds);
     throw error;

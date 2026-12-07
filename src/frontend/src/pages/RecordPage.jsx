@@ -2,8 +2,12 @@ import RecordButton from '../features/record/RecordButton.jsx';
 import RecordBackground from '../features/record/RecordBackground.jsx';
 import TranscriptView from '../features/record/TranscriptView.jsx';
 import { useRecordFlow } from '../features/record/useRecordFlow.js';
-import { Link, useOutletContext } from 'react-router-dom';
-import { useNavigationGuard } from '../components/layout/navigation.js';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { useJournalNavigationGuard } from '../features/journal/useJournalNavigationGuard.js';
+import { useAuth } from '../auth/Auth.jsx';
+import RecordedJournalReview from '../features/record/RecordedJournalReview.jsx';
+import RecordingDraftRecovery from '../features/record/RecordingDraftRecovery.jsx';
+import { isRecordingDraftId, recordingDraftId } from '../features/record/recordingDrafts.js';
 
 function JournalMascot() {
   return (
@@ -18,32 +22,34 @@ function JournalMascot() {
   );
 }
 
-export default function Record({ backgroundImage, backgroundStatus = 'ready', onOpenSidebar, services }) {
+function RecordContent({ userId, backgroundImage, backgroundStatus = 'ready', onOpenSidebar, services }) {
   const model = useRecordFlow(services);
+  const [params, setParams] = useSearchParams();
+  const requestedDraft = params.get('draft');
+  const recovered = !model.takeId && isRecordingDraftId(requestedDraft);
+  const draftId = recovered ? requestedDraft : model.takeId ? recordingDraftId(model.takeId) : null;
+  const reviewing = recovered || Boolean(model.draftClaimed || (model.phase === 'review' && !model.reviewPending));
   const shell = useOutletContext();
   const openSidebar = onOpenSidebar || shell?.openSidebar;
   function confirmDiscard() {
-    if (model.phase === 'saving') return false;
     if (!model.hasUnsavedWork) return true;
-    const message = model.saveUnknown
-      ? 'Discard this draft? The save result is unknown and this journal may already exist. Check your journals before creating another entry.'
-      : model.phase === 'recording'
-        ? 'Stop recording and discard this take and its transcript?'
-        : model.phase === 'connecting'
-          ? 'Cancel this recording request?'
-          : 'Discard this take and unsaved draft? Your audio and text will be lost.';
+    const message = model.phase === 'recording'
+      ? 'Stop recording and discard this take and its transcript?'
+      : model.phase === 'connecting' ? 'Cancel this recording request?'
+        : 'Discard this take and unfinished transcript? Your audio and text will be lost.';
     return window.confirm(message);
   }
-  const guardedByShell = useNavigationGuard(confirmDiscard);
+  useJournalNavigationGuard(confirmDiscard, model.hasUnsavedWork, { enabled: !reviewing });
   function reset() {
     if (!confirmDiscard()) return;
     model.flow.reset();
   }
-  function leave(event) {
-    // A new tab leaves this take mounted and does not discard any work.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (!guardedByShell && !confirmDiscard()) event.preventDefault();
+  function resetReview() {
+    model.flow.reset();
+    setParams({}, { replace: true });
   }
+  if (reviewing) return <RecordedJournalReview key={draftId} userId={userId} draftId={draftId} model={model}
+    recovered={recovered} onReset={resetReview} openSidebar={openSidebar} sidebarOpen={shell?.sidebarOpen} />;
   return (
     <main className="record-page" aria-label="Record journal" data-record-phase={model.phase} data-has-record-image={Boolean(backgroundImage)}>
       <RecordBackground key={`${backgroundStatus}:${backgroundImage || ''}`} imageUrl={backgroundImage} status={backgroundStatus} />
@@ -61,13 +67,17 @@ export default function Record({ backgroundImage, backgroundStatus = 'ready', on
       <div className="record-content">
         <RecordButton model={model} onReset={reset} />
         <TranscriptView model={model} />
+        {model.phase === 'ready' && <RecordingDraftRecovery userId={userId} />}
       </div>
 
       <JournalMascot />
 
-      {model.phase === 'saving'
-        ? <span className="record-back" aria-disabled="true">{'←  Back to Main'}</span>
-        : <Link className="record-back" to="/" onClick={leave}>{'←  Back to Main'}</Link>}
+      <Link className="record-back" to="/">{'←  Back to Main'}</Link>
     </main>
   );
+}
+
+export default function RecordPage(props) {
+  const { user } = useAuth();
+  return <RecordContent key={user.id} userId={user.id} {...props} />;
 }

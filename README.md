@@ -211,9 +211,9 @@ The reusable asynchronous Deepgram streaming service, transcript normalizer, and
 backend `DEEPGRAM_API_KEY`; see the [service guide](docs/speech-to-text.md) for
 WebM/Opus input, interim/final segments, no-speech outcomes, safe errors, cleanup,
 and offline tests. The backend exposes the authenticated WebSocket at
-`/api/transcriptions/live`. Set frontend
-`VITE_RECORD_TRANSCRIPTION_PATH=/api/transcriptions/live` locally and restart Vite
-to integrate the existing Record flow. The path remains disabled by default.
+`/api/transcriptions/live`, which the Record page uses by default. Set
+`VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED=false` and restart Vite to use local
+recording with completed-audio upload instead.
 Format/protocol validation and bounded streaming limits are implemented. Live
 Vietnamese/English evaluation remains outstanding.
 

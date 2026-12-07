@@ -4,7 +4,7 @@ const base = '/api/reflection-chats';
 export function createChatApi(request = api) {
   const path = id => `${base}/${encodeURIComponent(id)}`;
   return {
-    create: signal => request(base, { method: 'POST', body: {}, signal }),
+    create: signal => request(base, { method: 'POST', body: { journal_access_acknowledged: true }, signal }),
     list: (cursor, signal) => request(`${base}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, { signal }),
     read: (id, before, signal) => request(`${path(id)}${before ? `?before_revision=${before}` : ''}`, { signal }),
     access: (id, body, signal) => request(path(id), { method: 'PATCH', body, signal }),

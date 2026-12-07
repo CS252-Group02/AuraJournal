@@ -9,7 +9,7 @@ import { useCalendarView } from '../features/calendar/useCalendarView.js';
 import JournalCard from '../features/journal/JournalCard.jsx';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
 import { parseDateKey } from '../lib/localDate.js';
-import { activitySummary, dashboardPreview, indexJournalDays, journalDayKey, monthlyActivity, weeklyActivity } from '../features/dashboard/dashboardModel.js';
+import { activitySummary, indexJournalDays, journalDayKey, monthlyActivity, weeklyActivity } from '../features/dashboard/dashboardModel.js';
 import { Activity, DashboardCompanion, MoodAnalytics, MonthlyOverview, RecentEntries, WeeklyRecap } from '../features/dashboard/DashboardSections.jsx';
 
 function SelectedDayEntries({ dateKey, entries }) {
@@ -21,12 +21,10 @@ function SelectedDayEntries({ dateKey, entries }) {
         <h2 id="dashboard-day-heading">{label}</h2>
         <p role="status">{entries.length} {entries.length === 1 ? 'journal' : 'journals'} on this date</p>
       </div>
-      {entries.length === 0 ? <StatePanel title="No journals on this date">
-        Choose another day to revisit your entries, or <Link to="/">write a new memory</Link>.
-      </StatePanel> : <>
+      {entries.length === 0 ? <StatePanel title="No journals on this date" /> : <>
         <ul className="dashboard-entry-list">
           {entries.slice(0, visibleCount).map(entry => <li key={entry.id}><JournalCard entry={entry}
-            previewText={dashboardPreview(entry.content)} dateTime={journalDayKey(entry)}
+            dateTime={journalDayKey(entry)}
             dateLabel={label} /></li>)}
         </ul>
         {visibleCount < entries.length && <button type="button" className="aj-btn aj-btn-outline"
@@ -66,9 +64,7 @@ function DashboardContent({ user }) {
         {ready && invalidCount > 0 && <p className="dashboard-status" role="status">
           {invalidCount} {invalidCount === 1 ? 'entry could' : 'entries could'} not be placed on the calendar because the date is unavailable. <Link to="/history">View them in History.</Link>
         </p>}
-        {ready && entries.length === 0 && <StatePanel title="No journals yet" action={<Link className="aj-btn" to="/">Write your first entry</Link>}>
-          Your saved journals will appear on the calendar.
-        </StatePanel>}
+        {ready && entries.length === 0 && <StatePanel title="No journals yet" action={<Link className="aj-btn" to="/">Write your first entry</Link>} />}
         <div className="dashboard-primary">
           <div className="dashboard-calendar-column">
             <Calendar month={view.month} todayKey={view.todayKey} selectedKey={view.selectedKey} mode={view.mode}

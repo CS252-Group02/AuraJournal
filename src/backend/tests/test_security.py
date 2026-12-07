@@ -162,6 +162,30 @@ def test_production_settings_fail_closed(monkeypatch):
     with pytest.raises(ValueError): validate_settings(url, "https://journal.example")
 
 
+@pytest.mark.parametrize(("environment", "flag", "expected"), [
+    ("production", None, 401),
+    ("production", "false", 404),
+    ("development", "false", 404),
+])
+def test_reflection_chat_route_defaults_on_and_honors_opt_out(monkeypatch, environment, flag, expected):
+    from app.main import create_app
+
+    monkeypatch.setenv("APP_ENV", environment)
+    monkeypatch.setenv("FRONTEND_ORIGIN", "https://journal.example")
+    monkeypatch.setenv("AUTH_COOKIE_SECURE", "true")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    if flag is None:
+        monkeypatch.delenv("REFLECTION_CHAT_ENABLED", raising=False)
+    else:
+        monkeypatch.setenv("REFLECTION_CHAT_ENABLED", flag)
+    app = create_app("postgresql+psycopg://runtime:unique-example-secret@db.example/app?sslmode=verify-full")
+    try:
+        assert TestClient(app).get("/api/reflection-chats").status_code == expected
+    finally:
+        app.state.engine.dispose()
+
+
 @pytest.mark.parametrize("failure,expected", [(None, False), ("password", True), ("network", False)])
 def test_database_password_probe_distinguishes_authentication_from_network_failure(monkeypatch, failure, expected):
     from app.deployment import password_authentication_enforced

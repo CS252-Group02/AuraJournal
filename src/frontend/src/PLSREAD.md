@@ -149,9 +149,11 @@ names listed above are intentional; renaming them is not required cleanup.
 | `/login` | `LoginPage` | `GuestPage` |
 | `/register` | `RegisterPage` | `GuestPage` |
 | `/record` | `RecordPage` | `PrivatePage` |
+| `/journal/new` | `JournalEditorPage` | `PrivatePage` |
 | `/history` | `HistoryPage` | `PrivatePage` |
 | `/journal/:id` | `EntryPage` | `PrivatePage` |
 | `/reflection` | `ReflectionPage` | `PrivatePage` |
+| `/settings` | `SettingsPage` | `PrivatePage` |
 
 Preserve `React.StrictMode`, `BrowserRouter`, and the single `AuthProvider` around
 the route tree. Register an authorized new route in `main.jsx`, choosing access
@@ -369,3 +371,22 @@ The existing `api()` client remains the cookie/CSRF/session boundary.
 Journal consent uses the server's access version and defaults off. Keep the
 opt-out control available during generation, discard late local results after
 access changes, and link only backend-returned sources to `/journal/:id`.
+
+Contextual follow-ups use the existing turn API: send only the current message
+and metadata, and leave query expansion/history selection to the backend. Keep
+history reads independent of failed sends; successful turns supersede older
+history reads through the existing request tokens. Contextual browser fixtures
+are scripted presentation/request checks, not a frontend retrieval implementation
+or proof of live model quality. Embeddings remain deferred.
+
+## Shared journal editor
+
+Keep typed journal creation in `JournalEditorPage` and `features/journal/`. Reuse
+`JournalEditor`, draft validation and the save hook rather than adding another
+creation form. The internal draft accepts title/category but the current server
+rejects them; do not enable their inputs or silently strip supplied metadata.
+Account-scoped recovery uses sessionStorage with 24-hour inactivity expiry and
+retains logout/session-expiry drafts for the same account in the same tab.
+Preserve the early POP dispatcher in `components/layout/navigation.js`: it must
+register before BrowserRouter to protect Back/Forward before route unmount.
+See [journal editor contracts and integration](../../../docs/journal-editor.md).

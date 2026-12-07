@@ -4,6 +4,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY src/frontend/ src/frontend/
 ARG STAGING_HOST
+ARG VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED=true
+ARG VITE_RECORD_TRANSCRIPTION_PATH
 RUN test -n "$STAGING_HOST" && VITE_API_URL="https://$STAGING_HOST" npm run build
 COPY deploy/staging/Caddyfile /source/Caddyfile
 # Keep the existing pre-paint theme script compatible with staging CSP.

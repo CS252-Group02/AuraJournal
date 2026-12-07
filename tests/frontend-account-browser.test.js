@@ -45,6 +45,7 @@ function installFixture() {
       return new Response(bytes, { headers: { 'Content-Type': 'image/png' } });
     }
     if (path === '/api/entries' && method === 'GET') return json([entry]);
+    if (path === `/api/entries/${id}` && method === 'GET') return json(entry);
     if (path === '/api/entries/export' && method === 'GET') {
       fixture.exportOptions = { cache: options.cache, credentials: options.credentials };
       if (fixture.holdExport) {
@@ -55,7 +56,8 @@ function installFixture() {
     }
     if ((path === '/api/entries' && method === 'POST') || (path === `/api/entries/${id}` && method === 'PATCH')) {
       if (fixture.holdSave) await new Promise(resolve => { fixture.releaseSave = resolve; });
-      return json({ ...entry, ...JSON.parse(options.body) });
+      Object.assign(entry, JSON.parse(options.body), { updated_at: new Date().toISOString(), ai_summary: null });
+      return json(entry);
     }
     if (path === '/api/transcriptions') return json({ outcome: 'transcribed', transcript: 'A recorded journal for review.' });
     if (path.startsWith('/api/weekly-reflections/')) return json({ detail: 'No saved reflection' }, 404);
@@ -70,7 +72,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
 }, async context => {
   const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'),
     logLevel: 'error', define: {
-      'import.meta.env.VITE_RECORD_TRANSCRIPTION_PATH': '""',
+      'import.meta.env.VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED': '"false"',
       'import.meta.env.VITE_RECORD_PROOFREAD_PATH': '""',
       'import.meta.env.VITE_RECORD_IDEMPOTENT_SAVE': '"false"',
     }, server: { host: '127.0.0.1', port: 0 } });
@@ -129,7 +131,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
   try { await navigate('/', '.home-page'); }
   catch (error) { throw new Error(`${error.message}; runtime errors: ${JSON.stringify(errors)}`); }
 
-  await context.test('all content pages share email, safe Settings, and the same account controls', async () => {
+  await context.test('all content pages share email, Settings, and the same account controls', async () => {
     for (const [path, ready] of [['/', '.home-page'], ['/dashboard', '.calendar'], ['/history', '.history-grid'],
       ['/journal/11111111-1111-4111-8111-111111111111', '.entry-paper'], ['/reflection', '.reflection-page'], ['/memories', '.pixel-memories-page']]) {
       await navigate(path, ready);
@@ -137,9 +139,9 @@ test('account menu, appearance, and existing guards work in a real browser', {
       assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
       await openMenu();
       assert.equal(await evaluate("document.querySelector('.account-info p').textContent"), 'journal@example.test');
-      assert.equal(await evaluate("document.querySelector('.account-navigation button').disabled"), true);
-      assert.match(await evaluate("document.querySelector('.account-navigation').textContent"), /Settings.*Coming soon/);
-      assert.equal(await evaluate("document.querySelector('.account-navigation a')"), null);
+      assert.equal(await evaluate("document.querySelector('.account-navigation button')"), null);
+      assert.equal(await evaluate("document.querySelector('.account-navigation a').getAttribute('href')"), '/settings');
+      assert.equal(await evaluate("document.querySelector('.account-navigation a').textContent"), 'Settings');
       assert.equal(await evaluate("document.querySelector('.appearance-toggle button[aria-pressed=true]').textContent"), 'Light');
       assert.equal(await evaluate(`Boolean(${textButton('Log out')})`), true);
       await key('Escape');
@@ -153,7 +155,9 @@ test('account menu, appearance, and existing guards work in a real browser', {
   await context.test('keyboard activation, Tab boundaries, Escape, focus exit, and outside click', async () => {
     await evaluate("document.querySelector('.account-trigger').focus()");
     await key('Enter');
-    await browser.waitFor("document.activeElement.textContent === 'Light'");
+    await browser.waitFor("document.activeElement.textContent === 'Settings'");
+    await key('Tab');
+    assert.equal(await evaluate('document.activeElement.textContent'), 'Light');
     await key('Tab');
     assert.equal(await evaluate('document.activeElement.textContent'), 'Dark');
     await key(' ');
@@ -306,37 +310,38 @@ test('account menu, appearance, and existing guards work in a real browser', {
     assert.equal(await evaluate('location.pathname'), '/record');
     await key('Escape');
     await evaluate('new Promise(resolve => setTimeout(resolve, 400))');
-    await click('.record-trigger'); await browser.waitFor("document.querySelector('.record-page').dataset.recordPhase === 'review'");
-    await fill('#record-draft', 'A take to keep');
-    await evaluate('__fixture.holdSave = true'); await click('.record-save');
+    await click('.record-trigger'); await browser.waitFor("document.querySelector('.record-review-page .journal-editor')");
+    await fill('#journal-content', 'A take to keep');
+    await evaluate('__fixture.holdSave = true'); await click('.journal-editor button[type=submit]');
     await browser.waitFor('__fixture.releaseSave');
-    assert.equal(await evaluate("document.querySelector('.record-back').getAttribute('aria-disabled')"), 'true');
+    assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').disabled"), true);
     await click('.record-sidebar-toggle'); await click('.is-drawer a[href="/history"]');
     assert.equal(dialogs.length, start + 2);
     assert.equal(await evaluate('location.pathname'), '/record');
     await key('Escape'); await evaluate('__fixture.releaseSave()');
-    await browser.waitFor("document.querySelector('.record-page').dataset.recordPhase === 'saved'");
-    await click('.record-back'); await browser.waitFor("document.querySelector('.home-page')");
+    await browser.waitFor("document.querySelector('.entry-paper')");
+    assert.match(await evaluate('location.pathname'), /^\/journal\//);
+    await click('.sidebar-link[href="/"]'); await browser.waitFor("document.querySelector('.home-page')");
   });
 
-  await context.test('Main logout and links confirm once, respect cancellation, and block during save', async () => {
-    await navigate('/', '.home-page'); await click('.home-write-link'); await fill('#home-entry', 'An unsaved journal draft');
+  await context.test('Journal editor logout and links confirm once, respect cancellation, and block during save', async () => {
+    await navigate('/journal/new', '.journal-editor'); await fill('#journal-content', 'An unsaved journal draft');
     const start = dialogs.length;
     await openMenu(); await clickText('Log out');
     assert.equal(dialogs.length, start + 1);
     assert.equal(await logoutCalls(), 0);
-    assert.equal(await evaluate("document.querySelector('#home-entry').value"), 'An unsaved journal draft');
-    await key('Escape'); await click('.home-nav a[href="/history"]');
+    assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'An unsaved journal draft');
+    await key('Escape'); await click('.sidebar-link[href="/history"]');
     assert.equal(dialogs.length, start + 2);
-    assert.equal(await evaluate('location.pathname'), '/');
-    await evaluate('__fixture.holdSave = true'); await click('.home-writing button[type="submit"], .home-writing-footer button');
+    assert.equal(await evaluate('location.pathname'), '/journal/new');
+    await evaluate('__fixture.holdSave = true'); await click('.journal-editor button[type="submit"]');
     await browser.waitFor('__fixture.releaseSave');
     await openMenu(); await clickText('Log out');
     assert.equal(dialogs.length, start + 2);
     assert.equal(await logoutCalls(), 0);
     await evaluate('__fixture.releaseSave()');
-    await browser.waitFor("!document.querySelector('#home-entry')");
-    await key('Escape'); await click('.home-write-link'); await fill('#home-entry', 'Approved discard');
+    await browser.waitFor("document.querySelector('.entry-paper')");
+    await navigate('/journal/new', '.journal-editor'); await fill('#journal-content', 'Approved departure');
     await openMenu(); acceptDialogs = true;
     await clickText('Log out');
     await browser.waitFor("location.pathname === '/login' && document.querySelector('.login')");
@@ -359,18 +364,18 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await click('.login-button'); await browser.waitFor("document.querySelector('.home-page')");
     assert.equal(await theme(), 'dark');
     await navigate('/journal/11111111-1111-4111-8111-111111111111', '.entry-paper');
-    await clickText('Edit'); await fill('#entry-draft', 'Unsaved edited journal');
+    await clickText('Edit'); await fill('#journal-content', 'Unsaved edited journal');
     const start = dialogs.length;
     await openMenu(); await clickText('Log out');
     assert.equal(dialogs.length, start + 1);
     assert.equal(await logoutCalls(), 0);
-    assert.equal(await evaluate("document.querySelector('#entry-draft').value"), 'Unsaved edited journal');
+    assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Unsaved edited journal');
     await key('Escape'); await evaluate('__fixture.holdSave = true'); await clickText('Save changes');
     await browser.waitFor('__fixture.releaseSave');
     await openMenu(); await clickText('Log out');
     assert.equal(dialogs.length, start + 1); assert.equal(await logoutCalls(), 0);
-    await evaluate('__fixture.releaseSave()'); await browser.waitFor("!document.querySelector('#entry-draft')");
-    await key('Escape'); await clickText('Edit'); await fill('#entry-draft', 'Another unsaved change');
+    await evaluate('__fixture.releaseSave()'); await browser.waitFor("!document.querySelector('#journal-content')");
+    await key('Escape'); await clickText('Edit'); await fill('#journal-content', 'Another unsaved change');
     await openMenu(); acceptDialogs = true; await clickText('Log out');
     await browser.waitFor("location.pathname === '/login'");
     assert.equal(dialogs.length, start + 2); assert.equal(await logoutCalls(), 1);

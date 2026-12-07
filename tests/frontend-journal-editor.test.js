@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { createJournalDraft, hasJournalText, journalLength, journalPayload, validJournalDate, validateJournalDraft } from '../src/frontend/src/features/journal/journalValidation.js';
+import { createJournalDraftStore, JOURNAL_DRAFT_RETENTION } from '../src/frontend/src/features/journal/journalDraftStorage.js';
+
+const draft = changes => createJournalDraft({ content: 'A quiet moment.', journal_date: '2026-12-06', ...changes });
+const memory = () => {
+  const values = new Map();
+  return { values, getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+};
+
+test('empty and seeded journal drafts preserve exact content and metadata without adopting unrelated fields', () => {
+  assert.equal(hasJournalText(createJournalDraft()), false);
+  assert.equal(createJournalDraft().content, '');
+  assert.deepEqual(draft({ title: 'Morning', category: 'supplied-by-another-feature', token: 'excluded' }), {
+    title: 'Morning', category: 'supplied-by-another-feature', content: 'A quiet moment.', journal_date: '2026-12-06',
+  });
+  assert.equal(draft({ content: '\nA transcript.\n' }).content, '\nA transcript.\n');
+});
+
+test('validation rejects blank and over-limit writing without truncating, and counts Unicode like the Python API', () => {
+  for (const content of ['', '  \n\t ']) assert.ok(validateJournalDraft(draft({ content })).content);
+  assert.deepEqual(validateJournalDraft(draft({ content: 'x'.repeat(5000) })), {});
+  const tooLong = draft({ content: 'x'.repeat(5001) });
+  assert.ok(validateJournalDraft(tooLong).content);
+  assert.equal(tooLong.content.length, 5001);
+  assert.equal(journalLength('🌿'.repeat(5000)), 5000);
+  assert.deepEqual(validateJournalDraft(draft({ content: '🌿'.repeat(5000) })), {});
+});
+
+test('dates match Python calendar-date rules, including leap years and supported boundaries', () => {
+  for (const date of ['0001-01-01', '0099-12-31', '2000-02-29', '2024-02-29', '9999-12-31']) assert.equal(validJournalDate(date), true, date);
+  for (const date of ['', '0000-01-01', '1900-02-29', '2026-02-29', '2026-04-31', '2026-00-01', '2026-12-00', '2026-12-06T10:00:00Z', '2026-1-01']) {
+    assert.equal(validJournalDate(date), false, date);
+    assert.ok(validateJournalDraft(draft({ journal_date: date })).journal_date);
+  }
+});
+
+test('current server payload contains only supported fields and refuses to silently lose supplied metadata', () => {
+  assert.deepEqual(journalPayload(draft()), { content: 'A quiet moment.', journal_date: '2026-12-06' });
+  for (const metadata of [{ title: 'Keep me' }, { category: 'Keep me' }]) {
+    assert.ok(validateJournalDraft(draft(metadata)).metadata);
+    assert.throws(() => journalPayload(draft(metadata)), /Review your journal/);
+  }
+});
+
+test('recoverable drafts are isolated by authenticated account and draft source', () => {
+  const storage = memory();
+  const make = (userId, draftId) => createJournalDraftStore({ userId, draftId, storage: () => storage });
+  const a = make('account-a', 'new'), b = make('account-b', 'new'), recorded = make('account-a', 'take-1');
+  assert.equal(a.write(draft({ title: 'local metadata' }), 'uncertain'), true);
+  assert.equal(a.read().draft.title, 'local metadata');
+  assert.equal(a.read().attempt, 'uncertain');
+  assert.equal(b.read().status, 'empty');
+  assert.equal(recorded.read().status, 'empty');
+  assert.throws(() => make(''), /authenticated user/);
+  assert.equal(a.clear(), true);
+  assert.equal(a.read().status, 'empty');
+});
+
+test('storage retains a whitelisted draft only, expires it after 24 hours and does not touch unrelated keys', () => {
+  const storage = memory(); let now = 100;
+  storage.setItem('unrelated', 'keep');
+  const store = createJournalDraftStore({ userId: 'a', storage: () => storage, now: () => now });
+  store.write({ ...draft(), audio: new Blob(['audio']), token: 'secret', user: { email: 'private' } });
+  const persisted = JSON.parse(storage.getItem(store.key));
+  assert.deepEqual(Object.keys(persisted.draft).sort(), ['category', 'content', 'journal_date', 'title']);
+  now += JOURNAL_DRAFT_RETENTION - 1;
+  assert.equal(store.read().status, 'restored');
+  now += 1;
+  assert.equal(store.read().status, 'expired');
+  assert.equal(storage.getItem(store.key), null);
+  assert.equal(storage.getItem('unrelated'), 'keep');
+});
+
+test('corrupt, unavailable and full storage never throw or erase in-memory input', () => {
+  const storage = memory();
+  const store = createJournalDraftStore({ userId: 'a', storage: () => storage });
+  for (const raw of ['{broken', 'null', JSON.stringify({ version: 1, updatedAt: Date.now(), attempt: 'idle', draft: { content: 'partial' } })]) {
+    storage.setItem(store.key, raw);
+    assert.equal(store.read().status, 'unavailable');
+  }
+  const blocked = createJournalDraftStore({ userId: 'a', storage() { throw new Error('Blocked'); } });
+  assert.equal(blocked.read().status, 'unavailable');
+  assert.equal(blocked.write(draft()), false);
+  assert.equal(blocked.clear(), false);
+  storage.setItem = () => { throw new Error('Full'); };
+  assert.equal(store.write(draft()), false);
+});
+
+async function loadComponents() {
+  const result = await build({ stdin: {
+    contents: 'export {default as Editor} from "./features/journal/JournalEditor.jsx"; export {default as Page} from "./pages/JournalEditorPage.jsx"; export * from "./features/journal/journalServices.js";',
+    resolveDir: fileURLToPath(new URL('../src/frontend/src/', import.meta.url)), loader: 'jsx',
+  }, bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
+  plugins: [{ name: 'editor-context', setup(builder) {
+    builder.onLoad({ filter: /[\\/]lib[\\/]api\.js$/ }, () => ({ contents: 'export const api=(...args)=>globalThis.__journalApi(...args); export const getAuthEpoch=()=>0; export const subscribeAuthChanges=()=>()=>{};', loader: 'js' }));
+    builder.onLoad({ filter: /[\\/]auth[\\/]Auth\.jsx$/ }, () => ({ contents: 'export const useAuth=()=>({user:{id:"editor-user",email:"writer@example.test"}});', loader: 'js' }));
+  } }], });
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', result.outputFiles[0].text)(createRequire(import.meta.url), module, module.exports);
+  return module.exports;
+}
+const components = loadComponents();
+const render = (Component, props) => renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(Component, props)));
+
+test('shared presentation exposes labelled native inputs, metadata limitation and recovery privacy', async () => {
+  const { Editor } = await components;
+  const html = render(Editor, { value: draft(), onChange() {} });
+  for (const field of ['title', 'category', 'date', 'content']) assert.match(html, new RegExp(`for="journal-${field}"`));
+  assert.match(html, /Title and category aren’t supported/);
+  assert.match(html, /including after logout or session expiry/);
+  assert.match(html, /24 hours/);
+  assert.match(html, /A quiet moment/);
+  assert.doesNotMatch(html, /maxlength=/);
+  assert.match(html, /id="journal-title"[^>]*disabled/);
+});
+
+test('page interface accepts transcript and metadata without overwriting or silently dropping either', async () => {
+  const { Page } = await components;
+  const html = render(Page, { initialValue: draft({ title: 'Seed title', category: 'Seed category', content: 'An initial transcript.' }), draftId: 'recording-take' });
+  assert.match(html, /An initial transcript/);
+  assert.match(html, /value="Seed title"/);
+  assert.match(html, /value="Seed category"/);
+});
+
+test('shared save uses the API client, verifies round trip and treats malformed success as uncertain', async () => {
+  const { saveJournal, journalSaveFailure } = await components;
+  const id = '11111111-1111-4111-8111-111111111111';
+  const controller = new AbortController();
+  globalThis.__journalApi = async (path, options) => {
+    assert.equal(path, '/api/entries');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.signal, controller.signal);
+    assert.deepEqual(options.body, journalPayload(draft()));
+    assert.equal(options.idempotencyKey, undefined);
+    return { id, ...options.body };
+  };
+  assert.equal((await saveJournal(draft(), { signal: controller.signal })).id, id);
+  for (const response of [null, {}, { id: 'bad' }, { id, ...journalPayload(draft()), content: 'wrong content' }]) {
+    globalThis.__journalApi = async () => response;
+    await assert.rejects(saveJournal(draft()), /could not be confirmed/);
+  }
+  for (const status of [undefined, 408, 500, 502, 503, 504]) assert.equal(journalSaveFailure({ status }), 'uncertain');
+  for (const status of [400, 403, 422, 429]) assert.equal(journalSaveFailure({ status }), 'error');
+  assert.equal(journalSaveFailure({ status: 401 }), 'session-expired');
+  delete globalThis.__journalApi;
+});
+
+
+test('identity verification rejects stale-account cookies before journal creation', async context => {
+  const { verifyJournalSession } = await components;
+  const events = [];
+  const original = globalThis.window;
+  globalThis.window = { dispatchEvent: event => events.push(event.type) };
+  context.after(() => { globalThis.window = original; delete globalThis.__journalApi; });
+  globalThis.__journalApi = async (path, options) => {
+    assert.equal(path, '/api/auth/me'); assert.equal(options.cache, 'no-store');
+    return { id: 'writer-a' };
+  };
+  await verifyJournalSession('writer-a');
+  await assert.rejects(verifyJournalSession('writer-b'), /account changed/);
+  assert.deepEqual(events, ['aurajournal:unauthorized']);
+});

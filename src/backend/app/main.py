@@ -127,7 +127,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.include_router(titles_router)
     app.include_router(auth_router)
     app.include_router(reflections_router)
-    if not production() or os.environ.get('REFLECTION_CHAT_ENABLED', '').lower() == 'true':
+    if os.getenv('REFLECTION_CHAT_ENABLED', 'true').strip().lower() != 'false':
         app.include_router(reflection_chat_router)
     app.include_router(weekly_reflections_router)
     app.include_router(pixel_art_router)

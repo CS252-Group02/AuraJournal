@@ -9,6 +9,8 @@ import ChatMessages from '../features/reflection-chat/ChatMessages.jsx';
 import ChatComposer from '../features/reflection-chat/ChatComposer.jsx';
 import { createChatWorkspace } from '../features/reflection-chat/chatWorkspace.js';
 
+const journalNotice = 'AuraJournal sends selected excerpts from your saved journals to Groq to answer your questions.';
+
 export default function ReflectionChatPage() {
   const { user } = useAuth();
   return <ChatWorkspace key={user.id} />;
@@ -30,11 +32,9 @@ function ChatWorkspace() {
   function closeDelete() { deleteDialog.current?.close(); deleteButton.current?.focus(); }
   function closeHistory() { drawer.current?.close(); historyButton.current?.focus(); }
   const history = <>
-    <h2>Saved chats</h2>
-    <button type="button" className="aj-btn" onClick={newChat} disabled={state.creating}>{state.creating ? 'Creating…' : 'New chat'}</button>
+    <h2 className="aj-kicker">Saved chats</h2>
     {state.listStatus === 'loading' && <p role="status">Loading chats…</p>}
     {state.listError && <div role="alert"><p>{state.listError}</p><button onClick={() => workspace.list()}>Retry history</button></div>}
-    {state.listStatus === 'ready' && !state.chats.length && <p>Your saved conversations will appear here.</p>}
     <ul className="chat-history-list">{state.chats.map(chat => <li key={chat.id}>
       <Link to={`/reflection-chat/${chat.id}`} aria-current={chat.id === chatId ? 'page' : undefined}>{chat.title}</Link>
     </li>)}</ul>
@@ -42,30 +42,32 @@ function ChatWorkspace() {
   </>;
   return <main className="aj-page chat-page">
     <PageHeader />
-    <header className="chat-header"><div><p className="aj-kicker">A space to think</p><h1>Reflection Chat</h1></div>
-      <button ref={historyButton} type="button" className="aj-btn chat-history-toggle" onClick={() => drawer.current?.showModal()}>Saved chats</button>
+    <header className="chat-header"><h1>Reflection Chat</h1>
+      <div className="chat-header-actions">
+        <button ref={historyButton} type="button" className="aj-btn aj-btn-quiet chat-history-toggle" onClick={() => drawer.current?.showModal()}>Saved chats</button>
+        <button type="button" className="aj-btn chat-new" onClick={newChat} disabled={state.creating}>
+          {state.creating ? 'Creating…' : <><span aria-hidden="true">+</span> New journal chat</>}
+        </button>
+      </div>
     </header>
     <div className="chat-workspace">
       <aside className="chat-history" aria-label="Saved conversations">{history}</aside>
       <dialog ref={drawer} className="chat-history-dialog" aria-label="Saved conversations" onCancel={event => { event.preventDefault(); closeHistory(); }}>
-        <button type="button" className="aj-btn" onClick={closeHistory}>Close history</button>{history}
+        <button type="button" className="aj-btn aj-btn-quiet chat-history-close" onClick={closeHistory}>Close history</button>{history}
       </dialog>
       <section className="chat-conversation" aria-label="Reflection conversation" aria-busy={state.status === 'loading'}>
-        {!chatId && <div className="chat-empty"><h2>What would you like to reflect on?</h2><p>Start a private conversation about something you experienced. Chats are saved until you delete them or your account.</p><button className="aj-btn" onClick={newChat} disabled={state.creating}>Start a new chat</button></div>}
+        {!chatId && <div className="chat-empty" aria-hidden="true">✦</div>}
         {state.status === 'loading' && <p role="status">Loading conversation…</p>}
         {state.error && <div role="alert"><p>{state.error}</p><button onClick={() => workspace.refresh()}>Reload conversation</button> <Link to="/reflection-chat">Back to chats</Link></div>}
         {state.chatId === chatId && state.detail && <><div className="chat-conversation-header"><h2>{state.detail.chat.title}</h2>
           <button ref={deleteButton} className="aj-btn aj-btn-danger" onClick={() => deleteDialog.current?.showModal()}>Delete chat</button></div>
           <section className="chat-journal-access" aria-label="Journal access">
-            <label><input type="checkbox" checked={state.detail.chat.use_journals}
-              disabled={state.accessPending || state.refreshing || state.deleting || state.needsRefresh}
-              onChange={event => workspace.setAccess(event.target.checked)} aria-describedby="chat-journals-help" /> Use my journals</label>
-            <p id="chat-journals-help">When enabled, AuraJournal searches your saved journals and sends selected excerpts to its AI provider, Groq. Disabling access stops future retrieval; saved messages remain in this chat. Excerpts already sent cannot be recalled.</p>
-            {state.accessPending && <p role="status">Updating journal access…</p>}
-            {state.notice && <p role="status">{state.notice}</p>}
+            <p>{journalNotice}</p>
+            {!state.detail.chat.use_journals && <button type="button" className="aj-btn" disabled={state.accessPending || state.refreshing || state.deleting || state.needsRefresh}
+              onClick={workspace.confirmJournalAccess}>{state.accessPending ? 'Confirming…' : 'Continue with journals'}</button>}
           </section>
           <ChatMessages key={chatId} state={state} onOlder={() => workspace.older()} renderSources={turn => <ChatSources sources={turn.sources} />} renderSupport={turn => turn.support_kind && <SupportOptions key={`${turn.turn_id}:${locale}`} kind={turn.support_kind} locale={locale} />} />
-          <ChatComposer state={state} locale={locale} onLocale={setLocale} onDraft={workspace.setDraft} onSend={workspace.send} />
+          {state.detail.chat.use_journals && <ChatComposer state={state} locale={locale} onLocale={setLocale} onDraft={workspace.setDraft} onSend={workspace.send} />}
         </>}
       </section>
       <dialog ref={deleteDialog} className="aj-dialog" aria-labelledby="chat-delete-title" aria-describedby="chat-delete-description"

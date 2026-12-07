@@ -16,8 +16,6 @@ export default function RecordButton({ model, onReset }) {
     transcribing: 'Uploading and transcribing… up to 100 seconds.',
     proofreading: 'Proofreading…',
     review: '',
-    saving: 'Saving your journal…',
-    saved: 'Journal saved.',
   }[phase];
   return (
     <div className="record-primary" data-recording-state={capture.status} data-record-phase={phase}>
@@ -27,7 +25,7 @@ export default function RecordButton({ model, onReset }) {
           disabled={waiting || (!recording && !canStart)} onClick={recording ? flow.stop : () => flow.start()} />
       </div>}
       {captureLayout && <p className="record-label">{label}</p>}
-      {!captureLayout && <h2 className="record-phase-title">{{ finalizing: 'Finishing recording', transcribing: 'Transcribing recording', proofreading: 'AI proofreading', review: 'Review your journal', saving: 'Saving your journal', saved: 'Journal saved' }[phase]}</h2>}
+      {!captureLayout && <h2 className="record-phase-title">{{ finalizing: 'Finishing recording', transcribing: 'Transcribing recording', proofreading: 'AI proofreading', review: 'Review your journal' }[phase]}</h2>}
       {!['ready', 'connecting', 'error'].includes(phase) && <p className="record-duration" aria-live="off">
         {recording ? 'Recording time' : 'Recorded duration'} <span>{duration}</span>
       </p>}
@@ -39,8 +37,8 @@ export default function RecordButton({ model, onReset }) {
       {phase === 'error' && capabilities.transcriptionAvailable && !capture.blob && (
         <button className="record-action" type="button" onClick={() => flow.start({ localOnly: true })}>Record locally instead</button>
       )}
-      {phase !== 'ready' && <button className="record-action" type="button" onClick={onReset} disabled={phase === 'saving'}>
-        {phase === 'connecting' ? 'Cancel' : phase === 'saved' ? 'Record another journal' : 'Discard take'}
+      {phase !== 'ready' && <button className="record-action" type="button" onClick={onReset}>
+        {phase === 'connecting' ? 'Cancel' : 'Discard take'}
       </button>}
     </div>
   );

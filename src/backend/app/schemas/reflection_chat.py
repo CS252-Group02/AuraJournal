@@ -1,12 +1,14 @@
 from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Locale = Literal['en', 'vi']
 SupportKind = Literal['urgent_support', 'professional_support']
-Outcome = Literal['urgent_support', 'professional_support', 'mood_boundary', 'out_of_scope', 'reflection']
+BoundaryOutcome = Literal[SupportKind, 'mood_boundary', 'out_of_scope']
+Outcome = Literal[BoundaryOutcome, 'reflection']
 
 
 class ReflectionTurnRequest(BaseModel):
@@ -15,6 +17,16 @@ class ReflectionTurnRequest(BaseModel):
     expected_revision: int = Field(ge=0, le=2_147_483_646, strict=True)
     message: str = Field(min_length=1, max_length=2000)
     locale: Locale
+    timezone: str = Field(default='UTC', min_length=1, max_length=100)
+
+    @field_validator('timezone')
+    @classmethod
+    def validate_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ValueError, ZoneInfoNotFoundError):
+            raise ValueError('Choose a valid IANA timezone.') from None
+        return value
 
     @field_validator('message')
     @classmethod
@@ -22,6 +34,11 @@ class ReflectionTurnRequest(BaseModel):
         if any(ord(char) < 32 and char not in '\n\r\t' for char in value):
             raise ValueError('Message contains unsupported control characters.')
         return value
+
+
+class ReflectionChatCreate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    journal_access_acknowledged: bool = Field(default=False, strict=True)
 
 
 class ReflectionChatMetadata(BaseModel):

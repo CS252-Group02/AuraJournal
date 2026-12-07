@@ -48,7 +48,7 @@ src/frontend/
 | Location | Responsibility and current examples |
 | --- | --- |
 | `main.jsx` | Mount React with `StrictMode`, `BrowserRouter`, `AuthProvider`, and the route table. |
-| `pages/` | Route-level screens and their existing page state, API orchestration, and interactions. `JournalPage.jsx` owns the journal form, list, editing state, and confirmation dialog. |
+| `pages/` | Route-level screens and their existing page state, API orchestration, and interactions. `JournalPage.jsx` composes Today. `JournalEditorPage.jsx` coordinates new text journals; editor, validation, save and recovery behavior live in `features/journal/`. |
 | `auth/Auth.jsx` | `AuthProvider`, `useAuth`, `PrivatePage`, and `GuestPage`; initial session check, authentication, logout, and unauthorized events. |
 | `auth/AuthLayout.jsx` | Shared login/register shell and theme selection; existing `ThemeSwitch`, `Field`, `SwitchLink`, `GoogleButton`, `Divider`, `useDark`, and `useShake` remain here. |
 | `lib/` | Shared infrastructure. `api.js` handles request configuration, errors, and session-epoch protection. |
@@ -64,9 +64,11 @@ src/frontend/
 | `/login` | `LoginPage.jsx` | `GuestPage` |
 | `/register` | `RegisterPage.jsx` | `GuestPage` |
 | `/record` | `RecordPage.jsx` | `PrivatePage` |
+| `/journal/new` | `JournalEditorPage.jsx` | `PrivatePage` |
 | `/history` | `HistoryPage.jsx` | `PrivatePage` |
 | `/journal/:id` | `EntryPage.jsx` | `PrivatePage` |
 | `/reflection` | `ReflectionPage.jsx` | `PrivatePage` |
+| `/settings` | `SettingsPage.jsx` | `PrivatePage` |
 
 `/reflection` is the **Weekly recap** screen. Generation is explicit: POST
 `/api/reflections/weekly` with `{start: "YYYY-MM-DD", timezone: "Asia/Bangkok"}`.
@@ -378,6 +380,10 @@ owns API adapters, cancellable workspace state, the composer, message history,
 and server-provided support options. The route page composes these controls;
 `styles/reflection-chat.css` uses the existing theme tokens.
 
+`/settings` stores device-only preferences under `aurajournal-preferences`
+(`features/settings/preferences.js`). `styles/settings.css` loads after
+`reflection-chat.css`.
+
 Drafts and retry IDs stay only in memory while the workspace is mounted and are
 cleared on account changes. Chat text is never sent to analytics or browser
 storage. Browser tests use fictional local responses, not real provider calls.
@@ -388,6 +394,26 @@ See [the chat contract](../../docs/reflection-chat.md) for staging requirements.
 Journal access is server-confirmed per chat and defaults off. Consent updates
 reload metadata on conflicts and discard in-flight local replies. Citations are
 backend-returned entry/date links using calendar dates without timezone shifts.
-`ChatSources.jsx` does not infer journal evidence from model text. Phase 2 is
-reviewed on `feat/reflection-chat-journals-ui`, stacked on `feat/reflection-chat-ui`
-until Phase 1 merges.
+`ChatSources.jsx` does not infer journal evidence from model text. Phase 1 and
+Phase 2 frontend work is merged into `main` through PR #67.
+
+
+Contextual follow-ups keep the same frontend API. The client sends the current
+message and turn metadata; the backend owns eligible history and expanded
+retrieval queries. Scripted browser cases live in
+`tests/fixtures/reflection-chat-context.json` and check multilingual request
+boundaries, date links, empty evidence and consent/account isolation. These mocks
+do not establish live retrieval quality. History reads continue during a failed
+send; successful turns refresh the list and supersede any older history read.
+See the [Phase 3 release handoff](../../docs/reflection-chat.md#phase-3-frontend-validation-and-release-handoff)
+for actual validation results and pending staging evidence.
+
+## Shared journal creation
+
+New Journal offers writing and recording from Today, the sidebar and floating
+controls, ordered by the Settings preference. The text editor uses account-scoped
+sessionStorage recovery, explicit unconfirmed-save handling and shared validation.
+Title/category persistence is blocked by the current server schema; those fields
+are disabled and supplied metadata is preserved in drafts. See the
+[journal editor contract](../../docs/journal-editor.md) for ownership, privacy,
+retention, navigation protection and PR2/PR3 integration details.

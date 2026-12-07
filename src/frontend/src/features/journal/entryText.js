@@ -2,8 +2,8 @@ const TITLE_MAX = 60;
 const WORDS_PER_MINUTE = 200;
 
 function clip(text, max) {
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max);
+  if ([...text].length <= max) return text;
+  const cut = [...text].slice(0, max).join('');
   const space = cut.lastIndexOf(' ');
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.–—-]+$/, '')}…`;
 }
@@ -45,4 +45,12 @@ export function matchesSearch(entry, query) {
   if (!needle) return true;
   return [entry.content, entry.ai_summary]
     .some((value) => value?.toLowerCase().includes(needle));
+}
+
+
+// These are display titles derived from text; the API does not persist custom titles.
+export function journalPresentation(entry) {
+  const content = typeof entry?.content === 'string' ? entry.content : '';
+  return { title: entryTitle(content), preview: clip(entryPreview(content), 180),
+    minutes: readMinutes(content), words: wordCount(content), hasReflection: Boolean(entry?.ai_summary) };
 }

@@ -1,224 +1,110 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-
 import { useAuth } from '../auth/Auth.jsx';
 import PageHeader from '../components/layout/PageHeader.jsx';
 import { Skeleton, StatePanel } from '../components/ui/StatePanel.jsx';
-import JournalCard, { longDate } from '../features/journal/JournalCard.jsx';
-import { entryPreview, entryTitle, readMinutes } from '../features/journal/entryText.js';
-import { entrySearchPath, hasServerFilters, invalidRange, readSearchParams } from '../features/journal/journalSearch.js';
+import JournalCard from '../features/journal/JournalCard.jsx';
+import { journalPresentation } from '../features/journal/entryText.js';
+import { entryTimestamp, groupJournalMonths, journalDateKey, journalDateLabel } from '../features/journal/formatEntryDate.js';
+import { entrySearchPath, journalSearchError, readSearchParams } from '../features/journal/journalSearch.js';
 import { getLastOpened } from '../features/journal/recentlyOpened.js';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
+import { useJournalEntry } from '../features/journal/useJournalEntry.js';
 import { useFlip } from '../lib/motion.js';
-
-const FILTERS = { all: 'All entries', ai: 'With AI reflection' };
-
-function monthKey(entry) {
-  const value = entry.journal_date ? `${entry.journal_date}T00:00:00` : entry.created_at;
-  return new Date(value).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-}
-
-function groupByMonth(entries) {
-  const groups = [];
-  for (const entry of entries) {
-    const key = monthKey(entry);
-    const last = groups.at(-1);
-    if (last?.key === key) last.entries.push(entry);
-    else groups.push({ key, entries: [entry] });
-  }
-  return groups;
-}
+import NewJournalButton from '../features/journal/NewJournalButton.jsx';
 
 function RecentlyOpened({ entry, openedAt }) {
-  return (
-    <section className="history-recent" aria-labelledby="recent-heading">
-      <div className="aj-section-head">
-        <h2 id="recent-heading">Recently opened</h2>
-        <span className="aj-kicker">Pick up where you left off</span>
+  const view = journalPresentation(entry);
+  return <section className="history-recent" aria-labelledby="recent-heading">
+    <div className="aj-section-head"><h2 id="recent-heading">Recently opened</h2></div>
+    <Link to={`/journal/${entry.id}`} className="recent-card">
+      <div className="recent-body"><span className="aj-kicker">Last opened · {entryTimestamp(openedAt)}</span>
+        <h3>{view.title}</h3>{view.preview && <p>{view.preview}</p>}
+        <div className="recent-meta"><time dateTime={journalDateKey(entry)}>{journalDateLabel(entry)}</time>
+          <span>{view.minutes} min read</span><span className="recent-open">Open entry ↗</span></div>
       </div>
-      <Link to={`/journal/${entry.id}`} className="recent-card">
-        <div className="recent-paper" aria-hidden="true">
-          <span className="aj-kicker">
-            {new Date(entry.created_at).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
-          </span>
-          <span className="recent-paper-title">{entryTitle(entry.content)}</span>
-          <span className="recent-paper-line" /><span className="recent-paper-line short" />
-        </div>
-        <div className="recent-body">
-          <span className="aj-kicker">
-            Last opened · {new Date(openedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-          </span>
-          <h3>{entryTitle(entry.content)}</h3>
-          {entryPreview(entry.content) && <p>{entryPreview(entry.content)}</p>}
-          <div className="recent-meta">
-            <span>{longDate(entry.created_at)}</span>
-            <span>{readMinutes(entry.content)} min read</span>
-            <span className="recent-open">Open entry ↗</span>
-          </div>
-        </div>
-      </Link>
-    </section>
-  );
+    </Link>
+  </section>;
 }
-
+function HistoryContent({ userId }) {
+  const location = useLocation(), [params, setParams] = useSearchParams();
+  const search = readSearchParams(params), error = journalSearchError(search);
+  const filter = params.get('filter') === 'ai' ? 'ai' : 'all';
+  const [input, setInput] = useState({ key: location.key, text: search.q });
+  const locationRef = useRef(location); locationRef.current = location;
+  useLayoutEffect(() => { setInput({ key: location.key, text: search.q }); }, [location.key]);
+  const query = input.key === location.key ? input.text : search.q;
+  function update(changes) {
+    const next = new URLSearchParams(window.location.search);
+    const all = { ...(input.key === location.key ? { q: input.text.trim() } : {}), ...changes };
+    for (const [key, value] of Object.entries(all)) {
+      if (!value || (key === 'filter' && value === 'all') || (key === 'sort' && value === 'newest')) next.delete(key);
+      else next.set(key, value);
+    }
+    if (next.toString() !== new URLSearchParams(window.location.search).toString()) setParams(next);
+  }
+  useEffect(() => {
+    if (input.key !== location.key || input.text.trim() === search.q) return;
+    const key = location.key, originalSearch = location.search;
+    const timer = setTimeout(() => {
+      if (locationRef.current.key === key && window.location.search === originalSearch) update({ q: input.text.trim() });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [input, location.key, search.q, location.search]);
+  function clearSearch() {
+    const next = new URLSearchParams(params);
+    ['q', 'start', 'end', 'sort', 'filter'].forEach(key => next.delete(key));
+    setInput({ key: '', text: '' }); setParams(next);
+  }
+  const source = useJournalEntries(entrySearchPath(search));
+  const searching = Boolean(search.q || search.start || search.end || filter === 'ai');
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => { if (source.status === 'ready') setLoaded(true); }, [source.status]);
+  const visible = useMemo(() => source.entries.filter(entry => filter !== 'ai' || entry.ai_summary), [source.entries, filter]);
+  const last = getLastOpened(userId);
+  const fromList = !searching && last && source.entries.find(entry => entry.id === last.id);
+  const recent = useJournalEntry(!searching && !error && source.status === 'ready' && last && !fromList ? last.id : null);
+  const recentEntry = fromList || (!searching && recent.entry);
+  const box = useRef(null);
+  useFlip(box, visible.map(entry => entry.id).join(','), { selector: '.journal-card', keyOf: element => element.getAttribute('href') });
+  let content;
+  if (error) content = <StatePanel title="Check your filters" role="alert" action={<button className="aj-btn aj-btn-quiet" type="button" onClick={clearSearch}>Clear filters</button>}>{error}</StatePanel>;
+  else if (source.status === 'loading' && !loaded) content = <Skeleton count={6} className="history-grid" />;
+  else content = <>
+    {source.status === 'loading' && <p className="history-refresh-status" role="status">Refreshing journals…</p>}
+    {source.status === 'error' && <StatePanel title="Couldn’t load your journals" tone="error" role="alert"
+      action={<button className="aj-btn" type="button" onClick={source.reload}>Try again</button>}>{source.error}{loaded && ' Showing the previous results.'}</StatePanel>}
+    {recentEntry && !searching && <RecentlyOpened entry={recentEntry} openedAt={last.openedAt} />}
+    {visible.length === 0 && source.status === 'ready' ? <StatePanel title={searching ? 'Nothing matches' : 'No journals yet'}
+      action={searching ? <button className="aj-btn aj-btn-quiet" type="button" onClick={clearSearch}>Clear filters</button> : <NewJournalButton />}>
+      {searching ? filter === 'ai' ? 'No matching entries have an AI reflection.' : 'Try another keyword or journal date range.' : null}</StatePanel> :
+      <section ref={box} aria-label="Journal results" aria-busy={source.status === 'loading'} className={source.status === 'loading' ? 'history-refreshing' : undefined}>
+        <div className="aj-section-head"><h2>{source.status === 'error' ? 'Previous results' : searching ? 'Results' : 'All entries'}</h2>
+          <span role="status">{visible.length} {visible.length === 1 ? 'entry' : 'entries'}</span></div>
+        {groupJournalMonths(visible).map(group => <div key={group.key} className="history-month">
+          <h3 className="aj-kicker history-month-label">{group.label} · {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}</h3>
+          <div className="history-grid">{group.entries.map(entry => <JournalCard key={entry.id} entry={entry} />)}</div>
+        </div>)}
+      </section>}
+  </>;
+  return <main className="aj-page history-page"><div className="aj-inner"><PageHeader />
+    <header className="aj-title"><h1>Your journal history</h1></header>
+    {location.state?.notice && <p className="aj-notice" role="status">{location.state.notice}</p>}
+    <div className="history-toolbar">
+      <label className="aj-search"><span className="visually-hidden">Search your journals</span><span aria-hidden="true">⌕</span>
+        <input type="search" value={query} placeholder="Search" onChange={event => setInput({ key: location.key, text: event.target.value })} /></label>
+      <label className="aj-date"><span>From</span><input type="date" aria-label="From journal date" value={search.start} max={search.end || '9999-12-31'} min="0001-01-01" onChange={event => update({ start: event.target.value })} /></label>
+      <label className="aj-date"><span>To</span><input type="date" aria-label="To journal date" value={search.end} min={search.start || '0001-01-01'} max="9999-12-31" onChange={event => update({ end: event.target.value })} /></label>
+      <label className="aj-select"><span className="visually-hidden">Show</span><select aria-label="Show entries" value={filter} onChange={event => update({ filter: event.target.value })}>
+        <option value="all">All entries</option><option value="ai">With AI reflection</option></select></label>
+      <label className="aj-select"><span className="visually-hidden">Sort by journal date</span><select aria-label="Sort by journal date" value={search.sort} onChange={event => update({ sort: event.target.value })}>
+        <option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+      <button className="aj-btn aj-btn-outline" type="button" onClick={clearSearch}>Clear filters</button>
+    </div>
+    {content}
+  </div></main>;
+}
 export default function HistoryPage() {
   const { user } = useAuth();
-  const all = useJournalEntries();
-  const location = useLocation();
-  const [params, setParams] = useSearchParams();
-  const search = readSearchParams(params);
-  const [query, setQuery] = useState(() => search.q);
-  const filter = params.get('filter') === 'ai' ? 'ai' : 'all';
-  const badRange = invalidRange(search);
-  const serverSearch = hasServerFilters(search);
-  const results = useJournalEntries(entrySearchPath(search));
-  const source = serverSearch ? results : all;
-  const notice = location.state?.notice;
-
-  function update(key, value, fallback) {
-    setParams((current) => {
-      const next = new URLSearchParams(current);
-      if (!value || value === fallback) next.delete(key);
-      else next.set(key, value);
-      return next;
-    }, { replace: true });
-  }
-
-  useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed === search.q) return undefined;
-    const timer = setTimeout(() => update('q', trimmed, ''), 300);
-    return () => clearTimeout(timer);
-  }, [query, search.q]);
-
-  function clearSearch() {
-    setQuery('');
-    setParams({}, { replace: true });
-  }
-
-  const [shown, setShown] = useState(null);
-  useEffect(() => {
-    if (source.status === 'ready') setShown(source.entries);
-  }, [source.status, source.entries]);
-  const refreshing = source.status === 'loading' && shown !== null;
-  const listed = source.status === 'ready' ? source.entries : shown || [];
-
-  const visible = useMemo(
-    () => listed.filter((entry) => filter !== 'ai' || entry.ai_summary),
-    [listed, filter],
-  );
-  const resultsBox = useRef(null);
-  useFlip(resultsBox, visible.map((entry) => entry.id).join(','), {
-    selector: '.journal-card', keyOf: (element) => element.getAttribute('href'),
-  });
-
-  const lastOpened = getLastOpened(user.id);
-  const recentEntry = lastOpened && all.entries.find((entry) => entry.id === lastOpened.id);
-  const searching = Boolean(search.q || search.start || search.end) || filter !== 'all';
-  const ready = all.status === 'ready';
-
-  let emptyMessage = 'No entries have an AI reflection yet.';
-  if (search.q) emptyMessage = `No entries match “${search.q}”.`;
-  else if (search.start || search.end) emptyMessage = 'No entries in this date range.';
-
-  let content;
-  if (all.status === 'loading' || (source.status === 'loading' && !badRange && !refreshing)) {
-    content = <Skeleton count={6} className="history-grid" />;
-  } else if (all.status === 'error' || source.status === 'error') {
-    const failed = all.status === 'error' ? all : source;
-    content = (
-      <StatePanel icon="⚠" tone="error" role="alert" title="Couldn’t load your journals"
-        action={<button type="button" className="aj-btn" onClick={failed.reload}>Try again</button>}>
-        {failed.error}
-      </StatePanel>
-    );
-  } else if (all.entries.length === 0) {
-    content = (
-      <StatePanel icon="✦" title="No journals yet"
-        action={<Link className="aj-btn" to="/">Write your first entry</Link>}>
-        Everything you write will be kept here, newest first.
-      </StatePanel>
-    );
-  } else if (badRange) {
-    content = (
-      <StatePanel title="Check your dates" role="alert"
-        action={<button type="button" className="aj-btn aj-btn-quiet" onClick={() => { update('start', '', ''); update('end', '', ''); }}>Clear dates</button>}>
-        The “from” date must be on or before the “to” date.
-      </StatePanel>
-    );
-  } else {
-    content = (
-      <>
-        {recentEntry && !searching && <RecentlyOpened entry={recentEntry} openedAt={lastOpened.openedAt} />}
-        <section ref={resultsBox} aria-labelledby="all-heading" aria-busy={refreshing} className={refreshing ? 'history-refreshing' : undefined}>
-          <div className="aj-section-head">
-            <h2 id="all-heading">{searching ? 'Results' : 'All entries'}</h2>
-            <span className="visually-hidden" role="status">
-              {visible.length} {visible.length === 1 ? 'entry' : 'entries'}
-            </span>
-          </div>
-          {visible.length === 0 ? (
-            <StatePanel title="Nothing matches"
-              action={<button type="button" className="aj-btn aj-btn-quiet" onClick={clearSearch}>Clear search</button>}>
-              {emptyMessage}
-            </StatePanel>
-          ) : groupByMonth(visible).map((group) => (
-            <div key={group.key} className="history-month">
-              <h3 className="aj-kicker history-month-label">
-                {group.key} · {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}
-              </h3>
-              <div className="history-grid">
-                {group.entries.map((entry) => <JournalCard key={entry.id} entry={entry} />)}
-              </div>
-            </div>
-          ))}
-        </section>
-      </>
-    );
-  }
-
-  return (
-    <main className="aj-page history-page">
-      <div className="aj-inner">
-        <PageHeader />
-        <header className="aj-title">
-          <h1>Your journal history</h1>
-        </header>
-
-        {notice && <p className="aj-notice" role="status">{notice}</p>}
-
-        <div className="history-toolbar">
-          <label className="aj-search">
-            <span className="visually-hidden">Search your journals</span>
-            <span aria-hidden="true">⌕</span>
-            <input type="search" value={query} placeholder="Search"
-              onChange={(event) => setQuery(event.target.value)} disabled={!ready} />
-          </label>
-          <label className="aj-date">
-            <span>From</span>
-            <input type="date" value={search.start} max={search.end || undefined}
-              onChange={(event) => update('start', event.target.value, '')} disabled={!ready} />
-          </label>
-          <label className="aj-date">
-            <span>To</span>
-            <input type="date" value={search.end} min={search.start || undefined}
-              onChange={(event) => update('end', event.target.value, '')} disabled={!ready} />
-          </label>
-          <label className="aj-select">
-            <span className="visually-hidden">Show</span>
-            <select value={filter} onChange={(event) => update('filter', event.target.value, 'all')} disabled={!ready}>
-              {Object.entries(FILTERS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-          <button type="button" className="aj-btn aj-btn-outline history-sort" disabled={!ready}
-            onClick={() => update('sort', search.sort === 'newest' ? 'oldest' : 'newest', 'newest')}>
-            <span aria-hidden={search.sort !== 'newest'}>↓ Newest first</span>
-            <span aria-hidden={search.sort !== 'oldest'}>↑ Oldest first</span>
-          </button>
-        </div>
-
-        {content}
-      </div>
-    </main>
-  );
+  return <HistoryContent key={user.id} userId={user.id} />;
 }

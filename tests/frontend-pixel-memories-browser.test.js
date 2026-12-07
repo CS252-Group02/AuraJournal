@@ -38,6 +38,7 @@ function installFixture() {
     }
     if (!signedIn()) return json({}, 401);
     if (path === '/api/entries' && method === 'GET') return json(rows());
+    if (method === 'GET' && rows().some(row => path === `/api/entries/${row.id}`)) return json(rows().find(row => path === `/api/entries/${row.id}`));
     if (path === '/api/entries/pixel-art/memories') {
       const asOf = parsed.searchParams.get('as_of'), groups = new Map();
       for (const entry of rows().filter(row => row.journal_date <= asOf)) {
@@ -80,6 +81,10 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
     logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
   await server.listen(); context.after(() => server.close());
   const browser = await launchBrowser(browserBinary); context.after(() => browser.close());
+  let acceptDialogs = false;
+  browser.on('Page.javascriptDialogOpening', event => {
+    browser.call('Page.handleJavaScriptDialog', { accept: event.type === 'beforeunload' || acceptDialogs });
+  });
   await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `(${installFixture.toString()})()` });
   const evaluate = browser.evaluate, origin = `http://127.0.0.1:${server.httpServer.address().port}`;
   const navigate = async (path, selector) => {
@@ -92,10 +97,13 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
   await navigate('/memories', '.pixel-memories-page');
   await browser.waitFor("document.querySelector('.pixel-memory-art img')?.complete && document.querySelectorAll('.pixel-memory-day').length === 7");
 
-  await context.test('route, active navigation and record destination use the shared shell', async () => {
+  await context.test('route, active navigation and New Journal chooser use the shared shell', async () => {
     assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
     assert.equal(await evaluate("document.querySelector('.sidebar-link[aria-current=page]').getAttribute('href')"), '/memories');
-    assert.equal(await evaluate("document.querySelector('.floating-record').getAttribute('href')"), '/record');
+    assert.equal(await evaluate("document.querySelector('.floating-record').getAttribute('aria-label')"), 'New Journal');
+    await click('.floating-record');
+    assert.equal(await evaluate("document.querySelector('.journal-method-dialog[open] a[href=\"/record\"]').textContent").then(text=>text.includes('Record a journal')), true);
+    await click('.journal-method-dialog[open] button');
     assert.equal(await evaluate("document.querySelectorAll('.pixel-memory-day').length"), 7);
     assert.equal(await evaluate("document.querySelectorAll('.pixel-generate-button').length"), 0);
     assert.ok(!await evaluate("Array.from(document.querySelectorAll('button')).some(button=>/Generate|Retry generation/.test(button.textContent))"));
@@ -190,14 +198,23 @@ test('dedicated pixel gallery stays private, read-only and responsive in a brows
   });
 
   await context.test('written saves and content edits disclose external artwork processing before submission', async () => {
-    await navigate('/', '.home-page'); await click('.home-write-link');
-    assert.ok(await evaluate(`(() => {const note=document.querySelector('#home-art-disclosure'),save=document.querySelector('.home-writing button[type=submit],.home-writing-footer button');
+    await navigate('/journal/new', '.journal-editor');
+    assert.ok(await evaluate(`(() => {const note=document.querySelector('#journal-art-disclosure'),save=document.querySelector('.journal-editor button[type=submit]');
       return note&&/Groq.*PixelLab/.test(note.textContent)&&Boolean(note.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
     await navigate('/journal/00000000-0000-4000-8000-000000000001', '.entry-paper');
     await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Edit').click()");
-    assert.ok(await evaluate(`(() => {const note=document.querySelector('#entry-art-disclosure'),save=document.querySelector('.entry-edit button[type=submit]');
+    await browser.waitFor("document.querySelector('.entry-edit .journal-editor')");
+    assert.equal(await evaluate("document.querySelector('#journal-art-disclosure')"), null);
+    await evaluate("document.querySelector('#journal-content').focus();document.querySelector('#journal-content').select()");
+    await browser.call('Input.insertText', { text: 'A reviewed fictional journal. A quiet walk through the trees.' });
+    await browser.waitFor("document.querySelector('#journal-art-disclosure')");
+    assert.ok(await evaluate(`(() => {const note=document.querySelector('#journal-art-disclosure'),save=document.querySelector('.entry-edit button[type=submit]');
       return note&&/symbolic or inaccurate/.test(note.textContent)&&Boolean(note.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
     assert.equal(await evaluate("document.querySelectorAll('input[type=checkbox]').length"), 0);
+    acceptDialogs = true;
+    await evaluate("document.querySelector('.entry-edit button[type=button]').click()");
+    await browser.waitFor("!document.querySelector('.entry-edit') && document.querySelector('.entry-paper')");
+    acceptDialogs = false;
   });
 
   await context.test('logout revokes private URLs and protected gallery cannot show the previous account', async () => {

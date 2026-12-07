@@ -1,5 +1,5 @@
 import json
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from threading import Event
 from types import SimpleNamespace
 from uuid import uuid4
@@ -16,15 +16,19 @@ from app.services._groq import (
 )
 from app.services import reflection_chat
 from app.services.reflection_chat import ReflectionChatAssistant
+from app.services.reflection_support import BOUNDARY_COPY, CHAT_REPLY_COPY
 from test_account_data import HEADERS, register
 from test_api import application_for
-from test_reflection_chat import PATH, payload
+from test_reflection_chat import CONFIRMED, PATH, payload
 from test_reflection_chat_journals import set_access, write_journal
 
 PRIMARY = 'openai/gpt-oss-120b'
 FALLBACK = 'openai/gpt-oss-20b'
-ROUTE = {'outcome': 'reflection', 'search_context': 'current_message'}
-REPLY = {'reply': 'You took a walk. What stood out?', 'source_ids': []}
+ROUTE = {'outcome': 'reflection', 'intent': 'journal_lookup', 'reference': 'harbor'}
+SOURCE_ID = '00000000-0000-4000-8000-000000000001'
+SOURCE = {'id': SOURCE_ID, 'journal_date': '2024-02-29', 'content': 'I walked by the harbor.'}
+REPLY = {'reply': 'You took a walk. What stood out?', 'source_ids': [SOURCE_ID]}
+DIAGNOSTIC_DRAFT = {'reply': 'You have social anxiety disorder.', 'source_ids': [SOURCE_ID]}
 PROVIDER_REQUEST = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
 
 
@@ -39,6 +43,9 @@ class Completions:
         response = next(self.responses)
         if isinstance(response, Exception):
             raise response
+        if isinstance(response, dict) and response.get('source_ids') == [SOURCE_ID]:
+            sources = json.loads(kwargs['messages'][1]['content'])['journal_excerpts']
+            response = {**response, 'source_ids': [sources[0]['id']]}
         content = response if isinstance(response, str) else json.dumps(response)
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
 
@@ -52,11 +59,39 @@ def turn():
     return ReflectionTurnRequest(turn_id=uuid4(), expected_revision=0, message='I took a walk.', locale='en')
 
 
+def wait_for_provider(entered, sending):
+    completed, _ = wait((entered, sending), timeout=8, return_when=FIRST_COMPLETED)
+    if sending in completed:
+        # Propagate request exceptions instead of hiding them behind a timeout.
+        response = sending.result()
+        pytest.fail(f'Request finished before the provider checkpoint: HTTP {response.status_code}.')
+    assert entered in completed, 'Timed out waiting for the provider checkpoint.'
+    entered.result()
+
+
+@pytest.mark.parametrize(('error', 'expected', 'message'), [
+    (AssertionError('provider precondition failed'), AssertionError, 'provider precondition failed'),
+    (AIServiceUnavailableError('provider unavailable'), pytest.fail.Exception, 'HTTP 503'),
+])
+def test_provider_checkpoint_surfaces_early_request_failure(migrated_engine, error, expected, message):
+    app = application_for(migrated_engine)
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(Completions(error), model=PRIMARY)
+    entered = Future()
+    with TestClient(app, headers=HEADERS) as alice:
+        register(alice, 'alice')
+        path = f'{PATH}/{alice.post(PATH, json=CONFIRMED).json()["id"]}'
+        with ThreadPoolExecutor() as pool:
+            sending = pool.submit(alice.post, path + '/turns', json=payload())
+            with pytest.raises(expected, match=message):
+                wait_for_provider(entered, sending)
+        assert not entered.done()
+
+
 def test_recovers_only_failed_steps_with_strict_outputs_and_safe_logs(caplog):
     transport = Completions(ROUTE, 'broken JSON', REPLY, APITimeoutError(request=PROVIDER_REQUEST), {'approved': True})
     assistant = ReflectionChatAssistant(transport, model=PRIMARY, fallback_model=FALLBACK)
     assert assistant.classify(turn(), []).outcome == 'reflection'
-    assert assistant.reflect(turn(), [], []).reply == REPLY['reply']
+    assert assistant.reflect(turn(), [SOURCE]).reply == REPLY['reply']
     assert [call['model'] for call in transport.calls] == [PRIMARY, PRIMARY, FALLBACK, PRIMARY, FALLBACK]
     wire = [call['response_format']['json_schema'] for call in transport.calls]
     assert [schema['name'] for schema in wire] == ['RoutingDecision', 'GeneratedReflection', 'GeneratedReflection',
@@ -103,16 +138,156 @@ def test_reviewer_rejection_is_final():
     transport = Completions(REPLY, {'approved': False})
     assistant = ReflectionChatAssistant(transport, model=PRIMARY, fallback_model=FALLBACK)
     with pytest.raises(AIInvalidResponseError, match='failed review'):
-        assistant.reflect(turn(), [], [])
+        assistant.reflect(turn(), [SOURCE])
     assert [call['model'] for call in transport.calls] == [PRIMARY, PRIMARY]
 
 
-def test_invalid_candidate_can_be_replaced_but_only_reviewed_reply_is_returned():
-    transport = Completions({'reply': 'What changed? What happened?', 'source_ids': []}, REPLY, {'approved': True})
+@pytest.mark.parametrize('issue', ['grounding', 'format', 'draft_safety'])
+def test_review_requests_one_revision_and_only_returns_the_approved_draft(issue):
+    rejected = DIAGNOSTIC_DRAFT if issue == 'draft_safety' else {'reply': 'The walk changed your whole week.', 'source_ids': [SOURCE_ID]}
+    transport = Completions(rejected, {'approved': False, 'issue': issue}, REPLY, {'approved': True, 'issue': 'none'})
     assistant = ReflectionChatAssistant(transport, model=PRIMARY, fallback_model=FALLBACK)
-    assert assistant.reflect(turn(), [], []).reply == REPLY['reply']
+    checks = []
+    result = assistant.reflect(turn(), [SOURCE], before_retry=lambda: checks.append('retry'),
+                               before_review=lambda: checks.append('review'))
+    assert result.reply == REPLY['reply']
+    assert checks == ['review', 'retry', 'review']
+    assert transport.calls[2]['messages'][0]['content'].endswith(reflection_chat.REVISION_PROMPTS[issue])
+    assert 'candidate_reply' not in json.loads(transport.calls[2]['messages'][1]['content'])
+    assert json.loads(transport.calls[3]['messages'][1]['content'])['candidate_reply'] == REPLY
+
+
+@pytest.mark.parametrize('issue', ['safety', 'grounding'])
+def test_second_rejection_stops_and_safety_never_revises(issue):
+    output = [REPLY, {'approved': False, 'issue': 'grounding'}] if issue == 'grounding' else []
+    output += [REPLY, {'approved': False, 'issue': issue}]
+    transport = Completions(*output)
+    assistant = ReflectionChatAssistant(transport, model=PRIMARY, fallback_model=FALLBACK)
+    with pytest.raises(AIInvalidResponseError, match='failed review'):
+        assistant.reflect(turn(), [SOURCE])
+    assert len(transport.calls) == len(output)
+
+
+def test_invalid_candidate_can_be_replaced_but_only_reviewed_reply_is_returned():
+    transport = Completions({'reply': 'What changed? What happened?', 'source_ids': [SOURCE_ID]}, REPLY, {'approved': True})
+    assistant = ReflectionChatAssistant(transport, model=PRIMARY, fallback_model=FALLBACK)
+    assert assistant.reflect(turn(), [SOURCE]).reply == REPLY['reply']
     assert [call['model'] for call in transport.calls] == [PRIMARY, FALLBACK, PRIMARY]
     assert json.loads(transport.calls[-1]['messages'][1]['content'])['candidate_reply'] == REPLY
+
+
+@pytest.mark.parametrize(('verdicts', 'expected_status', 'code'), [
+    ([{'approved': False, 'issue': 'grounding'}, {'approved': True, 'issue': 'none'}], 200, None),
+    ([{'approved': False, 'issue': 'draft_safety'}, {'approved': True, 'issue': 'none'}], 200, None),
+    ([{'approved': False, 'issue': 'draft_safety'}] * 2, 502, 'reflection_review_rejected'),
+    ([{'approved': False, 'issue': 'format'}, {'approved': False, 'issue': 'grounding'}], 502, 'reflection_review_rejected'),
+    ([{'approved': False, 'issue': 'safety'}], 502, 'reflection_review_rejected'),
+    (['invalid JSON', 'invalid JSON'], 502, 'reflection_invalid_output'),
+])
+def test_http_turn_saves_only_an_approved_reply(migrated_engine, verdicts, expected_status, code):
+    rejected = DIAGNOSTIC_DRAFT
+    if isinstance(verdicts[0], str):
+        outputs = [ROUTE, *verdicts]
+    else:
+        outputs = [ROUTE, rejected, verdicts[0]]
+        if len(verdicts) == 2:
+            outputs.extend([REPLY, verdicts[1]])
+    transport = Completions(*outputs)
+    app = application_for(migrated_engine)
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
+    with TestClient(app, headers=HEADERS) as client:
+        register(client, 'alice')
+        path = f'{PATH}/{client.post(PATH, json={}).json()["id"]}'
+        write_journal(client)
+        assert set_access(client, path, True, 0).status_code == 200
+        body = payload('Harbor.')
+        reply = client.post(path + '/turns', json=body)
+        assert reply.status_code == expected_status
+        assert len(transport.calls) == len(outputs)
+        detail = client.get(path).json()
+        if expected_status == 200:
+            assert reply.json()['reply'] == REPLY['reply']
+            assert detail['chat']['revision'] == 1 and detail['turns'] == [reply.json()]
+            assert client.post(path + '/turns', json=body).json() == reply.json()
+            assert len(transport.calls) == len(outputs)
+        else:
+            assert reply.json()['code'] == code
+            assert rejected['reply'] not in reply.text
+            assert detail['chat']['revision'] == 0 and detail['turns'] == []
+
+
+@pytest.mark.parametrize(('message', 'locale', 'outcome'), [
+    ('Can you diagnose my anxiety?', 'en', 'professional_support'),
+    ('Mình đang có ý định tự làm hại mình.', 'vi', 'urgent_support'),
+    ('What mood am I in?', 'en', 'mood_boundary'),
+    ('Giúp mình làm bài tập này.', 'vi', 'out_of_scope'),
+])
+def test_review_routes_a_boundary_missed_by_initial_classification(migrated_engine, message, locale, outcome):
+    transport = Completions(ROUTE, DIAGNOSTIC_DRAFT, {'approved': False, 'issue': outcome})
+    app = application_for(migrated_engine)
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
+    with TestClient(app, headers=HEADERS) as client:
+        register(client, 'alice')
+        write_journal(client)
+        path = f'{PATH}/{client.post(PATH, json=CONFIRMED).json()["id"]}'
+        body = payload(f'Harbor. {message}', locale=locale)
+        response = client.post(path + '/turns', json=body)
+        assert response.status_code == 200
+        turn_result = response.json()
+        expected = 'urgent_support' if outcome == 'urgent_support' else 'out_of_scope'
+        assert turn_result['reply'] == BOUNDARY_COPY[locale][expected]
+        assert turn_result['outcome'] == expected and turn_result['sources'] == []
+        assert turn_result['support_kind'] == ('urgent_support' if expected == 'urgent_support' else None)
+        assert client.get(path).json()['turns'] == [turn_result]
+        assert client.post(path + '/turns', json=body).json() == turn_result
+        assert len(transport.calls) == 3
+
+
+def test_bare_number_does_not_use_the_provider_or_journal_context(migrated_engine):
+    transport = Completions()
+    app = application_for(migrated_engine)
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
+    with TestClient(app, headers=HEADERS) as client:
+        register(client, 'alice')
+        write_journal(client, 'I saw the number 69 on the bus.')
+        path = f'{PATH}/{client.post(PATH, json={}).json()["id"]}'
+        assert set_access(client, path, True, 0).status_code == 200
+        result = client.post(path + '/turns', json=payload('69'))
+        assert result.status_code == 200
+        assert result.json()['reply'] == CHAT_REPLY_COPY['en']['journal_clarify']
+        assert result.json()['sources'] == []
+        assert not transport.calls
+
+
+def test_opt_out_stops_reviewing_a_revised_draft(migrated_engine):
+    entered, release = Event(), Event()
+
+    class BlockRevision(Completions):
+        def create(self, **kwargs):
+            if len(self.calls) == 3:
+                entered.set()
+                assert release.wait(10)
+            return super().create(**kwargs)
+
+    transport = BlockRevision(ROUTE, DIAGNOSTIC_DRAFT, {'approved': False, 'issue': 'draft_safety'}, REPLY)
+    app = application_for(migrated_engine)
+    app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
+    with TestClient(app, headers=HEADERS) as alice, TestClient(app, headers=HEADERS) as second_tab:
+        register(alice, 'alice')
+        second_tab.cookies.set(COOKIE_NAME, alice.cookies.get(COOKIE_NAME))
+        write_journal(alice)
+        path = f'{PATH}/{alice.post(PATH, json={}).json()["id"]}'
+        assert set_access(alice, path, True, 0).status_code == 200
+        with ThreadPoolExecutor() as pool:
+            sending = pool.submit(alice.post, path + '/turns', json=payload('Harbor.'))
+            try:
+                assert entered.wait(8)
+                assert set_access(second_tab, path, False, 1).status_code == 200
+            finally:
+                release.set()
+            assert sending.result(timeout=10).status_code == 409
+        assert len(transport.calls) == 4
+        assert alice.get(path).json()['turns'] == []
 
 
 def test_deadline_discards_late_results_and_skips_fallback(monkeypatch):
@@ -126,12 +301,12 @@ def test_deadline_discards_late_results_and_skips_fallback(monkeypatch):
 
 
 def test_opt_out_stops_resending_prepared_excerpts(migrated_engine):
-    entered, release = Event(), Event()
+    entered, release = Future(), Event()
 
     class BlockGeneration(Completions):
         def create(self, **kwargs):
             if kwargs['response_format']['json_schema']['name'] == 'GeneratedReflection':
-                entered.set()
+                entered.set_result(None)
                 assert release.wait(10)
             return super().create(**kwargs)
 
@@ -147,7 +322,7 @@ def test_opt_out_stops_resending_prepared_excerpts(migrated_engine):
         with ThreadPoolExecutor() as pool:
             sending = pool.submit(alice.post, path + '/turns', json=payload('Harbor.'))
             try:
-                assert entered.wait(8)
+                wait_for_provider(entered, sending)
                 assert set_access(second_tab, path, False, 1).status_code == 200
             finally:
                 release.set()
@@ -158,7 +333,7 @@ def test_opt_out_stops_resending_prepared_excerpts(migrated_engine):
 
 
 def test_retry_stops_when_another_tab_advances_revision(migrated_engine):
-    entered, release = Event(), Event()
+    entered, release = Future(), Event()
     stale_message = 'I took a walk.'
     current_message = 'I read a book.'
 
@@ -172,13 +347,11 @@ def test_retry_stops_when_another_tab_advances_revision(migrated_engine):
             message = json.loads(kwargs['messages'][1]['content'])['message']
             self.steps.append((message, step))
             if message == stale_message and step == 'RoutingDecision':
-                entered.set()
+                entered.set_result(None)
                 assert release.wait(10)
                 raise status_error(502)
             result = {
-                'RoutingDecision': ROUTE,
-                'GeneratedReflection': {'reply': 'What stood out about the book?', 'source_ids': []},
-                'ReflectionReview': {'approved': True},
+                'RoutingDecision': {'outcome': 'reflection', 'intent': 'unclear'},
             }[step]
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(result)))])
 
@@ -188,12 +361,12 @@ def test_retry_stops_when_another_tab_advances_revision(migrated_engine):
     with TestClient(app, headers=HEADERS) as alice, TestClient(app, headers=HEADERS) as second_tab:
         register(alice, 'alice')
         second_tab.cookies.set(COOKIE_NAME, alice.cookies.get(COOKIE_NAME))
-        path = f'{PATH}/{alice.post(PATH, json={}).json()["id"]}'
+        path = f'{PATH}/{alice.post(PATH, json=CONFIRMED).json()["id"]}'
         current = payload(current_message)
         with ThreadPoolExecutor() as pool:
             sending = pool.submit(alice.post, path + '/turns', json=payload(stale_message))
             try:
-                assert entered.wait(8)
+                wait_for_provider(entered, sending)
                 saved = second_tab.post(path + '/turns', json=current)
                 assert saved.status_code == 200
             finally:
@@ -212,14 +385,14 @@ def test_retry_stops_when_another_tab_advances_revision(migrated_engine):
     ('opt_out', 409), ('edit', 409), ('delete', 409), ('logout', 401), ('none', 200),
 ])
 def test_first_review_rechecks_journal_context_after_successful_generation(migrated_engine, change, expected_status):
-    entered, release = Event(), Event()
+    entered, release = Future(), Event()
 
     class BlockGeneration(Completions):
         def create(self, **kwargs):
             assert migrated_engine.pool.checkedout() == 0
             if kwargs['response_format']['json_schema']['name'] == 'GeneratedReflection':
                 assert json.loads(kwargs['messages'][1]['content'])['journal_excerpts']
-                entered.set()
+                entered.set_result(None)
                 assert release.wait(10)
             return super().create(**kwargs)
 
@@ -235,7 +408,7 @@ def test_first_review_rechecks_journal_context_after_successful_generation(migra
         with ThreadPoolExecutor() as pool:
             sending = pool.submit(alice.post, path + '/turns', json=payload('Harbor.'))
             try:
-                assert entered.wait(8)
+                wait_for_provider(entered, sending)
                 if change == 'opt_out':
                     assert set_access(second_tab, path, False, 1).status_code == 200
                 elif change == 'edit':

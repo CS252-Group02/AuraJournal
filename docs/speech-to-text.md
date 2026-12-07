@@ -225,17 +225,20 @@ to the browser or logged.
 
 - Record live Vietnamese/English evaluation and actual browser behavior.
 
-The frontend path remains disabled by default; enable it deliberately as below.
+The Record page uses live transcription by default.
 
 ## Browser WebSocket
 
-Set the backend `DEEPGRAM_API_KEY` and set this in your frontend `.env.local`:
+Set `DEEPGRAM_API_KEY` on the backend. The frontend connects to
+`/api/transcriptions/live` at `VITE_API_URL`. To opt out of streaming, set the
+following in frontend `.env.local`:
 
 ```dotenv
-VITE_RECORD_TRANSCRIPTION_PATH=/api/transcriptions/live
+VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED=false
 ```
 
-Restart the frontend after changing Vite environment variables. Keep
+Set `VITE_RECORD_TRANSCRIPTION_PATH` only to override the default path.
+Restart Vite or rebuild the frontend after changing either setting. Keep
 `VITE_API_URL=http://localhost:8000` and the configured `FRONTEND_ORIGIN` consistent
 with the browser address. Use `ws://` locally and `wss://` behind HTTPS. The normal
 frontend adapter derives the WebSocket scheme from `VITE_API_URL`.

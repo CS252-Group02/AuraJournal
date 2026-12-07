@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { build } from 'esbuild';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { createJournalDraft } from '../src/frontend/src/features/journal/journalValidation.js';
+import { createJournalDraftStore, JOURNAL_DRAFT_RETENTION } from '../src/frontend/src/features/journal/journalDraftStorage.js';
+import { readRecordingDrafts, recordingDraftId } from '../src/frontend/src/features/record/recordingDrafts.js';
+
+function memory() {
+  const data = new Map();
+  return { get length() { return data.size; }, key: index => [...data.keys()][index],
+    getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) };
+}
+
+test('recording recovery discovers distinct takes without touching typed drafts or another account/tab', () => {
+  const storage = memory();
+  const make = (userId, draftId, now = Date.now) => createJournalDraftStore({ userId, draftId, now, storage: () => storage });
+  make('a', 'new').write(createJournalDraft({ content: 'Typed' }));
+  make('a', recordingDraftId('first')).write(createJournalDraft({ content: 'First take' }), 'uncertain');
+  make('a', recordingDraftId('second')).write(createJournalDraft({ content: 'Edited second take' }));
+  make('b', recordingDraftId('other')).write(createJournalDraft({ content: 'Another account' }));
+  const ids = readRecordingDrafts('a', () => storage).drafts.map(d => d.draftId).sort();
+  assert.deepEqual(ids, ['record:first', 'record:second']);
+  assert.equal(make('a', 'record:first').read().attempt, 'uncertain');
+  assert.equal(make('a', 'record:second').read().draft.content, 'Edited second take');
+  make('a', 'record:first').clear();
+  assert.deepEqual(readRecordingDrafts('a', () => storage).drafts.map(d => d.draftId), ['record:second']);
+  assert.equal(make('a', 'new').read().draft.content, 'Typed');
+  assert.deepEqual(readRecordingDrafts('a', () => memory()).drafts, []);
+});
+
+test('recovery expires individual records, reports corrupt/unavailable storage and never hides valid older takes', () => {
+  const storage = memory();
+  const store = (id, now) => createJournalDraftStore({ userId: 'a', draftId: recordingDraftId(id), now, storage: () => storage });
+  store('expired', () => Date.now() - JOURNAL_DRAFT_RETENTION).write(createJournalDraft({ content: 'Expired' }));
+  store('kept', Date.now).write(createJournalDraft({ content: 'Keep' }));
+  storage.setItem(store('corrupt', Date.now).key, '{broken');
+  storage.setItem(store('kept', Date.now).key.replace('record%3Akept', '%zz'), 'bad key');
+  const result = readRecordingDrafts('a', () => storage);
+  assert.deepEqual(result.drafts.map(d => d.draftId).sort(), ['record:corrupt', 'record:kept']);
+  assert.equal(result.unavailable, true);
+  assert.equal(result.drafts.find(d => d.draftId === 'record:corrupt').unavailable, true);
+  assert.equal(readRecordingDrafts('a', () => { throw new Error('Blocked'); }).unavailable, true);
+});
+
+// Minimal React hook runtime for deterministic save lifecycle tests; requests use
+// the real journal services/validation with a scripted existing API boundary.
+async function saveFixture({ content = 'Reviewed recording.', canSave = () => true, post, profile } = {}) {
+  const slots = [], effects = []; let cursor = 0;
+  const react = {
+    useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial;
+      return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; },
+    useRef(initial) { const i = cursor++; return slots[i] ||= { current: initial }; },
+    useEffect(effect) { const i = cursor++; if (!(i in slots)) { slots[i] = true; effects.push(effect); } },
+  };
+  const auth = new Set(), calls = [], persisted = []; let cleared = 0, saved = null, epoch = 0;
+  const value = createJournalDraft({ content, journal_date: '2026-12-07' });
+  const draft = { initialAttempt: 'idle', valueRef: { current: value }, persist: (v, attempt) => persisted.push({ v, attempt }), clear: () => { cleared++; return true; } };
+  const adapters = { epoch: () => epoch, subscribe: listener => { auth.add(listener); return () => auth.delete(listener); },
+    async api(path, options = {}) {
+      calls.push({ path, options });
+      if (path === '/api/auth/me') return profile ? profile() : { id: 'a' };
+      if (post) return post(path, options);
+      return { id: '11111111-1111-4111-8111-111111111111', ...options.body, content: options.body.content.trim() };
+    } };
+  const result = await build({ entryPoints: [fileURLToPath(new URL('../src/frontend/src/features/journal/useJournalSave.js', import.meta.url))],
+    bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external',
+    plugins: [{ name: 'scripted-api', setup(builder) {
+      builder.onLoad({ filter: /[\\/]lib[\\/]api\.js$/ }, () => ({ contents: 'export const api=(...args)=>globalThis.__recordJournalApi.api(...args);export const getAuthEpoch=()=>globalThis.__recordJournalApi.epoch();export const subscribeAuthChanges=fn=>globalThis.__recordJournalApi.subscribe(fn);', loader: 'js' }));
+    } }], });
+  const module = { exports: {} }, require = createRequire(import.meta.url);
+  new Function('require', 'module', 'exports', result.outputFiles[0].text)(name => name === 'react' ? react : require(name), module, module.exports);
+  globalThis.__recordJournalApi = adapters;
+  const render = () => { cursor = 0; return module.exports.useJournalSave({ userId: 'a', draft, canSave, onSaved: value => { saved = value; } }); };
+  let view = render(); const cleanups = effects.map(effect => effect());
+  return { calls, persisted, draft, render, get view() { return view = render(); }, get cleared() { return cleared; }, get saved() { return saved; },
+    expire() { epoch++; auth.forEach(listener => listener()); }, cleanup() { cleanups.forEach(fn => fn?.()); delete globalThis.__recordJournalApi; } };
+}
+const tick = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+
+test('shared save verifies identity, supplies date, locks duplicates and clears only after confirmed persistence', async context => {
+  let release;
+  const f = await saveFixture({ post: (path, options) => new Promise(resolve => { release = () => resolve({ id: '11111111-1111-4111-8111-111111111111', ...options.body }); }) });
+  context.after(f.cleanup);
+  const pending = f.view.save(); await f.view.save(); await tick();
+  assert.equal(f.view.status, 'saving'); assert.equal(f.cleared, 0);
+  assert.equal(f.calls.filter(c => c.path === '/api/entries').length, 1);
+  assert.deepEqual(f.calls[1].options.body, { content: 'Reviewed recording.', journal_date: '2026-12-07' });
+  assert.equal(f.calls[1].options.idempotencyKey, undefined);
+  assert.equal(f.persisted.at(-1).attempt, 'uncertain');
+  release(); await pending;
+  assert.equal(f.view.status, 'saved'); assert.equal(f.cleared, 1); assert.ok(f.saved.id);
+});
+
+test('blank, oversized and processing-stage drafts cannot reach POST', async context => {
+  for (const options of [{ content: ' \n ' }, { content: '😀'.repeat(5001) }, { canSave: () => false }]) {
+    const f = await saveFixture(options); await f.view.save();
+    assert.equal(f.calls.length, 0); assert.equal(f.cleared, 0); f.cleanup();
+  }
+});
+
+test('definite rejection preserves editable input and permits one deliberate corrected submission', async context => {
+  let reject = true;
+  const f = await saveFixture({ post: async (path, options) => {
+    if (reject) throw Object.assign(new Error('Review content'), { status: 422 });
+    return { id: '11111111-1111-4111-8111-111111111111', ...options.body };
+  } }); context.after(f.cleanup);
+  await f.view.save(); assert.equal(f.view.status, 'error'); assert.equal(f.cleared, 0);
+  assert.equal(f.draft.valueRef.current.content, 'Reviewed recording.');
+  f.draft.valueRef.current.content = 'Corrected'; reject = false; await f.view.save();
+  assert.equal(f.view.status, 'saved'); assert.equal(f.cleared, 1);
+});
+
+test('network, 5xx and invalid success outcomes preserve text and never retry without reconciliation', async context => {
+  for (const post of [async () => { throw new Error('Lost response'); }, async () => { throw Object.assign(new Error('Unavailable'), { status: 503 }); }, async () => ({ id: 'invalid' })]) {
+    const f = await saveFixture({ post });
+    await f.view.save(); await f.view.save();
+    assert.equal(f.view.status, 'uncertain'); assert.equal(f.calls.filter(c => c.path === '/api/entries').length, 1);
+    assert.equal(f.cleared, 0); assert.equal(f.draft.valueRef.current.content, 'Reviewed recording.'); f.cleanup();
+  }
+});
+
+test('save timeout aborts the request and preserves an uncertain marker', async context => {
+  const f = await saveFixture({ post: (path, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })) });
+  context.after(f.cleanup); context.mock.timers.enable({ apis: ['setTimeout'] });
+  const pending = f.view.save(); await tick(); context.mock.timers.tick(30000); await pending;
+  assert.equal(f.calls[1].options.signal.aborted, true); assert.equal(f.view.status, 'uncertain'); assert.equal(f.cleared, 0);
+});
+
+test('session changes and unmount abort save and ignore late successful results', async context => {
+  for (const expire of [true, false]) {
+    let release;
+    const f = await saveFixture({ post: (path, options) => new Promise(resolve => { release = () => resolve({ id: '11111111-1111-4111-8111-111111111111', ...options.body }); }) });
+    const pending = f.view.save(); await tick();
+    if (expire) f.expire(); else f.cleanup();
+    assert.equal(f.calls[1].options.signal.aborted, true);
+    release(); await pending; assert.equal(f.cleared, 0); assert.equal(f.saved, null);
+    assert.equal(f.persisted.at(-1).attempt, 'uncertain'); if (expire) f.cleanup();
+  }
+});
+
+
+test('processing that starts during identity verification prevents the journal POST', async context => {
+  let release, processing = false;
+  const f = await saveFixture({ canSave: () => !processing, profile: () => new Promise(resolve => { release = resolve; }) });
+  context.after(f.cleanup);
+  const pending = f.view.save(); await tick(); processing = true; release({ id: 'a' }); await pending;
+  assert.equal(f.calls.filter(c => c.path === '/api/entries').length, 0);
+  assert.equal(f.view.status, 'idle'); assert.equal(f.persisted.length, 0); assert.equal(f.cleared, 0);
+});

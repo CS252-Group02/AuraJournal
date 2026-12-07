@@ -119,8 +119,9 @@ test('Home welcomes the real account, links to existing routes, and shows three 
   assert.match(html, /Your account/);
   assert.match(html, /class="account-trigger"[^>]*aria-label="Your account"/);
   assert.match(html, /4-day streak/);
-  assert.match(html, /Write instead/);
-  assert.match(html, /aria-expanded="false" aria-controls="home-writing"/);
+  assert.match(html, /aria-label="New Journal"/);
+  assert.match(html, /href="\/journal\/new"/);
+  assert.match(html, /aria-haspopup="dialog" aria-expanded="false"/);
   assert.match(html, /dateTime="2026-11-16"|datetime="2026-11-16"/);
   assert.doesNotMatch(html, /Delete entry|Edit entry|<textarea|<audio|Settings|Music Player/);
 });
@@ -146,7 +147,7 @@ test('Home loading and failures remain distinct from an empty account, with reco
   assert.match(error, /Try again/);
   assert.match(error, /The connection is unavailable/);
   assert.match(error, /href="\/record"/);
-  assert.match(error, /Write instead/);
+  assert.match(error, /href="\/journal\/new"/);
   assert.doesNotMatch(error, /-day streak|No journals yet|\/journal\/stale/);
 });
 

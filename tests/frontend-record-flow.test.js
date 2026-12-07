@@ -54,7 +54,7 @@ function fixture(overrides = {}) {
       return overrides.services?.uploadAudio?.(blob, options) ?? Promise.resolve({ transcript: 'Hôm nay I feel happy.', outcome: 'transcribed' });
     },
   };
-  const flow = createRecordFlow({ recorder, services, makeKey: () => `key-${++keys}`, ...overrides.flow });
+  const flow = createRecordFlow({ recorder, services, makeTakeId: () => `key-${++keys}`, ...overrides.flow });
   const cleanup = flow.connect();
   return { flow, recorder, track, sent, proofreads, saves, revoked, order, cleanup, uploads,
     get mediaRequests() { return mediaRequests; }, get device() { return device; },
@@ -102,36 +102,25 @@ test('segment selection preserves text output through partial finals, retraction
   assert.equal(apply(result('b', 1, 'stale interim', false, 2)).interim, undefined);
 });
 
-test('Stop sends final audio, waits for final results, proofreads once, then saves current edited text explicitly', async () => {
+test('Stop flushes audio, waits for final results and seeds review once without owning journal saving', async () => {
   const completion = deferred();
   const f = fixture({ session: { finish: () => { f.order.push('finish'); return completion.promise; } } });
-  await f.flow.start();
-  f.device.chunk('first-header');
-  f.emit(result('a', 0, 'Hôm nay tôi gặp Nguyễn Minh Anh', false));
-  const stopping = f.flow.stop();
-  await tick();
-  assert.equal(f.flow.getSnapshot().phase, 'finalizing');
-  assert.equal(f.proofreads.length, 0);
-  assert.equal(f.track.readyState, 'ended');
-  assert.equal(await new Blob(f.sent).text(), 'first-headerlast-audio');
+  await f.flow.start(); const takeId = f.flow.getSnapshot().takeId;
+  f.device.chunk('first-header'); f.emit(result('a', 0, 'Hôm nay tôi gặp Nguyễn Minh Anh', false));
+  const stopping = f.flow.stop(); await tick();
+  assert.equal(f.flow.getSnapshot().phase, 'finalizing'); assert.equal(f.proofreads.length, 0);
+  assert.equal(f.track.readyState, 'ended'); assert.equal(await new Blob(f.sent).text(), 'first-headerlast-audio');
   assert.equal(f.order.at(-1), 'finish');
-  f.emit(result('a', 0, 'Hôm nay tôi gặp Nguyễn Minh Anh', true, 1));
-  f.emit(result('b', 1, 'và chúng tôi cùng ôn bài'));
+  f.emit(result('a', 0, 'Hôm nay tôi gặp Nguyễn Minh Anh', true, 1)); f.emit(result('b', 1, 'và chúng tôi cùng ôn bài'));
   completion.resolve({ final_count: 2, outcome: 'transcribed' }); await stopping;
-  assert.equal(f.flow.getSnapshot().phase, 'review');
-  assert.equal(f.proofreads.length, 1);
-  assert.equal(f.saves.length, 0);
-  assert.match(f.flow.getSnapshot().editorText, /ôn bài\.$/);
-  const original = f.flow.getSnapshot().originalTranscript;
-  f.flow.edit(f.flow.getSnapshot().editorText.replace('ôn', 'học'));
-  await f.flow.save(); await f.flow.save();
-  assert.equal(f.saves.length, 1);
-  assert.match(f.saves[0].content, /học bài\.$/);
-  assert.equal(f.flow.getSnapshot().originalTranscript, original);
-  assert.equal(f.flow.getSnapshot().phase, 'saved');
-  assert.equal(f.mediaRequests, 1);
-  assert.deepEqual(f.revoked, ['blob:test-take']);
-  f.cleanup();
+  assert.equal(f.flow.getSnapshot().phase, 'review'); assert.equal(f.proofreads.length, 1);
+  assert.match(f.flow.getSnapshot().reviewText, /ôn bài\.$/);
+  f.flow.claimReview(); f.flow.claimReview();
+  assert.equal(f.flow.getSnapshot().draftClaimed, true); assert.equal(f.flow.getSnapshot().takeId, takeId);
+  assert.equal(f.flow.edit, undefined); assert.equal(f.flow.save, undefined); assert.equal(f.saves.length, 0);
+  assert.ok(f.flow.getSnapshot().capture.url); assert.equal(f.mediaRequests, 1);
+  f.flow.reset(); assert.deepEqual(f.revoked, ['blob:test-take']); assert.equal(f.flow.getSnapshot().takeId, null);
+  await f.flow.start(); assert.notEqual(f.flow.getSnapshot().takeId, takeId); f.cleanup();
 });
 
 test('empty, long and unavailable proofreading results open manual review without creating a journal', async () => {
@@ -141,12 +130,23 @@ test('empty, long and unavailable proofreading results open manual review withou
     if (text) f.emit(result('a', 0, text));
     await f.flow.stop();
     assert.equal(f.flow.getSnapshot().phase, 'review');
-    assert.equal(f.flow.getSnapshot().editorText, text);
+    assert.equal(f.flow.getSnapshot().reviewText, text);
     assert.equal(f.proofreads.length, 0);
     assert.equal(f.saves.length, 0);
     assert.ok(f.flow.getSnapshot().capture.url);
     f.cleanup();
   }
+});
+
+test('turning proofreading off in Settings opens the original transcript without a warning', async () => {
+  const f = fixture({ services: { proofreadEnabled: () => false } });
+  await f.flow.start(); f.emit(result('a', 0, 'Original words'));
+  await f.flow.stop();
+  assert.equal(f.flow.getSnapshot().phase, 'review');
+  assert.equal(f.flow.getSnapshot().reviewText, 'Original words');
+  assert.equal(f.flow.getSnapshot().warning, '');
+  assert.equal(f.proofreads.length, 0);
+  f.cleanup();
 });
 
 test('a late AI response cannot replace a bypassed/edited draft', async () => {
@@ -155,9 +155,9 @@ test('a late AI response cannot replace a bypassed/edited draft', async () => {
   await f.flow.start(); f.emit(result('a', 0, 'Original'));
   const stopping = f.flow.stop(); await tick();
   assert.equal(f.flow.getSnapshot().phase, 'proofreading');
-  f.flow.useOriginal(); f.flow.edit('My corrected words');
+  f.flow.useOriginal(); f.flow.claimReview();
   ai.resolve({ proofread_content: 'Late AI text' }); await stopping;
-  assert.equal(f.flow.getSnapshot().editorText, 'My corrected words');
+  assert.equal(f.flow.getSnapshot().reviewText, 'Original');
   f.emit(result('late', 1, 'Late transcript'));
   assert.equal(f.flow.getSnapshot().originalTranscript, 'Original');
   f.cleanup();
@@ -169,7 +169,7 @@ test('proofreading failures, invalid output and timeouts preserve original and a
     await f.flow.start(); f.emit(result('a', 0, 'Tiếng Việt'));
     await f.flow.stop();
     assert.equal(f.flow.getSnapshot().phase, 'review');
-    assert.equal(f.flow.getSnapshot().editorText, 'Tiếng Việt');
+    assert.equal(f.flow.getSnapshot().reviewText, 'Tiếng Việt');
     assert.ok(f.flow.getSnapshot().capture.url);
     f.cleanup();
   }
@@ -183,7 +183,7 @@ test('disconnect/finalization failure preserves confirmed text and unconfirmed p
   assert.equal(f.flow.getSnapshot().transcriptionActive, false);
   assert.equal(f.track.readyState, 'live');
   await f.flow.stop();
-  assert.equal(f.flow.getSnapshot().editorText, 'Confirmed');
+  assert.equal(f.flow.getSnapshot().reviewText, 'Confirmed');
   assert.equal(f.flow.getSnapshot().unconfirmedText, 'Not confirmed');
   assert.equal(f.flow.getSnapshot().incomplete, true);
   assert.equal(f.proofreads.length, 0);
@@ -195,7 +195,7 @@ test('missing final segments and completion timeout fall back to review', async 
     const f = fixture({ session: { finish } });
     await f.flow.start(); f.emit(result('a', 0, 'Kept'));
     await f.flow.stop();
-    assert.equal(f.flow.getSnapshot().editorText, 'Kept');
+    assert.equal(f.flow.getSnapshot().reviewText, 'Kept');
     assert.equal(f.flow.getSnapshot().incomplete, true);
     assert.equal(f.proofreads.length, 0);
     f.cleanup();
@@ -214,17 +214,7 @@ test('a completion that leaves an interim phrase is incomplete, not a confirmed 
   f.cleanup();
 });
 
-test('save timeout and an invalid save response preserve the draft as an uncertain outcome', async () => {
-  for (const save of [() => new Promise(() => {}), async () => ({ id: 'wrong', content: 'Not the draft' })]) {
-    const f = fixture({ services: { save }, flow: { saveTimeout: 2 } });
-    await f.flow.start(); f.emit(result('a', 0, 'Original')); await f.flow.stop();
-    await f.flow.save();
-    assert.equal(f.flow.getSnapshot().saveUnknown, true);
-    assert.equal(f.flow.getSnapshot().editorText, 'Original.');
-    assert.ok(f.flow.getSnapshot().capture.url);
-    f.cleanup();
-  }
-});
+
 
 test('connection failures never request a microphone and have a genuine local-only recovery', async () => {
   const f = fixture({ session: { open: async () => { throw new Error('Cannot connect'); } } });
@@ -238,61 +228,21 @@ test('connection failures never request a microphone and have a genuine local-on
   f.cleanup();
 });
 
-test('normal app fallback records locally and permits manual review/save without mock transcription', async () => {
+test('normal app fallback records locally and permits manual journal handoff without mock transcription', async () => {
   const f = fixture({ services: { transcriptionAvailable: false, proofreadAvailable: false } });
   await f.flow.start(); await f.flow.stop();
-  assert.equal(f.flow.getSnapshot().editorText, '');
-  await f.flow.save(); assert.equal(f.saves.length, 0);
-  f.flow.edit('User wrote this'); await f.flow.save();
-  assert.equal(f.saves[0].content, 'User wrote this');
+  assert.equal(f.flow.getSnapshot().reviewText, '');
+  f.flow.claimReview(); assert.equal(f.flow.getSnapshot().draftClaimed, true);
+  assert.equal(f.flow.save, undefined); assert.equal(f.saves.length, 0);
   assert.equal(f.proofreads.length, 0);
   f.cleanup();
 });
 
-test('save is synchronously locked and definitive validation failure preserves editable draft/audio', async () => {
-  const saving = deferred(); let calls = 0;
-  const f = fixture({ services: { save: () => { calls++; return saving.promise; } } });
-  await f.flow.start(); f.emit(result('a', 0, 'Original')); await f.flow.stop();
-  const pending = f.flow.save(); await f.flow.save(); f.flow.edit('Must not replace in-flight payload');
-  assert.equal(calls, 1);
-  saving.reject(Object.assign(new Error('Invalid content'), { status: 422 })); await pending;
-  assert.equal(f.flow.getSnapshot().phase, 'review');
-  assert.equal(f.flow.getSnapshot().saveUnknown, false);
-  assert.ok(f.flow.getSnapshot().capture.url);
-  f.flow.edit('Corrected'); assert.equal(f.flow.getSnapshot().editorText, 'Corrected');
-  f.cleanup();
-});
 
-test('lost save response retries the same payload/key and never creates a second entry', async () => {
-  const database = new Map(), requests = [];
-  const f = fixture({ services: { save: async (content, { idempotencyKey }) => {
-    requests.push({ content, idempotencyKey });
-    if (!database.has(idempotencyKey)) {
-      database.set(idempotencyKey, { id: 'created-once', content }); throw new Error('Response lost after commit');
-    }
-    return database.get(idempotencyKey);
-  } } });
-  await f.flow.start(); f.emit(result('a', 0, 'Draft')); await f.flow.stop();
-  await f.flow.save();
-  assert.equal(f.flow.getSnapshot().saveUnknown, true);
-  f.flow.edit('Not allowed while uncertain');
-  await f.flow.save();
-  assert.deepEqual(requests[0], requests[1]);
-  assert.equal(database.size, 1);
-  assert.equal(f.flow.getSnapshot().phase, 'saved');
-  f.cleanup();
-});
 
-test('uncertain save cannot retry without verified server idempotency', async () => {
-  let calls = 0;
-  const f = fixture({ services: { idempotentSaveAvailable: false, save: async () => { calls++; throw new Error('unknown'); } } });
-  await f.flow.start(); f.emit(result('a', 0, 'Draft')); await f.flow.stop();
-  await f.flow.save(); await f.flow.save();
-  assert.equal(calls, 1);
-  assert.equal(f.flow.getSnapshot().saveUnknown, true);
-  assert.ok(f.flow.getSnapshot().capture.blob);
-  f.cleanup();
-});
+
+
+
 
 test('Reset, unmount, account change and late responses cannot update another take', async () => {
   const ai = deferred();
@@ -300,7 +250,7 @@ test('Reset, unmount, account change and late responses cannot update another ta
   await f.flow.start(); f.emit(result('a', 0, 'Private'));
   const stopping = f.flow.stop(); await tick();
   f.flow.reset(); ai.resolve({ proofread_content: 'Late private text' }); await stopping;
-  assert.equal(f.flow.getSnapshot().editorText, '');
+  assert.equal(f.flow.getSnapshot().reviewText, '');
   assert.equal(f.flow.getSnapshot().phase, 'ready');
   f.cleanup();
   const other = fixture();
@@ -335,7 +285,7 @@ test('the existing local recovery after a failed live connection uploads once af
   assert.equal(f.flow.getSnapshot().uploadAfterStop, true);
   await f.flow.stop();
   assert.equal(f.uploads.length, 1);
-  assert.equal(f.flow.getSnapshot().editorText, 'Hôm nay I feel happy.');
+  assert.equal(f.flow.getSnapshot().reviewText, 'Hôm nay I feel happy.');
   assert.equal(f.mediaRequests, 1);
   f.cleanup();
 });
@@ -354,7 +304,7 @@ test('completed local recording reaches the HTTP adapter as raw WebM bytes and e
   await f.flow.stop();
   const state = f.flow.getSnapshot(), call = calls[0];
   assert.equal(state.phase, 'review');
-  assert.equal(state.editorText, transcript);
+  assert.equal(state.reviewText, transcript);
   assert.equal(state.originalTranscript, transcript);
   assert.equal(state.incomplete, false);
   assert.equal(state.uploadStatus, 'succeeded');
@@ -370,10 +320,9 @@ test('completed local recording reaches the HTTP adapter as raw WebM bytes and e
   assert.equal(f.proofreads.length, 0);
   assert.equal(f.saves.length, 0);
   await f.flow.transcribe(); assert.equal(calls.length, 1);
-  f.flow.edit('My reviewed correction'); await f.flow.save();
-  assert.equal(f.saves[0].content, 'My reviewed correction');
+  f.flow.claimReview(); assert.equal(f.flow.getSnapshot().draftClaimed, true);
   assert.equal(calls.length, 1);
-  assert.equal(f.flow.getSnapshot().phase, 'saved');
+  assert.equal(f.flow.getSnapshot().phase, 'review');
   f.cleanup();
 });
 
@@ -386,14 +335,14 @@ test('slow HTTP transcription shows processing, retains playback, locks submissi
   assert.ok(f.flow.getSnapshot().capture.url);
   assert.ok(f.flow.getSnapshot().capture.blob);
   assert.deepEqual(delays, [AUDIO_UPLOAD_TIMEOUT]);
-  f.flow.edit('Draft while waiting');
-  await f.flow.transcribe(); await f.flow.save();
+  f.flow.claimReview(); assert.equal(f.flow.getSnapshot().draftClaimed, false);
+  await f.flow.transcribe();
   assert.equal(f.uploads.length, 1);
   assert.equal(f.saves.length, 0);
   timers.get(AUDIO_UPLOAD_TIMEOUT)(); await stopping;
   assert.equal(f.flow.getSnapshot().phase, 'review');
   assert.match(f.flow.getSnapshot().error, /took too long/);
-  assert.equal(f.flow.getSnapshot().editorText, 'Draft while waiting');
+  assert.equal(f.flow.getSnapshot().reviewText, '');
   assert.equal(f.uploads[0].options.signal.aborted, true);
   assert.ok(f.flow.getSnapshot().canUpload);
   assert.ok(f.flow.getSnapshot().capture.url);
@@ -407,18 +356,17 @@ test('HTTP no_speech enters manual review, retains playback and never saves or p
   await f.flow.start(); await f.flow.stop();
   const state = f.flow.getSnapshot();
   assert.equal(state.phase, 'review');
-  assert.equal(state.editorText, '');
+  assert.equal(state.reviewText, '');
   assert.equal(state.incomplete, false);
   assert.match(state.warning, /No speech was recognized/);
   assert.ok(state.capture.url);
   assert.equal(f.proofreads.length, 0);
-  await f.flow.save(); assert.equal(f.saves.length, 0);
-  f.flow.edit('Written after listening'); await f.flow.save();
-  assert.equal(f.saves[0].content, 'Written after listening');
+  f.flow.claimReview(); assert.equal(f.flow.getSnapshot().draftClaimed, true);
+  assert.equal(f.saves.length, 0);
   f.cleanup();
 });
 
-test('HTTP failures preserve the same Blob and edits; only explicit retry makes one new request', async () => {
+test('HTTP failures preserve the same Blob and claimed journal ownership; only explicit retry makes one new request', async () => {
   for (const status of [undefined, 401, 403, 413, 415, 422, 429, 502, 503, 504]) {
     const retry = deferred(); let calls = 0;
     const f = fixture({ services: { transcriptionAvailable: false, uploadAvailable: true, uploadAudio: () => {
@@ -430,17 +378,18 @@ test('HTTP failures preserve the same Blob and edits; only explicit retry makes 
     assert.equal(f.flow.getSnapshot().phase, 'review');
     assert.equal(f.flow.getSnapshot().uploadStatus, 'failed');
     assert.ok(f.flow.getSnapshot().capture.url);
-    f.flow.edit('Kept manual draft'); await tick();
+    f.flow.claimReview(); await tick();
     assert.equal(calls, 1);
     const pending = f.flow.transcribe(); await f.flow.transcribe();
     assert.equal(calls, 2);
     assert.equal(f.uploads[1].blob, blob);
     retry.resolve({ transcript: 'Full uploaded text', outcome: 'transcribed' }); await pending;
-    assert.equal(f.flow.getSnapshot().editorText, 'Kept manual draft');
+    assert.equal(f.flow.getSnapshot().reviewText, '');
     assert.equal(f.flow.getSnapshot().uploadTranscript, 'Full uploaded text');
     await f.flow.transcribe(); assert.equal(calls, 2);
-    f.flow.useUploadTranscript();
-    assert.equal(f.flow.getSnapshot().editorText, 'Full uploaded text');
+    f.flow.acceptUploadTranscript();
+    assert.equal(f.flow.getSnapshot().reviewText, '');
+    assert.equal(f.flow.getSnapshot().uploadTranscript, 'Full uploaded text');
     assert.equal(f.saves.length, 0);
     f.cleanup();
   }
@@ -454,49 +403,47 @@ test('server rejections that need a new recording do not offer an unsafe retry',
     await f.flow.start(); await f.flow.stop();
     assert.equal(f.flow.getSnapshot().canUpload, false);
     assert.ok(f.flow.getSnapshot().capture.blob);
-    f.flow.edit('Manually reviewed'); await f.flow.save();
-    assert.equal(f.saves[0].content, 'Manually reviewed');
+    f.flow.claimReview(); assert.equal(f.flow.getSnapshot().draftClaimed, true);
     f.cleanup();
   }
 });
 
-test('cancel keeps audio and edits; a late result cannot replace a newer retry', async () => {
+test('cancel keeps audio and claimed draft ownership; a late result cannot replace a newer retry', async () => {
   const old = deferred(), retry = deferred(); let calls = 0;
   const f = fixture({ services: { transcriptionAvailable: false, uploadAvailable: true,
     uploadAudio: () => ++calls === 1 ? old.promise : retry.promise } });
   await f.flow.start(); const stopping = f.flow.stop(); await tick();
-  f.flow.edit('My draft');
+
   const blob = f.flow.getSnapshot().capture.blob;
   f.flow.cancelUpload(); await stopping;
   assert.equal(f.flow.getSnapshot().phase, 'review');
   assert.equal(f.flow.getSnapshot().uploadStatus, 'cancelled');
   assert.equal(f.uploads[0].options.signal.aborted, true);
   assert.equal(f.flow.getSnapshot().capture.blob, blob);
+  f.flow.claimReview();
   const pending = f.flow.transcribe(); await f.flow.transcribe();
   old.resolve({ transcript: 'Stale old result', outcome: 'transcribed' }); await tick();
   assert.equal(f.flow.getSnapshot().phase, 'transcribing');
-  assert.equal(f.flow.getSnapshot().editorText, 'My draft');
+  assert.equal(f.flow.getSnapshot().reviewText, '');
   retry.resolve({ transcript: 'New result', outcome: 'transcribed' }); await pending;
-  assert.equal(f.flow.getSnapshot().editorText, 'My draft');
+  assert.equal(f.flow.getSnapshot().reviewText, '');
   assert.equal(f.flow.getSnapshot().uploadTranscript, 'New result');
   assert.equal(calls, 2);
   assert.equal(f.mediaRequests, 1);
   f.cleanup();
 });
 
-test('edits during HTTP transcription are never replaced automatically, including intentionally cleared text', async () => {
-  for (const edited of ['My correction', '']) {
-    const work = deferred();
-    const f = fixture({ services: { transcriptionAvailable: false, uploadAvailable: true, uploadAudio: () => work.promise } });
-    await f.flow.start(); const stopping = f.flow.stop(); await tick();
-    f.flow.edit(edited);
-    work.resolve({ transcript: 'Recognized text', outcome: 'transcribed' }); await stopping;
-    assert.equal(f.flow.getSnapshot().editorText, edited);
-    assert.equal(f.flow.getSnapshot().uploadTranscript, 'Recognized text');
-    f.flow.useUploadTranscript();
-    assert.equal(f.flow.getSnapshot().editorText, 'Recognized text');
-    f.cleanup();
-  }
+test('automatic upload publishes no stable review until completion and cannot be claimed prematurely', async () => {
+  const work = deferred();
+  const f = fixture({ services: { transcriptionAvailable: false, uploadAvailable: true, uploadAudio: () => work.promise } });
+  const states = []; const off = f.flow.subscribe(() => states.push(f.flow.getSnapshot()));
+  await f.flow.start(); const stopping = f.flow.stop(); await tick();
+  assert.ok(states.filter(s => s.phase === 'review').every(s => s.reviewPending));
+  f.flow.claimReview(); assert.equal(f.flow.getSnapshot().draftClaimed, false);
+  work.resolve({ transcript: 'Recognized text', outcome: 'transcribed' }); await stopping;
+  assert.equal(f.flow.getSnapshot().reviewPending, false); assert.equal(f.flow.getSnapshot().reviewText, 'Recognized text');
+  f.flow.claimReview(); assert.equal(f.flow.getSnapshot().draftClaimed, true);
+  off(); f.cleanup();
 });
 
 test('Reset and unmount abort HTTP; late results cannot populate a newer recording', async () => {
@@ -509,7 +456,7 @@ test('Reset and unmount abort HTTP; late results cannot populate a newer recordi
     assert.equal(f.uploads[0].options.signal.aborted, true);
     if (!unmount) await f.flow.start();
     work.resolve({ transcript: 'Old private recording', outcome: 'transcribed' }); await tick();
-    assert.equal(f.flow.getSnapshot().editorText, '');
+    assert.equal(f.flow.getSnapshot().reviewText, '');
     assert.equal(f.flow.getSnapshot().phase, unmount ? 'ready' : 'recording');
     assert.equal(f.saves.length, 0);
     if (!unmount) f.cleanup();
@@ -520,19 +467,19 @@ test('authentication changes abort pending transcription and prevent uploading o
   const work = deferred();
   const f = fixture({ services: { transcriptionAvailable: false, uploadAvailable: true, uploadAudio: () => work.promise } });
   await f.flow.start(); const stopping = f.flow.stop(); await tick();
-  f.flow.edit('Private draft'); const blob = f.flow.getSnapshot().capture.blob;
+  const blob = f.flow.getSnapshot().capture.blob;
   f.changeAccount(); await stopping;
   assert.equal(f.uploads[0].options.signal.aborted, true);
   assert.equal(f.flow.getSnapshot().phase, 'review');
   assert.equal(f.flow.getSnapshot().uploadStatus, 'session_changed');
   assert.match(f.flow.getSnapshot().warning, /session changed/);
-  assert.equal(f.flow.getSnapshot().editorText, 'Private draft');
+  assert.equal(f.flow.getSnapshot().reviewText, '');
   assert.equal(f.flow.getSnapshot().capture.blob, blob);
   work.resolve({ transcript: 'Old account', outcome: 'transcribed' }); await tick();
-  await f.flow.transcribe(); await f.flow.save();
+  await f.flow.transcribe();
   assert.equal(f.uploads.length, 1);
   assert.equal(f.saves.length, 0);
-  assert.equal(f.flow.getSnapshot().editorText, 'Private draft');
+  assert.equal(f.flow.getSnapshot().reviewText, '');
   f.cleanup();
 });
 
@@ -541,7 +488,7 @@ test('successful live transcription and live no_speech never trigger HTTP, even 
     const f = fixture({ services: { uploadAvailable: true, proofreadAvailable: false } });
     await f.flow.start(); if (text) f.emit(result('a', 0, text)); await f.flow.stop();
     await f.flow.transcribe();
-    assert.equal(f.flow.getSnapshot().editorText, text);
+    assert.equal(f.flow.getSnapshot().reviewText, text);
     assert.equal(f.flow.getSnapshot().canUpload, false);
     assert.equal(f.uploads.length, 0);
     f.cleanup();
@@ -556,23 +503,25 @@ test('failed live transcription offers explicit whole-audio fallback and preserv
   await live.flow.stop();
   assert.equal(live.uploads.length, 0);
   assert.equal(live.flow.getSnapshot().canUpload, true);
-  live.flow.edit('My corrected journal');
+  live.flow.claimReview();
   await live.flow.transcribe();
   assert.equal(live.uploads.length, 1);
   assert.equal(live.flow.getSnapshot().originalTranscript, 'Confirmed live words');
   assert.equal(live.flow.getSnapshot().unconfirmedText, 'Unconfirmed tail');
-  assert.equal(live.flow.getSnapshot().editorText, 'My corrected journal');
+  assert.equal(live.flow.getSnapshot().reviewText, 'Confirmed live words');
   assert.equal(live.flow.getSnapshot().uploadTranscript, 'Hôm nay I feel happy.');
-  live.flow.useUploadTranscript();
-  assert.equal(live.flow.getSnapshot().editorText, 'Hôm nay I feel happy.');
+  live.flow.acceptUploadTranscript();
+  assert.equal(live.flow.getSnapshot().reviewText, 'Confirmed live words');
+  assert.equal(live.flow.getSnapshot().incomplete, true);
+  assert.equal(live.flow.getSnapshot().unconfirmedText, 'Unconfirmed tail');
   assert.equal(live.flow.getSnapshot().originalTranscript, 'Confirmed live words');
   assert.equal(live.proofreads.length, 0);
   assert.equal(live.saves.length, 0);
   live.cleanup();
   const f = fixture({ services: { uploadAvailable: true, uploadAudio: async () => ({ transcript: '', outcome: 'no_speech' }) } });
   await f.flow.start(); f.emit(result('a', 0, 'Keep confirmed')); f.failure(new Error('Lost'));
-  await f.flow.stop(); f.flow.edit('Keep my draft'); await f.flow.transcribe();
-  assert.equal(f.flow.getSnapshot().editorText, 'Keep my draft');
+  await f.flow.stop(); f.flow.claimReview(); await f.flow.transcribe();
+  assert.equal(f.flow.getSnapshot().reviewText, 'Keep confirmed');
   assert.equal(f.flow.getSnapshot().originalTranscript, 'Keep confirmed');
   assert.equal(f.flow.getSnapshot().uploadTranscript, null);
   f.cleanup();
@@ -589,8 +538,7 @@ test('unsupported or oversized local audio stays playable and editable without a
     assert.match(f.flow.getSnapshot().error, oversized ? /10 MiB/ : /format/);
     assert.ok(f.flow.getSnapshot().capture.url);
     assert.equal(f.uploads.length, 0);
-    f.flow.edit('Manual review'); await f.flow.save();
-    assert.equal(f.saves[0].content, 'Manual review');
+    f.flow.claimReview(); assert.equal(f.flow.getSnapshot().draftClaimed, true);
     f.cleanup();
   }
 });
@@ -600,10 +548,9 @@ test('overlong HTTP transcripts are retained exactly and use existing save valid
   const f = fixture({ services: { transcriptionAvailable: false, uploadAvailable: true,
     uploadAudio: async () => ({ transcript, outcome: 'transcribed' }) } });
   await f.flow.start(); await f.flow.stop();
-  assert.equal(f.flow.getSnapshot().editorText, transcript);
-  await f.flow.save(); assert.equal(f.saves.length, 0);
-  f.flow.edit('Shortened after review'); await f.flow.save();
-  assert.equal(f.saves[0].content, 'Shortened after review');
+  assert.equal(f.flow.getSnapshot().reviewText, transcript);
+  assert.equal(validContent(f.flow.getSnapshot().reviewText), false);
+  assert.equal(f.flow.save, undefined); assert.equal(f.saves.length, 0);
   f.cleanup();
 });
 
@@ -656,7 +603,7 @@ test('Stop during provider opening keeps header/body/tail queued, then finishes 
   w.socket.emit({ type: 'segment', session_id: 's', ...result('a', 0, 'Hôm nay I am happy.', true, 1) });
   w.socket.emit({ type: 'complete', session_id: 's', final_count: 1, outcome: 'transcribed' });
   await stopping;
-  assert.equal(f.flow.getSnapshot().editorText, 'Hôm nay I am happy.');
+  assert.equal(f.flow.getSnapshot().reviewText, 'Hôm nay I am happy.');
   assert.equal(f.flow.getSnapshot().incomplete, false);
   assert.ok(f.flow.getSnapshot().capture.url);
   assert.equal(f.mediaRequests, 1);
@@ -707,7 +654,7 @@ test('Reset and unmount cancel opening, recording and finalization without late 
       w.socket.emit({ type: 'segment', session_id: 's', ...result('late', 0, 'Discarded private text') });
       w.socket.emit({ type: 'complete', session_id: 's', final_count: 1, outcome: 'transcribed' });
       assert.equal(f.flow.getSnapshot().phase, 'ready');
-      assert.equal(f.flow.getSnapshot().editorText, '');
+      assert.equal(f.flow.getSnapshot().reviewText, '');
       assert.equal(f.flow.getSnapshot().capture.blob, null);
       assert.equal(w.timers.size, 0);
       assert.equal(w.socket.readyState, 3);
@@ -732,12 +679,12 @@ test('backend no_speech and incomplete outcomes enter manual review without AI o
     await f.flow.stop();
     assert.equal(f.flow.getSnapshot().phase, 'review');
     assert.equal(f.flow.getSnapshot().incomplete, outcome === 'incomplete');
-    assert.equal(f.flow.getSnapshot().editorText, outcome === 'incomplete' ? 'Confirmed' : '');
+    assert.equal(f.flow.getSnapshot().reviewText, outcome === 'incomplete' ? 'Confirmed' : '');
     assert.equal(f.flow.getSnapshot().unconfirmedText, outcome === 'incomplete' ? 'Unconfirmed tail' : '');
     assert.equal(f.proofreads.length, 0);
     assert.equal(f.saves.length, 0);
-    f.flow.edit('Manually reviewed text'); await f.flow.save();
-    assert.equal(f.saves[0].content, 'Manually reviewed text');
+    f.flow.claimReview(); assert.equal(f.flow.getSnapshot().draftClaimed, true);
+    assert.equal(f.flow.save, undefined);
     f.cleanup();
   }
 });
@@ -746,7 +693,7 @@ test('missing or contradictory completion outcomes preserve confirmed text as in
   for (const outcome of [undefined, 'unknown', 'no_speech', 'incomplete']) {
     const f = fixture({ session: { finish: async () => ({ final_count: 1, outcome }) } });
     await f.flow.start(); f.emit(result('a', 0, 'Kept')); await f.flow.stop();
-    assert.equal(f.flow.getSnapshot().editorText, 'Kept');
+    assert.equal(f.flow.getSnapshot().reviewText, 'Kept');
     assert.equal(f.flow.getSnapshot().incomplete, true);
     assert.match(f.flow.getSnapshot().warning, /completion/);
     assert.equal(f.proofreads.length, 0);
