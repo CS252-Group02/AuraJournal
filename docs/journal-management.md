@@ -42,9 +42,12 @@ changes also remove the old image reference and stored file; date-only changes
 preserve the image. Deletion retains that work's file cleanup. There is no new migration: use the existing
 migration head (`0007` at this handoff). This PR does not migrate the app database.
 
-Frontend date selection/grouping and weekly-recap filtering still need to consume
-`journal_date` in their respective integration work. They currently use creation
-timestamps. These backend changes deliberately preserve the list's old ordering.
+Frontend journal cards, detail headings, History groups and calendar selection
+consume `journal_date`. History explicitly requests journal-date sorting, while
+other callers may retain the collection endpoint's default creation order. Saved
+entry editing uses partial PATCH payloads and the shared editor. See
+[journal editor and recovery contracts](journal-editor.md) for frontend conflict
+detection, uncertainty handling and the remaining title/category dependency.
 
 ## Frontend integration example
 
