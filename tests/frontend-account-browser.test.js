@@ -45,6 +45,7 @@ function installFixture() {
       return new Response(bytes, { headers: { 'Content-Type': 'image/png' } });
     }
     if (path === '/api/entries' && method === 'GET') return json([entry]);
+    if (path === `/api/entries/${id}` && method === 'GET') return json(entry);
     if (path === '/api/entries/export' && method === 'GET') {
       fixture.exportOptions = { cache: options.cache, credentials: options.credentials };
       if (fixture.holdExport) {
@@ -55,7 +56,8 @@ function installFixture() {
     }
     if ((path === '/api/entries' && method === 'POST') || (path === `/api/entries/${id}` && method === 'PATCH')) {
       if (fixture.holdSave) await new Promise(resolve => { fixture.releaseSave = resolve; });
-      return json({ ...entry, ...JSON.parse(options.body) });
+      Object.assign(entry, JSON.parse(options.body), { updated_at: new Date().toISOString(), ai_summary: null });
+      return json(entry);
     }
     if (path === '/api/transcriptions') return json({ outcome: 'transcribed', transcript: 'A recorded journal for review.' });
     if (path.startsWith('/api/weekly-reflections/')) return json({ detail: 'No saved reflection' }, 404);
@@ -362,18 +364,18 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await click('.login-button'); await browser.waitFor("document.querySelector('.home-page')");
     assert.equal(await theme(), 'dark');
     await navigate('/journal/11111111-1111-4111-8111-111111111111', '.entry-paper');
-    await clickText('Edit'); await fill('#entry-draft', 'Unsaved edited journal');
+    await clickText('Edit'); await fill('#journal-content', 'Unsaved edited journal');
     const start = dialogs.length;
     await openMenu(); await clickText('Log out');
     assert.equal(dialogs.length, start + 1);
     assert.equal(await logoutCalls(), 0);
-    assert.equal(await evaluate("document.querySelector('#entry-draft').value"), 'Unsaved edited journal');
+    assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Unsaved edited journal');
     await key('Escape'); await evaluate('__fixture.holdSave = true'); await clickText('Save changes');
     await browser.waitFor('__fixture.releaseSave');
     await openMenu(); await clickText('Log out');
     assert.equal(dialogs.length, start + 1); assert.equal(await logoutCalls(), 0);
-    await evaluate('__fixture.releaseSave()'); await browser.waitFor("!document.querySelector('#entry-draft')");
-    await key('Escape'); await clickText('Edit'); await fill('#entry-draft', 'Another unsaved change');
+    await evaluate('__fixture.releaseSave()'); await browser.waitFor("!document.querySelector('#journal-content')");
+    await key('Escape'); await clickText('Edit'); await fill('#journal-content', 'Another unsaved change');
     await openMenu(); acceptDialogs = true; await clickText('Log out');
     await browser.waitFor("location.pathname === '/login'");
     assert.equal(dialogs.length, start + 2); assert.equal(await logoutCalls(), 1);
