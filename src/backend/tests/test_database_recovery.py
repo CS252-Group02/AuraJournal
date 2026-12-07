@@ -3,7 +3,46 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from scripts.setup_data import setup
-from scripts.verify_database_recovery import manifest, recovery_drill
+from scripts.verify_database_recovery import canonical_check, manifest, recovery_drill
+
+
+@pytest.mark.parametrize('table,constraint,literal', [
+    ('pixel_art_jobs', 'ck_pixel_art_jobs_status', 'pending'),
+    ('reflection_chat_messages', 'ck_reflection_chat_message_role_outcome', 'reflection'),
+])
+def test_check_ddl_round_trip_matches_but_changed_allowed_value_does_not(
+    migrated_engine, table, constraint, literal,
+):
+    with migrated_engine.begin() as connection:
+        schema = connection.scalar(text('SELECT current_schema()'))
+        before = manifest(connection, schema)
+        definition = connection.scalar(text('''
+            SELECT pg_get_constraintdef(oid) FROM pg_constraint
+            WHERE conrelid = CAST(:table AS regclass) AND conname = :name
+        '''), {'table': table, 'name': constraint})
+        # pg_dump writes this definition; pg_restore parses it again.
+        connection.execute(text(f'ALTER TABLE {table} DROP CONSTRAINT {constraint}'))
+        connection.execute(text(f'ALTER TABLE {table} ADD CONSTRAINT {constraint} {definition}'))
+        assert manifest(connection, schema) == before
+        changed = definition.replace(f"'{literal}'", "'different_allowed_value'")
+        assert changed != definition
+        connection.execute(text(f'ALTER TABLE {table} DROP CONSTRAINT {constraint}'))
+        connection.execute(text(f'ALTER TABLE {table} ADD CONSTRAINT {constraint} {changed}'))
+        assert manifest(connection, schema)['tables'][table]['checks'] != before['tables'][table]['checks']
+
+
+def test_check_normalization_preserves_quoted_text_and_unrelated_casts():
+    array = "ARRAY['pending'::character varying, 'ready'::character varying]::text[]"
+    assert canonical_check(array) == (
+        "ARRAY['pending'::character varying::text, 'ready'::character varying::text]"
+    )
+    for expression in (
+        "content = '" + array.replace("'", "''") + "'",
+        '"' + array + '" IS NOT NULL',
+        "ARRAY['pending'::character varying(3)]::text[]",
+        'attempts >= 0 AND attempts <= 2',
+    ):
+        assert canonical_check(expression) == expression
 
 
 def test_setup_is_repeatable_and_manifest_detects_same_count_changes(isolated_engine):

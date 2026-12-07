@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from uuid import uuid4
@@ -17,6 +18,29 @@ from uuid import uuid4
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import make_url
+
+
+def canonical_check(sqltext):
+    """Normalize the literal varchar-array cast rewritten by pg_dump/restore.
+
+    Only PostgreSQL's explicit ARRAY of lowercase status literals is handled.
+    Preserve all literals, operators and other casts, and skip quoted SQL text.
+    """
+    if '\\' in sqltext:
+        return sqltext
+    literal = r"'[a-z_]+'::character varying"
+    tokens = re.compile(
+        rf"(?P<array>ARRAY\[{literal}(?:, {literal})*\])::text\[\]"
+        r"|'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\""
+    )
+
+    def normalize(match):
+        array = match.group('array')
+        if array is None:
+            return match.group(0)
+        return array.replace('::character varying', '::character varying::text')
+
+    return tokens.sub(normalize, sqltext)
 
 
 def require_empty_target(connection):
@@ -60,7 +84,8 @@ def manifest(connection, schema='public'):
             'primary_key': inspector.get_pk_constraint(table, schema=schema),
             'foreign_keys': inspector.get_foreign_keys(table, schema=schema),
             'unique': inspector.get_unique_constraints(table, schema=schema),
-            'checks': inspector.get_check_constraints(table, schema=schema),
+            'checks': [{**check, 'sqltext': canonical_check(check['sqltext'])}
+                       for check in inspector.get_check_constraints(table, schema=schema)],
             'indexes': inspector.get_indexes(table, schema=schema),
         }
     revision = connection.execute(text(
