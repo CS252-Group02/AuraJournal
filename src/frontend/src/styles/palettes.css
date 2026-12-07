@@ -1,0 +1,263 @@
+[data-theme="light"][data-palette="github"] {
+  --aj-bg: #f6f8fa;
+  --aj-surface: #ffffff;
+  --aj-elevated: #ffffff;
+  --aj-ink: #1f2328;
+  --aj-body-text: #31373d;
+  --aj-muted: #59636e;
+  --aj-line: #d1d9e0;
+  --aj-accent: #0969da;
+  --aj-accent-strong: #0550ae;
+  --aj-soft: #eaeef2;
+  --aj-hover: #dde3ea;
+  --aj-focus: #0969da;
+  --aj-on-accent: #ffffff;
+  --aj-danger: #d1242f;
+  --tone-rose: #ffe6e6;
+  --tone-butter: #f6edd5;
+  --tone-lavender: #ede3fe;
+  --tone-sky: #ddefff;
+  --tone-sage: #dbf3e1;
+}
+
+[data-theme="dark"][data-palette="github"] {
+  --aj-bg: #0d1117;
+  --aj-surface: #151b23;
+  --aj-elevated: #1c2128;
+  --aj-ink: #f0f6fc;
+  --aj-body-text: #d1d7e0;
+  --aj-muted: #9198a1;
+  --aj-line: #3d444d;
+  --aj-accent: #4493f8;
+  --aj-accent-strong: #79c0ff;
+  --aj-soft: #212830;
+  --aj-hover: #2a313c;
+  --aj-focus: #4493f8;
+  --aj-on-accent: #0d1117;
+  --aj-danger: #ff7b72;
+  --tone-rose: #42262b;
+  --tone-butter: #3b3423;
+  --tone-lavender: #332f4e;
+  --tone-sky: #1e334e;
+  --tone-sage: #1d3b2c;
+}
+
+[data-theme="light"][data-palette="catppuccin"] {
+  --aj-bg: #e6e9ef;
+  --aj-surface: #eff1f5;
+  --aj-elevated: #eff1f5;
+  --aj-ink: #4c4f69;
+  --aj-body-text: #5c5f77;
+  --aj-muted: #5f6279;
+  --aj-line: #ccd0da;
+  --aj-accent: #8839ef;
+  --aj-accent-strong: #7028d4;
+  --aj-soft: #dce0e8;
+  --aj-hover: #ccd0da;
+  --aj-focus: #8839ef;
+  --aj-on-accent: #eff1f5;
+  --aj-danger: #d20f39;
+  --tone-rose: #ebd9dc;
+  --tone-butter: #ecddca;
+  --tone-lavender: #d6dcf7;
+  --tone-sky: #c0e2f2;
+  --tone-sage: #cce1cd;
+}
+
+[data-theme="dark"][data-palette="catppuccin"] {
+  --aj-bg: #181825;
+  --aj-surface: #1e1e2e;
+  --aj-elevated: #313244;
+  --aj-ink: #cdd6f4;
+  --aj-body-text: #bac2de;
+  --aj-muted: #a6adc8;
+  --aj-line: #45475a;
+  --aj-accent: #cba6f7;
+  --aj-accent-strong: #dcc3fa;
+  --aj-soft: #313244;
+  --aj-hover: #45475a;
+  --aj-focus: #b4befe;
+  --aj-on-accent: #1e1e2e;
+  --aj-danger: #f38ba8;
+  --tone-rose: #48414e;
+  --tone-butter: #4a4548;
+  --tone-lavender: #3c3e58;
+  --tone-sky: #334454;
+  --tone-sage: #394545;
+}
+
+[data-theme="light"][data-palette="gruvbox"] {
+  --aj-bg: #f2e5bc;
+  --aj-surface: #fbf1c7;
+  --aj-elevated: #fbf1c7;
+  --aj-ink: #3c3836;
+  --aj-body-text: #504945;
+  --aj-muted: #665c54;
+  --aj-line: #d5c4a1;
+  --aj-accent: #3b7050;
+  --aj-accent-strong: #2f5c41;
+  --aj-soft: #ebdbb2;
+  --aj-hover: #d5c4a1;
+  --aj-focus: #af3a03;
+  --aj-on-accent: #fbf1c7;
+  --aj-danger: #9d0006;
+  --tone-rose: #f2c8a5;
+  --tone-butter: #f4dfa6;
+  --tone-lavender: #ecd4ba;
+  --tone-sky: #d7dbba;
+  --tone-sage: #e7dfa4;
+}
+
+[data-theme="dark"][data-palette="gruvbox"] {
+  --aj-bg: #1d2021;
+  --aj-surface: #282828;
+  --aj-elevated: #32302f;
+  --aj-ink: #ebdbb2;
+  --aj-body-text: #d5c4a1;
+  --aj-muted: #bdae93;
+  --aj-line: #504945;
+  --aj-accent: #8ec07c;
+  --aj-accent-strong: #b8bb26;
+  --aj-soft: #3c3836;
+  --aj-hover: #504945;
+  --aj-focus: #fabd2f;
+  --aj-on-accent: #1d2021;
+  --aj-danger: #fc6a59;
+  --tone-rose: #522f2a;
+  --tone-butter: #524629;
+  --tone-lavender: #4a3b3f;
+  --tone-sky: #3a413e;
+  --tone-sage: #454528;
+}
+
+[data-theme="light"][data-palette="rose-pine"] {
+  --aj-bg: #faf4ed;
+  --aj-surface: #fffaf3;
+  --aj-elevated: #fffaf3;
+  --aj-ink: #575279;
+  --aj-body-text: #575279;
+  --aj-muted: #6e6a86;
+  --aj-line: #dfdad9;
+  --aj-accent: #286983;
+  --aj-accent-strong: #1d5268;
+  --aj-soft: #f2e9e1;
+  --aj-hover: #e4dcd6;
+  --aj-focus: #907aa9;
+  --aj-on-accent: #fffaf3;
+  --aj-danger: #a24d66;
+  --tone-rose: #f7e2dc;
+  --tone-butter: #fbe7cd;
+  --tone-lavender: #e9e0e4;
+  --tone-sky: #dde6e2;
+  --tone-sage: #d4dddd;
+}
+
+[data-theme="dark"][data-palette="rose-pine"] {
+  --aj-bg: #191724;
+  --aj-surface: #1f1d2e;
+  --aj-elevated: #26233a;
+  --aj-ink: #e0def4;
+  --aj-body-text: #cfcce6;
+  --aj-muted: #908caa;
+  --aj-line: #403d52;
+  --aj-accent: #ebbcba;
+  --aj-accent-strong: #f3d6d5;
+  --aj-soft: #26233a;
+  --aj-hover: #403d52;
+  --aj-focus: #c4a7e7;
+  --aj-on-accent: #191724;
+  --aj-danger: #eb6f92;
+  --tone-rose: #4c404d;
+  --tone-butter: #4e413e;
+  --tone-lavender: #433b57;
+  --tone-sky: #3a4453;
+  --tone-sage: #233043;
+}
+
+[data-theme="dark"][data-palette="nord"] {
+  --aj-bg: #2e3440;
+  --aj-surface: #3b4252;
+  --aj-elevated: #434c5e;
+  --aj-ink: #eceff4;
+  --aj-body-text: #e5e9f0;
+  --aj-muted: #c0c8d6;
+  --aj-line: #4c566a;
+  --aj-accent: #88c0d0;
+  --aj-accent-strong: #a9d3df;
+  --aj-soft: #434c5e;
+  --aj-hover: #4c566a;
+  --aj-focus: #88c0d0;
+  --aj-on-accent: #2e3440;
+  --aj-danger: #eaa5aa;
+  --tone-rose: #584957;
+  --tone-butter: #62605f;
+  --tone-lavender: #565366;
+  --tone-sky: #4a576a;
+  --tone-sage: #525d5f;
+}
+
+[data-theme="dark"][data-palette="tokyo-night"] {
+  --aj-bg: #16161e;
+  --aj-surface: #1a1b26;
+  --aj-elevated: #24283b;
+  --aj-ink: #c0caf5;
+  --aj-body-text: #a9b1d6;
+  --aj-muted: #8a92bb;
+  --aj-line: #3b4261;
+  --aj-accent: #7aa2f7;
+  --aj-accent-strong: #a3bffa;
+  --aj-soft: #24283b;
+  --aj-hover: #292e42;
+  --aj-focus: #bb9af7;
+  --aj-on-accent: #16161e;
+  --aj-danger: #f7768e;
+  --tone-rose: #462d3b;
+  --tone-butter: #423933;
+  --tone-lavender: #3a3450;
+  --tone-sky: #2e3f51;
+  --tone-sage: #343f34;
+}
+
+[data-theme="dark"][data-palette="dracula"] {
+  --aj-bg: #21222c;
+  --aj-surface: #282a36;
+  --aj-elevated: #343746;
+  --aj-ink: #f8f8f2;
+  --aj-body-text: #e2e2dc;
+  --aj-muted: #a4acd0;
+  --aj-line: #44475a;
+  --aj-accent: #bd93f9;
+  --aj-accent-strong: #d6bcfb;
+  --aj-soft: #343746;
+  --aj-hover: #44475a;
+  --aj-focus: #ff79c6;
+  --aj-on-accent: #21222c;
+  --aj-danger: #ff6e6e;
+  --tone-rose: #4f3850;
+  --tone-butter: #4c4f45;
+  --tone-lavender: #433d59;
+  --tone-sky: #3a4c5a;
+  --tone-sage: #2f4f42;
+}
+
+[data-theme="dark"][data-palette="one-dark"] {
+  --aj-bg: #21252b;
+  --aj-surface: #282c34;
+  --aj-elevated: #2c313a;
+  --aj-ink: #dcdfe4;
+  --aj-body-text: #c3c8d0;
+  --aj-muted: #9da5b3;
+  --aj-line: #3e4451;
+  --aj-accent: #61afef;
+  --aj-accent-strong: #8cc4f3;
+  --aj-soft: #2c313a;
+  --aj-hover: #3e4451;
+  --aj-focus: #c678dd;
+  --aj-on-accent: #21252b;
+  --aj-danger: #e88088;
+  --tone-rose: #4d3941;
+  --tone-butter: #4e4a42;
+  --tone-lavender: #483b56;
+  --tone-sky: #334659;
+  --tone-sage: #3e4a42;
+}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-palette="aura">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,9 +10,19 @@
     </style>
     <script>
       // Apply before styles/React paint. Keep validation aligned with theme/theme.js.
-      try {
-        document.documentElement.dataset.theme = localStorage.getItem('aurajournal-theme') === 'dark' ? 'dark' : 'light';
-      } catch { document.documentElement.dataset.theme = 'light'; }
+      (function () {
+        var root = document.documentElement;
+        var palettes = {
+          light: ['aura', 'github', 'catppuccin', 'gruvbox', 'rose-pine'],
+          dark: ['aura', 'github', 'catppuccin', 'gruvbox', 'rose-pine', 'nord', 'tokyo-night', 'dracula', 'one-dark'],
+        };
+        try {
+          var mode = localStorage.getItem('aurajournal-theme') === 'dark' ? 'dark' : 'light';
+          root.dataset.theme = mode;
+          var palette = localStorage.getItem('aurajournal-palette-' + mode);
+          root.dataset.palette = palettes[mode].indexOf(palette) === -1 ? 'aura' : palette;
+        } catch { root.dataset.theme = 'light'; root.dataset.palette = 'aura'; }
+      })();
     </script>
     <title>AuraJournal PoC</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />

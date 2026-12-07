@@ -1,20 +1,20 @@
 /* A reserved rail gutter stays fixed when navigation expands over the page. */
 html:has(.app-shell) { scrollbar-gutter: stable; scroll-padding-bottom: 110px; }
-.app-shell { min-height: 100svh; background: #f8f7f1; color: #283d36; }
+.app-shell { min-height: 100svh; background: var(--aj-bg); color: var(--aj-ink); }
 .shell-content { min-width: 0; padding-left: 92px; }
 .shell-content:focus { outline: none; }
 .has-floating-record .shell-content { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 .app-shell-record .shell-content { padding: 0; }
-.shell-skip { position: fixed; top: 12px; left: 100px; transform: translateY(-180%); z-index: 50; padding: 12px 18px; background: #fffefa; color: #283d36; border-radius: 4px; }
+.shell-skip { position: fixed; top: 12px; left: 100px; transform: translateY(-180%); z-index: 50; padding: 12px 18px; background: var(--aj-surface); color: var(--aj-ink); border-radius: 4px; }
 .shell-skip:focus { transform: none; }
 .app-sidebar {
   position: fixed; z-index: 30; left: 10px; top: max(24px, calc((100svh - 720px) / 2));
   display: flex; flex-direction: column; width: 66px; height: min(720px, calc(100svh - 48px));
-  padding: 20px 9px; border-radius: 6px; background: rgb(235 242 232 / 88%);
-  color: #527d65; font: 400 14px 'AuraJournal Record Inter', sans-serif;
+  padding: 20px 9px; border-radius: 6px; background: color-mix(in srgb, var(--aj-soft) 88%, transparent);
+  color: var(--aj-accent); font: 400 14px 'AuraJournal Record Inter', sans-serif;
   transition: width 180ms ease-out, box-shadow 180ms ease-out;
 }
-.app-sidebar[data-expanded="true"] { width: 230px; box-shadow: 6px 10px 28px rgb(40 61 54 / 7%); }
+.app-sidebar[data-expanded="true"] { width: 230px; box-shadow: 6px 10px 28px color-mix(in srgb, var(--aj-shadow) 7%, transparent); }
 .sidebar-brand { display: flex; align-items: center; gap: 18px; min-height: 44px; padding-left: 14px; white-space: nowrap; }
 .sidebar-brand > span:first-child { flex: 0 0 20px; font-size: 25px; }
 .sidebar-brand .sidebar-label { font-family: 'AuraJournal Record Cormorant', Georgia, serif; font-size: 24px; }
@@ -23,40 +23,40 @@ html:has(.app-shell) { scrollbar-gutter: stable; scroll-padding-bottom: 110px; }
 .app-sidebar nav { margin-top: 34px; }
 .app-sidebar nav, .app-sidebar li { min-width: 0; }
 .app-sidebar ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.sidebar-link { display: flex; align-items: center; gap: 20px; min-width: 0; overflow: hidden; height: 52px; padding: 0 12px; border-radius: 4px; text-decoration: none; color: #527d65; }
+.sidebar-link { display: flex; align-items: center; gap: 20px; min-width: 0; overflow: hidden; height: 52px; padding: 0 12px; border-radius: 4px; text-decoration: none; color: var(--aj-accent); }
 .sidebar-link svg, .sidebar-pin svg { flex: 0 0 24px; }
-.sidebar-link .sidebar-label { color: #283d36; font-size: 14px; }
-.sidebar-link:hover { background: rgb(255 254 250 / 65%); }
-.sidebar-link.is-active { background: rgb(255 254 250 / 85%); color: #356b51; box-shadow: inset 0 0 0 1px rgb(82 125 101 / 13%); }
-.app-sidebar .sidebar-secondary { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgb(82 125 101 / 12%); }
-.app-sidebar .sidebar-pin { margin-top: auto; min-width: 0; overflow: hidden; min-height: 44px; padding: 10px 12px; display: flex; align-items: center; gap: 20px; background: transparent; color: #527d65; font: inherit; border-radius: 4px; }
+.sidebar-link .sidebar-label { color: var(--aj-ink); font-size: 14px; }
+.sidebar-link:hover { background: color-mix(in srgb, var(--aj-surface) 65%, transparent); }
+.sidebar-link.is-active { background: color-mix(in srgb, var(--aj-surface) 85%, transparent); color: var(--aj-accent-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aj-accent) 13%, transparent); }
+.app-sidebar .sidebar-secondary { margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--aj-accent) 12%, transparent); }
+.app-sidebar .sidebar-pin { margin-top: auto; min-width: 0; overflow: hidden; min-height: 44px; padding: 10px 12px; display: flex; align-items: center; gap: 20px; background: transparent; color: var(--aj-accent); font: inherit; border-radius: 4px; }
 .sidebar-pin[aria-pressed="true"] svg { transform: rotate(180deg); }
-.app-sidebar .sidebar-close { position: absolute; top: 16px; right: 10px; width: 44px; height: 44px; padding: 10px; background: transparent; color: #527d65; border-radius: 4px; }
-.sidebar-close:hover, .sidebar-pin:hover { background: rgb(255 254 250 / 65%); }
-.sidebar-note { margin: auto 12px 6px; color: #52695d; font: 600 18px / 1.4 'AuraJournal Record Cormorant', Georgia, serif; }
+.app-sidebar .sidebar-close { position: absolute; top: 16px; right: 10px; width: 44px; height: 44px; padding: 10px; background: transparent; color: var(--aj-accent); border-radius: 4px; }
+.sidebar-close:hover, .sidebar-pin:hover { background: color-mix(in srgb, var(--aj-surface) 65%, transparent); }
+.sidebar-note { margin: auto 12px 6px; color: var(--aj-muted); font: 600 18px / 1.4 'AuraJournal Record Cormorant', Georgia, serif; }
 .shell-navigation-dialog {
   position: fixed; top: max(16px, env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px));
   width: min(280px, calc(100vw - 32px)); height: min(720px, calc(100svh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   max-height: none; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 6px;
-  overflow-y: auto; background: #f1f6ef; color: #283d36;
+  overflow-y: auto; background: var(--aj-bg); color: var(--aj-ink);
 }
-.shell-navigation-dialog::backdrop { background: rgb(29 47 38 / 25%); }
+.shell-navigation-dialog::backdrop { background: color-mix(in srgb, var(--aj-shadow) 25%, transparent); }
 .app-sidebar.is-drawer { position: relative; left: auto; top: auto; width: 100%; height: 100%; min-height: 480px; border-radius: 0; box-shadow: none; }
 .app-sidebar.is-drawer .sidebar-brand { padding-right: 40px; }
 .app-sidebar.is-drawer .sidebar-brand .sidebar-label { font-size: 22px; }
 .app-sidebar.is-drawer nav { margin-top: 32px; }
-.shell-mobile-toggle { position: absolute; z-index: 20; top: max(12px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); width: 44px; height: 44px; padding: 10px; background: #e7eee2; color: #527d65; border-radius: 4px; }
+.shell-mobile-toggle { position: absolute; z-index: 20; top: max(12px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); width: 44px; height: 44px; padding: 10px; background: var(--aj-soft); color: var(--aj-accent); border-radius: 4px; }
 .floating-record {
   position: fixed; z-index: 15; right: max(28px, env(safe-area-inset-right, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%;
-  background: #527d65; color: #fffefa; box-shadow: 0 4px 16px rgb(40 61 54 / 12%);
+  background: var(--aj-accent); color: var(--aj-on-accent); box-shadow: 0 4px 16px color-mix(in srgb, var(--aj-shadow) 12%, transparent);
   transition: background-color 160ms ease-out, transform 160ms ease-out;
 }
 .floating-record svg { width: 26px; height: 26px; }
-.floating-record:hover { background: #426b54; transform: translateY(-2px); }
+.floating-record:hover { background: var(--aj-accent-strong); transform: translateY(-2px); }
 .floating-record:active { transform: translateY(0); }
 body:has(dialog[open]) .floating-record { visibility: hidden; }
-.app-shell :is(.sidebar-link, .sidebar-pin, .sidebar-close, .shell-mobile-toggle, .floating-record):focus-visible { outline: 3px solid #356b51; outline-offset: 4px; }
+.app-shell :is(.sidebar-link, .sidebar-pin, .sidebar-close, .shell-mobile-toggle, .floating-record):focus-visible { outline: 3px solid var(--aj-focus); outline-offset: 4px; }
 .floating-record:focus-visible { outline-offset: 5px; }
 @media (max-width: 767px) {
   .shell-content { padding-left: 0; padding-top: calc(64px + env(safe-area-inset-top, 0px)); }
@@ -77,8 +77,8 @@ body:has(dialog[open]) .floating-record { visibility: hidden; }
 }
 
 /* The same journal method chooser serves Today, the rail and floating control. */
-.journal-method-dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100svh - 32px); padding: 28px; border: 1px solid var(--aj-line); border-radius: 6px; background: var(--aj-surface); color: var(--aj-ink); font-family: var(--aj-sans); box-shadow: 0 20px 50px rgb(36 52 46 / 22%); }
-.journal-method-dialog::backdrop { background: rgb(29 47 38 / 35%); }
+.journal-method-dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100svh - 32px); padding: 28px; border: 1px solid var(--aj-line); border-radius: 6px; background: var(--aj-surface); color: var(--aj-ink); font-family: var(--aj-sans); box-shadow: 0 20px 50px color-mix(in srgb, var(--aj-shadow) 22%, transparent); }
+.journal-method-dialog::backdrop { background: color-mix(in srgb, var(--aj-shadow) 35%, transparent); }
 .journal-method-dialog h2 { margin: 0 0 24px; font: 600 1.5rem/1.3 var(--aj-sans); }
 .journal-methods { display: grid; gap: 12px; margin-bottom: 20px; }
 .journal-methods .aj-btn { min-height: 52px; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--aj-on-accent); }

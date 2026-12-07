@@ -94,7 +94,8 @@ function for backend requests. It reads `VITE_API_URL` (default
 `X-AuraJournal-CSRF: 1`, and discards responses from a previous authentication
 epoch. Preserve those protections when changing request code. Session tokens
 are managed by the backend's HttpOnly cookie; the existing localStorage key
-`aurajournal-theme` stores only the theme preference.
+`aurajournal-theme` stores only the light/dark preference, and
+`aurajournal-palette-light` / `aurajournal-palette-dark` store the theme chosen for each mode.
 
 See [authentication](../../docs/authentication.md) for cookie, origin, CSRF, and
 session details. Frontend redirects do not replace backend authorization.
@@ -160,8 +161,8 @@ imports to load styles as side effects.
   layout, and the existing accessibility utility.
 - `journal.css` contains the journal form, entry list/actions, and confirmation
   dialog styles.
-- `login.css` serves both login and registration, including their light/dark
-  tokens, theme switch, validation, animations, and reduced-motion rules.
+- `login.css` serves both login and registration, mapping its tokens to the
+  shared `theme.css` / `palettes.css` colours, theme switch, validation, animations, and reduced-motion rules.
 - `record.css` owns the Record layout, responsive rules, and local font faces.
   Its font URLs use `../assets/...`; preserve the accompanying font license.
 - `index.html` loads Be Vietnam Pro and Lora from Google Fonts.

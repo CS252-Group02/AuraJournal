@@ -31,7 +31,7 @@
 .record-review-tools audio { width: 100%; }
 .record-review-tools .record-original { margin: 20px 0; }
 .record-review-tools .record-original p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.record-review-tools .record-original summary { cursor: pointer; min-height: 44px; padding: 8px 0; color: var(--aj-green-dark); }
+.record-review-tools .record-original summary { cursor: pointer; min-height: 44px; padding: 8px 0; color: var(--aj-accent-strong); }
 .record-review-tools > .aj-btn { margin: 12px 0; }
 .record-draft-recovery { margin: 24px 0; font-size: .85rem; line-height: 1.6; }
 .record-draft-recovery h2 { font: inherit; font-weight: 600; }
