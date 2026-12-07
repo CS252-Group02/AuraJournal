@@ -43,7 +43,8 @@ def test_journal_delete_cleans_links_and_retry_handles_failed_file_removal(appli
         other_entry, _, other_key = seed_account_data(application, bob, other)
         chat = f'{PATH}/{alice.post(PATH, json={}).json()["id"]}'
         assert set_access(alice, chat, True, 0).status_code == 200
-        reply = alice.post(chat + '/turns', json=payload('Reflect on my walk.')).json()
+        # The shared fake routes using the first word as the journal reference.
+        reply = alice.post(chat + '/turns', json=payload('Walk. Help me reflect on it.')).json()
         assert reply['sources']
         storage = application.state.image_storage
         with monkeypatch.context() as patch:

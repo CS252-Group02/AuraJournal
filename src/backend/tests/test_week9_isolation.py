@@ -64,7 +64,8 @@ def test_two_accounts_cannot_cross_journal_ai_and_media_boundaries(application):
             assert [row['id'] for row in answerer.answer.call_args.args[1]] == [str(own)]
             chat = f'{PATH}/{client.post(PATH, json={}).json()["id"]}'
             assert set_access(client, chat, True, 0).status_code == 200
-            reply = client.post(chat + '/turns', json=payload('Help me reflect on my walk.'))
+            # The shared fake routes using the first word as the journal reference.
+            reply = client.post(chat + '/turns', json=payload('Walk. Help me reflect on it.'))
             assert reply.status_code == 200
             assert reply.json()['sources'] == [{'entry_id': str(own), 'journal_date': str(DAY)}]
             intruder = bob if client is alice else alice
