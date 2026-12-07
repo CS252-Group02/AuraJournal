@@ -10,7 +10,7 @@ import JournalCard from '../features/journal/JournalCard.jsx';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
 import { parseDateKey } from '../lib/localDate.js';
 import { activitySummary, indexJournalDays, journalDayKey, monthlyActivity, weeklyActivity } from '../features/dashboard/dashboardModel.js';
-import { Activity, DashboardCompanion, MoodAnalytics, MonthlyOverview, RecentEntries, WeeklyRecap } from '../features/dashboard/DashboardSections.jsx';
+import { Activity, DashboardCompanion, MonthlyOverview, RecentEntries, WeeklyRecap } from '../features/dashboard/DashboardSections.jsx';
 
 function SelectedDayEntries({ dateKey, entries }) {
   const [visibleCount, setVisibleCount] = useState(20);
@@ -49,14 +49,9 @@ function DashboardContent({ user }) {
       <div className="aj-inner">
         <PageHeader />
         <header className="aj-title dashboard-title">
-          <div><h1>Your journey</h1></div>
-        </header>
-        <nav className="dashboard-links" aria-label="Your journal">
-          <Link to="/">Back to Main</Link>
-          <Link to="/history">All journal entries</Link>
-          <Link to="/reflection">Weekly recap</Link>
+          <h1>Your journey</h1>
           <button type="button" className="aj-btn aj-btn-quiet" disabled={status === 'loading'} onClick={reload}>Refresh entries</button>
-        </nav>
+        </header>
         {status === 'loading' && <p className="dashboard-status" role="status">Loading your journal activity…</p>}
         {status === 'error' && <StatePanel title="Couldn’t load your journals" tone="error" role="alert"
           action={<button type="button" className="aj-btn" onClick={reload}>Try again</button>}>{error}</StatePanel>}
@@ -67,10 +62,10 @@ function DashboardContent({ user }) {
         {ready && entries.length === 0 && <StatePanel title="No journals yet" action={<Link className="aj-btn" to="/">Write your first entry</Link>} />}
         <div className="dashboard-primary">
           <div className="dashboard-calendar-column">
-            <Calendar month={view.month} todayKey={view.todayKey} selectedKey={view.selectedKey} mode={view.mode}
-              byDay={byDay} status={status} onMonthChange={view.changeMonth} onToday={view.goToday}
-              onModeChange={view.changeMode} onSelectDate={view.selectDate} />
-            <MonthlyOverview summary={monthly} month={view.month} status={status} onSelectDate={view.selectDate} />
+            <Calendar month={view.month} todayKey={view.todayKey} selectedKey={view.selectedKey}
+              byDay={byDay} status={status} onMonthChange={view.changeMonth} onToday={view.goToday} onSelectDate={view.selectDate}>
+              <MonthlyOverview summary={monthly} month={view.month} status={status} onSelectDate={view.selectDate} />
+            </Calendar>
             {ready && view.selectedKey ? <SelectedDayEntries key={view.selectedKey} dateKey={view.selectedKey} entries={byDay.get(view.selectedKey) || []} />
               : null}
           </div>
@@ -79,7 +74,6 @@ function DashboardContent({ user }) {
             <DashboardCompanion activity={activity} week={week} status={status} />
           </div>
         </div>
-        <MoodAnalytics byDay={byDay} todayKey={view.todayKey} timezone={view.timezone} status={status} />
         <RecentEntries entries={entries} status={status} />
       </div>
     </main>

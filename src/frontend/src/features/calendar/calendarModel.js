@@ -1,13 +1,5 @@
 import { addDays, parseDateKey, toDateKey } from '../../lib/localDate.js';
 
-export const MOODS = {
-  calm: { label: 'Calm', color: '#ddeadc' },
-  happy: { label: 'Happy', color: '#f4e4bd' },
-  blue: { label: 'Blue', color: '#dde8f3' },
-  reflective: { label: 'Reflective', color: '#e9e0f2' },
-  stressed: { label: 'Stressed', color: '#f3ddd7' },
-};
-
 export const HEATMAP = [
   { label: '0 entries', color: '#f8f7f1' },
   { label: '1 entry', color: '#fbe8ef' },
@@ -86,10 +78,6 @@ export function calendarKeyboardDate(date, key) {
 
 export function heatLevel(count) {
   return Number.isFinite(count) ? Math.min(4, Math.max(0, Math.floor(count))) : 0;
-}
-
-export function moodPresentation(value) {
-  return Object.hasOwn(MOODS, value) ? MOODS[value] : null;
 }
 
 export function currentStreak(byDay, today) {

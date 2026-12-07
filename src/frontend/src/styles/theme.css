@@ -92,20 +92,14 @@
 :root[data-theme="dark"] .home-activity-dot { background: var(--aj-green); }
 
 /* Dashboard: data colors stay unchanged. Dark ink remains on pastel cells/badges. */
-:root[data-theme="dark"] .dashboard-page :is(.calendar-mode button, .calendar-navigation button) { background: var(--aj-soft); color: var(--aj-ink); }
-:root[data-theme="dark"] .dashboard-page .calendar-mode button[aria-pressed="true"] { background: var(--aj-green); color: var(--aj-on-accent); }
-:root[data-theme="dark"] .dashboard-page .calendar-mode button:last-child[aria-pressed="true"] { background: #d6acbf; color: #30262b; }
+:root[data-theme="dark"] .dashboard-page .calendar-navigation button { background: var(--aj-soft); color: var(--aj-ink); }
 :root[data-theme="dark"] .dashboard-page .calendar-day,
-:root[data-theme="dark"] .dashboard-page .calendar-day:disabled,
-:root[data-theme="dark"] .dashboard-recent-open > span { color: #283d36; }
+:root[data-theme="dark"] .dashboard-page .calendar-day:disabled { color: #283d36; }
 :root[data-theme="dark"] .dashboard-page .calendar-day:is(.is-today, :hover:not(:disabled)) { border-color: #356b51; }
 :root[data-theme="dark"] .dashboard-page .calendar-day.is-selected { box-shadow: inset 0 0 0 2px #356b51; }
-:root[data-theme="dark"] :is(.dashboard-week, .dashboard-period) { background: var(--aj-soft); }
-:root[data-theme="dark"] .dashboard-page :is(.calendar-text-action, .dashboard-text-action, .dashboard-week-days button.has-entries,
-  .dashboard-period button[aria-pressed="true"], .dashboard-recent-open) { color: var(--aj-green-dark); }
+:root[data-theme="dark"] .dashboard-week { background: var(--aj-soft); }
+:root[data-theme="dark"] .dashboard-page :is(.dashboard-text-action, .dashboard-week-days button.has-entries, .dashboard-recent-open) { color: var(--aj-green-dark); }
 :root[data-theme="dark"] :is(.dashboard-reflection-invite, .dashboard-reflection-result, .dashboard-reflection-error) { border-color: var(--aj-line); }
-:root[data-theme="dark"] :is(.dashboard-mood-track, .dashboard-mood-timeline .dashboard-mood-gap) { background: var(--aj-soft); }
-:root[data-theme="dark"] .dashboard-recent-open > .dashboard-mood-missing { color: var(--aj-muted); }
 
 /* Navigation rail and drawer. */
 :root[data-theme="dark"] :is(.app-sidebar, .shell-navigation-dialog) { background: var(--aj-surface); color: var(--aj-ink); }

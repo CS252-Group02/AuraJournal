@@ -205,8 +205,8 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
   await context.test('Dashboard keeps activity and links to the weekly recap without embedding a copy', async () => {
     await navigate('/dashboard', '.calendar');
     assert.equal(await evaluate("document.querySelectorAll('.pixel-memory-day').length"), 0);
-    assert.ok(await evaluate("Boolean(document.querySelector('.dashboard-links a[href=\"/reflection\"]'))"));
-    assert.ok(await evaluate("document.body.textContent.includes('Current streak') && document.body.textContent.includes('Moods')"));
+    assert.ok(await evaluate("Boolean(document.querySelector('.dashboard-week a[href=\"/reflection\"]'))"));
+    assert.ok(await evaluate("document.body.textContent.includes('Current streak') && !document.body.textContent.includes('Moods')"));
   });
 
   await context.test('written saves and content edits disclose external artwork processing before submission', async () => {

@@ -1,4 +1,4 @@
-import { currentStreak, moodPresentation, MOODS, monthKey, parseMonthKey, shiftMonth } from '../calendar/calendarModel.js';
+import { currentStreak, monthKey, parseMonthKey, shiftMonth } from '../calendar/calendarModel.js';
 import { startOfWeek, weekDays } from '../reflection/week.js';
 import { addDays, parseDateKey, toDateKey } from '../../lib/localDate.js';
 
@@ -82,28 +82,6 @@ export function weeklyActivity(byDay, todayKey) {
 export function reflectionScope(userId, week, timezone) {
   return JSON.stringify([userId, week.startKey, timezone, week.sources.map(entry =>
     [entry.id, entry.journal_date, entry.created_at, entry.updated_at, entry.content])]);
-}
-
-// Classifications are supplied explicitly when that capability is available.
-// Card tones and valence/arousal are deliberately not treated as mood labels.
-export function moodAnalytics(byDay, todayKey, period, moodsByEntry = new Map()) {
-  const days = Array.from({ length: period }, (_, i) => toDateKey(addDays(parseDateKey(todayKey), i - period + 1)));
-  const counts = Object.fromEntries(Object.keys(MOODS).map(key => [key, 0]));
-  let missing = 0, total = 0;
-  const timeline = days.map(key => {
-    const moods = new Set();
-    for (const entry of byDay.get(key) || []) {
-      total++;
-      const mood = moodsByEntry.get(entry.id);
-      if (moodPresentation(mood)) { counts[mood]++; moods.add(mood); }
-      else missing++;
-    }
-    return { key, moods: [...moods], count: byDay.get(key)?.length || 0 };
-  });
-  const distribution = Object.entries(counts).filter(([, count]) => count).map(([key, count]) => ({ key, count, ...MOODS[key] }));
-  const maximum = Math.max(0, ...distribution.map(item => item.count));
-  return { total, missing, classified: total - missing, timeline, distribution,
-    mostFrequent: distribution.filter(item => item.count === maximum).map(item => item.label) };
 }
 
 export function dashboardPreview(content, limit = 150) {
