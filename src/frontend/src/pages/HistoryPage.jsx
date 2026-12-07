@@ -65,7 +65,15 @@ function HistoryContent({ userId }) {
   const fromList = !searching && last && source.entries.find(entry => entry.id === last.id);
   const recent = useJournalEntry(!searching && !error && source.status === 'ready' && last && !fromList ? last.id : null);
   const recentEntry = fromList || (!searching && recent.entry);
-  const box = useRef(null);
+  const box = useRef(null), filterBox = useRef(null), filterButton = useRef(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = [search.start, search.end, filter === 'ai', search.sort === 'oldest'].filter(Boolean).length;
+  useEffect(() => {
+    if (!filtersOpen) return;
+    function outside(event) { if (!filterBox.current?.contains(event.target)) setFiltersOpen(false); }
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [filtersOpen]);
   useFlip(box, visible.map(entry => entry.id).join(','), { selector: '.journal-card', keyOf: element => element.getAttribute('href') });
   let content;
   if (error) content = <StatePanel title="Check your filters" role="alert" action={<button className="aj-btn aj-btn-quiet" type="button" onClick={clearSearch}>Clear filters</button>}>{error}</StatePanel>;
@@ -93,13 +101,23 @@ function HistoryContent({ userId }) {
     <div className="history-toolbar">
       <label className="aj-search"><span className="visually-hidden">Search your journals</span><span aria-hidden="true">⌕</span>
         <input type="search" value={query} placeholder="Search" onChange={event => setInput({ key: location.key, text: event.target.value })} /></label>
-      <label className="aj-date"><span>From</span><input type="date" aria-label="From journal date" value={search.start} max={search.end || '9999-12-31'} min="0001-01-01" onChange={event => update({ start: event.target.value })} /></label>
-      <label className="aj-date"><span>To</span><input type="date" aria-label="To journal date" value={search.end} min={search.start || '0001-01-01'} max="9999-12-31" onChange={event => update({ end: event.target.value })} /></label>
-      <label className="aj-select"><span className="visually-hidden">Show</span><select aria-label="Show entries" value={filter} onChange={event => update({ filter: event.target.value })}>
-        <option value="all">All entries</option><option value="ai">With AI reflection</option></select></label>
-      <label className="aj-select"><span className="visually-hidden">Sort by journal date</span><select aria-label="Sort by journal date" value={search.sort} onChange={event => update({ sort: event.target.value })}>
-        <option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
-      <button className="aj-btn aj-btn-outline" type="button" onClick={clearSearch}>Clear filters</button>
+      <div className="history-filter" ref={filterBox} onKeyDown={event => {
+        if (event.key === 'Escape' && filtersOpen) { event.preventDefault(); setFiltersOpen(false); filterButton.current?.focus(); }
+      }}>
+        <button ref={filterButton} type="button" className="aj-btn aj-btn-outline history-filter-toggle" aria-expanded={filtersOpen}
+          aria-controls="history-filter-menu" onClick={() => setFiltersOpen(open => !open)}>
+          Filters{activeFilters > 0 && <span className="history-filter-count"><span className="visually-hidden">, </span>{activeFilters}<span className="visually-hidden"> active</span></span>}
+        </button>
+        {filtersOpen && <div id="history-filter-menu" className="history-filter-menu" role="group" aria-label="Journal filters">
+          <label className="aj-date"><span>From</span><input type="date" aria-label="From journal date" value={search.start} max={search.end || '9999-12-31'} min="0001-01-01" onChange={event => update({ start: event.target.value })} /></label>
+          <label className="aj-date"><span>To</span><input type="date" aria-label="To journal date" value={search.end} min={search.start || '0001-01-01'} max="9999-12-31" onChange={event => update({ end: event.target.value })} /></label>
+          <label className="aj-select"><span>Show</span><select aria-label="Show entries" value={filter} onChange={event => update({ filter: event.target.value })}>
+            <option value="all">All entries</option><option value="ai">With AI reflection</option></select></label>
+          <label className="aj-select"><span>Sort</span><select aria-label="Sort by journal date" value={search.sort} onChange={event => update({ sort: event.target.value })}>
+            <option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+          <button className="aj-btn aj-btn-quiet" type="button" onClick={clearSearch} disabled={!activeFilters && !query}>Clear filters</button>
+        </div>}
+      </div>
     </div>
     {content}
   </div></main>;
