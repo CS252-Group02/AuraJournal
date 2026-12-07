@@ -221,7 +221,7 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     await browser.call('Input.insertText', { text: 'A reviewed fictional journal. A quiet walk through the trees.' });
     await browser.waitFor("document.querySelector('#journal-art-disclosure')");
     assert.ok(await evaluate(`(() => {const note=document.querySelector('#journal-art-disclosure'),save=document.querySelector('.entry-edit button[type=submit]');
-      return note&&/symbolic or inaccurate/.test(note.textContent)&&Boolean(note.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
+      return note&&/may be inaccurate/.test(note.textContent)&&Boolean(note.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
     assert.equal(await evaluate("document.querySelectorAll('input[type=checkbox]').length"), 0);
     acceptDialogs = true;
     await evaluate("document.querySelector('.entry-edit button[type=button]').click()");

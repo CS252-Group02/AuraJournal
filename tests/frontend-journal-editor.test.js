@@ -115,7 +115,7 @@ test('shared presentation exposes labelled native inputs, metadata limitation an
   const html = render(Editor, { value: draft(), onChange() {} });
   for (const field of ['title', 'category', 'date', 'content']) assert.match(html, new RegExp(`for="journal-${field}"`));
   assert.match(html, /Title and category aren’t supported/);
-  assert.match(html, /including after logout or session expiry/);
+  assert.match(html, /even after you log out/);
   assert.match(html, /24 hours/);
   assert.match(html, /A quiet moment/);
   assert.doesNotMatch(html, /maxlength=/);
