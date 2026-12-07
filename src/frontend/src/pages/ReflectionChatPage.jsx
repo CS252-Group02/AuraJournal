@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/layout/PageHeader.jsx';
+import { StatePanel } from '../components/ui/StatePanel.jsx';
 import { useAuth } from '../auth/Auth.jsx';
 import { subscribeAuthChanges } from '../lib/api.js';
 import ChatSources from '../features/reflection-chat/ChatSources.jsx';
@@ -56,6 +57,13 @@ function ChatWorkspace() {
     </li>)}</ul>
     {state.cursor && <button type="button" onClick={() => workspace.list(true)} disabled={state.listStatus === 'loading'}>Load more chats</button>}
   </>;
+  if (state.listStatus === 'disabled') return <main className="aj-page chat-page">
+    <PageHeader />
+    <header className="chat-header"><h1>Reflection Chat</h1></header>
+    <StatePanel title="Reflection Chat is turned off" action={<Link className="aj-btn aj-btn-outline" to="/reflection">Open weekly recap</Link>}>
+      It isn’t available on this server right now. Your journals and weekly recap still work.
+    </StatePanel>
+  </main>;
   return <main className="aj-page chat-page">
     <PageHeader />
     <header className="chat-header"><h1>Reflection Chat</h1>

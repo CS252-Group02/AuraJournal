@@ -132,6 +132,7 @@
 .entry-text { white-space: pre-wrap; font-size: 1.05rem; line-height: 1.75; }
 .entry-note { display: grid; gap: 8px; justify-items: start; padding: 22px 26px; border-radius: 4px; background: var(--aj-soft); }
 .entry-note-summary { margin: 0; font-family: var(--aj-serif); font-size: 1.2rem; line-height: 1.45; }
+.entry-note-source { margin: 0; color: var(--aj-muted); font-size: .8rem; }
 .entry-note-question { margin: 0; color: #46564e; font-style: italic; }
 .entry-note-empty p { margin: 0; color: #46564e; }
 .entry-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }

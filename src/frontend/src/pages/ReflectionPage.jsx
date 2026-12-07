@@ -31,9 +31,10 @@ export function AskAboutWeek({ label }) {
       const chat = await chatApi.create();
       navigate(`/reflection-chat/${chat.id}`, { state: { draft: `What stood out in my journals from ${label}?` } });
     } catch (error) {
-      setState({ busy: false, error: error.message || 'Could not start a chat. Try again.' });
+      setState({ busy: false, off: error.status === 404, error: error.message || 'Could not start a chat. Try again.' });
     }
   }
+  if (state.off) return <p className="week-ask saved-reflection-note" role="status">Reflection Chat is turned off on this server right now.</p>;
   return (
     <div className="week-ask">
       <button type="button" className="aj-btn aj-btn-outline" disabled={state.busy} onClick={ask}>

@@ -16,6 +16,7 @@ function installFixture(f) {
     if (!path.startsWith('/api/')) return original(url, options);
     control.calls.push({ path, method, body });
     if (path === '/api/auth/me') return json({ id: 'chat-user', email: 'chat@example.test' });
+    if (localStorage.getItem('chat-test-disabled') && path.startsWith('/api/reflection-chats')) return json({ detail: 'Not Found' }, 404);
     if (path === '/api/auth/login') { chats.clear(); return json({ id: 'other-user', email: 'other@example.test' }); }
     if (path === '/api/entries') return json([]);
     if (path === '/api/auth/logout') return json({}, 204);
@@ -311,6 +312,19 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     assert.equal(await evaluate("document.querySelector('.chat-journal-access input')"), null);
     assert.equal(await evaluate("document.querySelectorAll('.chat-sources a').length"), 0);
     assert.equal(await evaluate(`document.body.innerText.includes(${JSON.stringify(contextual.cases[0].turns[1].reply)})`), false);
+  });
+  await context.test('a server with chat turned off shows a calm notice instead of a raw error', async () => {
+    await evaluate("localStorage.setItem('chat-test-disabled', '1')");
+    try {
+      for (const path of ['/reflection-chat', '/reflection-chat/00000000-0000-4000-8000-000000000001']) {
+        await browser.call('Page.navigate', { url: origin + path });
+        await browser.waitFor("document.querySelector('.aj-state h2')?.textContent === 'Reflection Chat is turned off'");
+        const text = await evaluate('document.querySelector(".chat-page").innerText');
+        assert.match(text, /Your journals and weekly recap still work/);
+        assert.doesNotMatch(text, /Not Found|Retry history|New journal chat|Saved chats/);
+        assert.ok(await evaluate("Boolean(document.querySelector('.aj-state a[href=\"/reflection\"]'))"));
+      }
+    } finally { await evaluate("localStorage.removeItem('chat-test-disabled')"); }
   });
   assert.deepEqual(errors, []);
 });

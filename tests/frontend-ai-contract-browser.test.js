@@ -49,6 +49,9 @@ test('A10 UI recovers safely from AI and malformed HTTP failures', { skip: !bina
 
   await context.test('summary errors resolve loading, preserve the note and allow explicit retry', async () => {
     await navigate('/journal/11111111-1111-4111-8111-111111111111', '.entry-note-summary');
+    assert.equal(await browser.evaluate("document.querySelector('#note-heading').textContent"), '✦ AI reflection');
+    assert.match(await browser.evaluate("document.querySelector('.entry-note').innerText"), /Written by AI from this journal/);
+    assert.doesNotMatch(await browser.evaluate('document.body.innerText'), /note to myself/i);
     for (const mode of ['missing', 'quota', 'invalid', 'proxy', 'network']) {
       const count = await browser.evaluate('window.__aiFixture.calls.length');
       await browser.evaluate(`window.__aiFixture.mode = ${JSON.stringify(mode)}`);
