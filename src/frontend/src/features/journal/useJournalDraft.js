@@ -1,26 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { createJournalDraftStore } from './journalDraftStorage.js';
-import { createJournalDraft, hasJournalText } from './journalValidation.js';
+import { createJournalDraft, hasJournalText, journalSnapshot } from './journalValidation.js';
 
-// Mount the owner keyed by user and draftId. PR2 can give each recording take its
-// own draftId and seed a transcript without replacing an unfinished typed draft.
-export function useJournalDraft({ userId, draftId = 'new', initialValue, persistEmpty = false }) {
+// Mount the owner keyed by user and draftId so written, recorded and saved-entry
+// drafts remain isolated while sharing recovery and optional initial content.
+export function useJournalDraft({ userId, draftId = 'new', initialValue, persistEmpty = false, persistInitial = true, baseEntry }) {
   const [store] = useState(() => createJournalDraftStore({ userId, draftId }));
   const [recovery] = useState(() => store.read());
   const [draft, setDraft] = useState(() => recovery.draft || createJournalDraft(initialValue));
   const valueRef = useRef(draft);
+  const [baseline, setBaseline] = useState(() => recovery.draft ? recovery.base : journalSnapshot(baseEntry));
+  const baseRef = useRef(baseline);
   const attempt = useRef(recovery.attempt || 'idle');
   const [storageStatus, setStorageStatus] = useState(recovery.status);
   const initialized = useRef(false);
   useEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
-    if (!recovery.draft && (persistEmpty || hasJournalText(valueRef.current))) persist();
+    if (persistInitial && !recovery.draft && (persistEmpty || hasJournalText(valueRef.current))) persist();
   }, []);
 
   function persist(next = valueRef.current, nextAttempt = attempt.current) {
     attempt.current = nextAttempt;
-    const ok = store.write(next, nextAttempt);
+    const ok = store.write(next, nextAttempt, baseRef.current);
     setStorageStatus(ok ? 'stored' : 'unavailable');
     return ok;
   }
@@ -29,8 +31,13 @@ export function useJournalDraft({ userId, draftId = 'new', initialValue, persist
     valueRef.current = next;
     setDraft(next);
     // Write synchronously on input: refresh and session expiry cannot race a
-    // pending debounce. Only the four draft fields and attempt state are stored.
+    // pending debounce. Storage includes only draft fields, attempt state and an
+    // optional original entry snapshot for saved-entry conflict detection.
     persist(next);
+  }
+  function rebase(entry) {
+    const next = journalSnapshot(entry); baseRef.current = next; setBaseline(next);
+    return persist(valueRef.current, 'idle');
   }
   function clear() {
     const ok = store.clear();
@@ -38,6 +45,6 @@ export function useJournalDraft({ userId, draftId = 'new', initialValue, persist
     return ok;
   }
 
-  return { draft, valueRef, update, persist, clear, storageStatus, recovery: recovery.status,
+  return { draft, valueRef, baseline, baseRef, rebase, update, persist, clear, storageStatus, recovery: recovery.status,
     initialAttempt: recovery.attempt || 'idle', hasWork: hasJournalText(draft) };
 }

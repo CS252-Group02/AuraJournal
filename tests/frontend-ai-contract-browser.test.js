@@ -21,6 +21,7 @@ function installFixture() {
     fixture.calls.push({ path, method: options.method || 'GET' });
     if (path === '/api/auth/me') return json({ id: 'synthetic-a10-account', email: 'a10@example.test' });
     if (path === '/api/entries') return json([entry]);
+    if (path === `/api/entries/${id}` && (options.method || 'GET') === 'GET') return json(entry);
     if (path.startsWith('/api/weekly-reflections/')) return json({ period_start: day, period_end: day,
       summary: 'Previous valid weekly reflection.', questions: ['What did you read?', 'What stood out?'], source_dates: null });
     if (fixture.mode === 'network') throw new TypeError('PRIVATE-provider-prompt');

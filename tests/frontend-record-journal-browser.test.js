@@ -48,6 +48,10 @@ function installFixture() {
       return json(entry, 201);
     }
     if (path === '/api/entries' && method === 'GET') return json(JSON.parse(localStorage.getItem('record-test-entries') || '[]'));
+    if (method === 'GET' && path.startsWith('/api/entries/')) {
+      const saved = JSON.parse(localStorage.getItem('record-test-entries') || '[]').find(row => path === `/api/entries/${row.id}`);
+      if (saved) return json(saved);
+    }
     return json({ detail: 'Fixture endpoint not configured' }, 404);
   };
   class Socket extends EventTarget {

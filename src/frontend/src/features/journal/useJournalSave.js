@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getAuthEpoch, subscribeAuthChanges } from '../../lib/api.js';
 import { journalSaveFailure, saveJournal, verifyJournalSession } from './journalServices.js';
 import { validateJournalDraft } from './journalValidation.js';
+import { journalChanged } from './journalChanges.js';
 
 export function useJournalSave({ draft, userId, onSaved, canSave = () => true }) {
   const [status, setStatus] = useState(draft.initialAttempt === 'uncertain' ? 'uncertain' : 'idle');
@@ -43,6 +44,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
       // not offer another POST for a journal that has already been saved.
       const draftCleared = draft.clear();
       setStatus('saved');
+      journalChanged();
       onSaved(saved, { draftCleared });
     } catch (error) {
       if (!active.current || epoch !== getAuthEpoch()) return;

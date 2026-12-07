@@ -22,10 +22,14 @@ date uses the browser's local day; the server receives it explicitly.
 
 ## Ownership and reuse
 
-- `JournalEditor` renders controlled fields, validation, save feedback and actions.
+- `JournalEditor` renders controlled fields, validation, save feedback and actions
+  for new writing, recording review and saved-entry editing. Edit-specific labels,
+  lock states and reconciliation feedback are supplied by the owning workflow.
 - `useJournalDraft` owns the draft and synchronous device recovery writes.
 - `journalDraftStorage` serializes only title, category, content, date, version,
-  activity time and the unconfirmed-save marker.
+  activity time and the unconfirmed-save marker. Saved-entry edit drafts also keep
+  a whitelisted original snapshot (ID, content, journal date, creation/update
+  timestamps) to detect conflicts and build partial updates.
 - `journalValidation` defines the draft model, validation and supported payload.
 - `journalServices` uses the existing cookie/CSRF/session-aware `api()` client.
   A no-cache identity preflight rejects a stale tab whose cookie account changed
@@ -135,14 +139,78 @@ releases the audio and replaces the route with the saved journal detail. Failed
 saves keep both the journal text and in-memory audio. Cleanup failures are reported
 without offering a silent duplicate POST.
 
-## Following integration
+## Saved-entry editing
 
-PR3 can reuse the controlled fields and validation for editing, while owning
-PATCH state and cancellation separately. Enable title/category input and payloads
-only after the server publishes persisted response fields, field limits and an
-agreed category vocabulary. Update validation, service round-trip assertions and
-metadata tests together, then render/filter that persisted metadata in cards and
-History. No local metadata fallback should be treated as saved journal data.
+`EntryPage` reads only `GET /api/entries/{id}` through `useJournalEntry`. Requests
+are cancelled/superseded on ID, account and authoritative-state changes. Detail
+loads never fetch the entire collection. A failed background refresh keeps an
+already displayed journal/draft; missing or foreign entries share the not-found
+state. Recently opened storage contains only the account-scoped entry pointer.
+
+`SavedJournalEditor` composes the controlled editor with `useJournalEdit`, shared
+validation, device recovery and the same navigation guard. It uses `edit:<id>`
+draft identities, isolated from `new`, recordings and other entries. Only meaningful
+content/date differences are sent with PATCH; creation still uses POST. Whitespace
+normalization follows the backend and no-op submissions are disabled. Cancel
+confirms before discarding meaningful edits and does not mutate the server.
+
+An edit draft's original snapshot is retained with its text under the same
+24-hour, per-account/per-tab privacy policy. Restored text is compared with the
+latest detail read. A changed or missing original snapshot blocks submission;
+the user sees the current saved version and must explicitly choose a new baseline.
+An additional authenticated identity check and no-store detail read precede each
+PATCH. **This is client-side conflict detection, not atomic optimistic locking:**
+the current API has no ETag/version precondition, so another writer can still
+change the journal between that GET and PATCH.
+
+A request marker is stored before PATCH. A network error, timeout, invalid success
+or 5xx is reconciled by reading the same entry. If content/date match the intended
+result, the authoritative server entry completes the edit without a second
+mutation. Otherwise the draft stays locked until another check. Allowing a retry
+requires a fresh read and explicit acknowledgement that the earlier request may
+still finish. A different server version requires conflict review. These messages
+never instruct users to search History for a duplicate creation.
+
+Content-only, date-only and combined changes retain the same ID/created_at.
+Authoritative PATCH responses determine AI state. Content changes invalidate AI
+output and old imagery according to the backend; date-only changes preserve them.
+The artwork disclosure is shown for content changes. Summaries remain explicit
+user actions; editing aborts outstanding local summary requests and rejects late
+responses. The frontend never automatically regenerates summaries or artwork.
+
+## Journal presentation and History
+
+`journalPresentation` extends existing text helpers with deterministic display
+titles and bounded previews. These derived headings are not persisted custom
+titles. Calendar date labels and month groups use `journal_date`; creation and
+modification timestamps are labelled separately in detail. Shared cards, recent
+entries and Dashboard journal previews use the same text presentation.
+
+History always sends an explicit `sort=newest|oldest`, including unfiltered reads,
+because the bare collection endpoint defaults to creation-time ordering. It uses
+one collection query with literal content search and inclusive date boundaries;
+the existing AI-reflection selector is a local predicate over those server
+results. Category filtering and title suggestions stay unavailable until their
+persistence/search contracts exist. Query text is debounced; URL navigation
+cancels old debounce work, and consecutive filter actions compose against the
+current URL. Invalid ranges/dates/search lengths do not issue a collection read.
+
+Same-account results remain visible during background refresh/failure and are
+cleared on session changes. Recently opened entries are omitted during filtering;
+if needed, their current body is read with the detail endpoint instead of fetching
+an extra collection. A lightweight journal-change notification invalidates mounted
+collection readers after saves/deletes/summary changes; it caches no journal data.
+Readers also refresh on focus. Existing Pixel Memories feed/image loaders retain
+their no-store, focus/polling and image-resource lifecycle.
+
+## Metadata dependency
+
+The server still has no persisted title/category fields or agreed category values.
+Their editor inputs remain disabled across all workflows, recovered values are
+preserved, and validation rejects a save that would silently lose them. Enabling
+metadata requires updating the published backend schemas and search contract,
+then validation, payload/round-trip checks and presentation together. No frontend
+localStorage metadata substitute is introduced.
 
 Verification uses `npm run test:frontend`, `npm run test:frontend:browser` and
 `npm run build`. Browser tests run only against fictional local HTTP fixtures;

@@ -40,3 +40,11 @@ export function journalPayload(draft) {
   if (Object.keys(errors).length) throw Object.assign(new Error('Review your journal before saving.'), { validation: errors });
   return { content: draft.content, journal_date: draft.journal_date };
 }
+
+export function journalSnapshot(entry) {
+  if (!entry || !['id', 'content', 'journal_date', 'created_at', 'updated_at'].every(key => typeof entry[key] === 'string')) return undefined;
+  return Object.fromEntries(['id', 'content', 'journal_date', 'created_at', 'updated_at'].map(key => [key, entry[key]]));
+}
+export function hasJournalChanges(draft, base) {
+  return !base || draft.content.trim() !== base.content || draft.journal_date !== base.journal_date || Boolean(draft.title || draft.category);
+}
