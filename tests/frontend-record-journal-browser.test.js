@@ -272,8 +272,9 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     assert.equal(dialogs.length, before + 2); assert.equal(await evaluate('location.pathname'), '/record');
     await browser.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', windowsVirtualKeyCode: 27 });
     accept = true; await evaluate('history.back()'); await wait("document.querySelector('.home-page')"); accept = false;
-    await evaluate('history.forward()'); await wait("document.querySelector('.record-page')");
-    assert.ok(await evaluate("Boolean(document.querySelector('.record-draft-recovery a'))"));
+    await evaluate('history.forward()'); await review();
+    assert.match(await evaluate("document.querySelector('.record-review-page').textContent"), /Recovered journal text/);
+    assert.equal(await evaluate("document.querySelector('audio')"), null);
   });
 
   await context.test('account changes and session expiry recover only the originating account’s journal', async () => {

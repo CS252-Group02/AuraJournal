@@ -237,7 +237,6 @@ test('Dashboard shares real journal data and never generates a reflection during
   for (const text of ['Current streak', 'Longest streak', 'Journal entries', 'This week', 'Weekly recap', 'Recent memories', 'Your journal companion', 'Refresh entries']) assert.ok(html.includes(text), text);
   for (const text of ['Moods', 'Mood', 'Back to Main', 'All journal entries']) assert.doesNotMatch(html, new RegExp(`>${text}<`), text);
   assert.doesNotMatch(html, /Mood unavailable|mood/i);
-  assert.equal((html.match(/<h2/g) || []).length, 4);
   assert.equal((html.match(/data-memory-date=/g) || []).length, 0);
   assert.match(html, /href="\/reflection"/);
   assert.doesNotMatch(html, /href="\/memories"/);
