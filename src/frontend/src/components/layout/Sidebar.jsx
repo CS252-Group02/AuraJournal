@@ -9,7 +9,6 @@ const ITEMS = [
   { to: '/history', label: 'History', icon: 'history' },
   { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', secondary: true },
   { to: '/reflection-chat', label: 'Reflection Chat', icon: 'chat' },
-  { to: '/memories', label: 'Moments in Pixels', icon: 'memories' },
   { to: '/reflection', label: 'Weekly recap', icon: 'reflection' },
 ];
 

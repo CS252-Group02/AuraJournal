@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { parseDateKey, toDateKey } from '../../lib/localDate.js';
-import { calendarKeyboardDate, HEATMAP, heatLevel, moodPresentation, MOODS, monthCells, monthKey, parseMonthKey, shiftMonth } from './calendarModel.js';
-import SlidingPill from '../../components/ui/SlidingPill.jsx';
+import { calendarKeyboardDate, HEATMAP, heatLevel, monthCells, monthKey, parseMonthKey, shiftMonth } from './calendarModel.js';
 
-const EMPTY_MOODS = new Map();
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-export default function Calendar({ month, todayKey, selectedKey, mode, byDay, status,
-  onMonthChange, onToday, onModeChange, onSelectDate, moodsByDay = EMPTY_MOODS }) {
+export default function Calendar({ month, todayKey, selectedKey, byDay, status, onMonthChange, onToday, onSelectDate, children }) {
   const displayedMonth = monthKey(month);
   const cells = useMemo(() => monthCells(month), [displayedMonth]);
   const monthLabel = month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -45,18 +42,11 @@ export default function Calendar({ month, todayKey, selectedKey, mode, byDay, st
   }
 
   const previous = shiftMonth(month, -1), next = shiftMonth(month, 1);
-  const legend = mode === 'heatmap' ? HEATMAP
-    : [...Object.values(MOODS), { label: 'Mood unavailable', color: HEATMAP[0].color }];
 
   return (
     <section className="calendar" aria-label="Journal calendar">
       <div className="calendar-heading">
         <h2 id="calendar-month" aria-live="polite" aria-atomic="true">{monthLabel}</h2>
-        <div className="calendar-mode has-pill" role="group" aria-label="Calendar display">
-          <SlidingPill active={mode} tone={mode} />
-          <button type="button" aria-pressed={mode === 'mood'} onClick={() => onModeChange('mood')}>Mood</button>
-          <button type="button" aria-pressed={mode === 'heatmap'} onClick={() => onModeChange('heatmap')}>Heatmap</button>
-        </div>
       </div>
       <div className="calendar-navigation">
         <div role="group" aria-label="Calendar month navigation">
@@ -83,10 +73,9 @@ export default function Calendar({ month, todayKey, selectedKey, mode, byDay, st
             const key = toDateKey(date);
             const entries = ready ? byDay.get(key) || [] : [];
             const count = entries.length;
-            const mood = moodPresentation(moodsByDay.get(key));
-            const color = mode === 'heatmap' ? HEATMAP[heatLevel(count)].color : count && mood ? mood.color : HEATMAP[0].color;
+            const color = HEATMAP[heatLevel(count)].color;
             const label = `${date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}, ${ready
-              ? `${count} ${count === 1 ? 'journal' : 'journals'}${mode === 'mood' && count ? `, ${mood?.label || 'mood unavailable'}` : ''}`
+              ? `${count} ${count === 1 ? 'journal' : 'journals'}`
               : 'journal activity unavailable'}${key === todayKey ? ', today' : ''}`;
             const properties = {
               className: `calendar-day${key === todayKey ? ' is-today' : ''}${key === selectedKey ? ' is-selected' : ''}`,
@@ -118,13 +107,10 @@ export default function Calendar({ month, todayKey, selectedKey, mode, byDay, st
         <input type="date" value={selectedKey || ''} min="1000-01-01" max="9999-12-31" disabled={!ready}
           onChange={event => { if (parseDateKey(event.target.value)) onSelectDate(event.target.value); }} />
       </label>
-      <ul className="calendar-legend" aria-label={mode === 'heatmap' ? 'Entries per day' : 'Mood color legend'}>
-        {legend.map(item => <li key={item.label}><span style={{ background: item.color }} aria-hidden="true" />{item.label}</li>)}
+      <ul className="calendar-legend" aria-label="Entries per day">
+        {HEATMAP.map(item => <li key={item.label}><span style={{ background: item.color }} aria-hidden="true" />{item.label}</li>)}
       </ul>
-      {ready && mode === 'mood' && moodsByDay.size === 0 && <p className="calendar-mood-note">
-        Mood information is not available for these entries yet.{' '}
-        <button type="button" className="calendar-text-action" onClick={() => onModeChange('heatmap')}>See activity heatmap</button>
-      </p>}
+      {children}
       <p className="visually-hidden">Use arrow keys to move between dates, Home and End within a row, and Page Up or Page Down to change months.</p>
     </section>
   );

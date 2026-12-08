@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { mapPixelMemories, memoryDates, validMemoryImage, validateMemoryFeed, hasPendingMemories, generationLabel } from '../src/frontend/src/features/pixelMemories/pixelMemoriesModel.js';
+import { mapPixelMemories, memoryDates, validMemoryImage, validateMemoryFeed, hasPendingMemories, generationLabel, weekDates, weekMemoryEnd } from '../src/frontend/src/features/pixelMemories/pixelMemoriesModel.js';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const feature = resolve(root, 'src/frontend/src/features/pixelMemories');
@@ -38,7 +38,7 @@ async function settleView(f, predicate) {
 
 async function loadFeature(hooks) {
   const result = await build({
-    stdin: { contents: 'export * from "./PixelMemories.jsx"; export {default as PixelMemories} from "./PixelMemories.jsx"; export * from "./pixelMemoriesApi.js";  export * from "../../lib/api.js";', resolveDir: feature, loader: 'jsx' },
+    stdin: { contents: 'export * from "./PixelMemories.jsx"; export {default as WeekPixels} from "./PixelMemories.jsx"; export * from "./pixelMemoriesApi.js";  export * from "../../lib/api.js";', resolveDir: feature, loader: 'jsx' },
     bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
     define: { 'import.meta.env.VITE_API_URL': '"https://api.example.test"' },
   });
@@ -489,21 +489,42 @@ test('empty, loading, unavailable and all backend status placeholders preserve s
   assert.match(render(MemoryDays, { days, status: 'error' }), /Memories unavailable/);
 });
 
-test('date controls follow midnight, preserve historical dates and reject invalid/future input', async () => {
-  const original = globalThis.fetch;
-  globalThis.fetch = async url => Response.json(url.includes('/memories?') ? feed([], new URL(url).searchParams.get('as_of')) : []);
-  const base = { todayKey: '2027-01-01', userId: 'a', timezone: 'UTC' };
-  const f = await interaction('PixelMemories', base);
+test('week slots run Monday to Sunday and the feed never reads past today', () => {
+  assert.deepEqual(weekDates('2026-11-30'), ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+  assert.equal(weekDates('2024-02-26')[3], '2024-02-29');
+  assert.throws(() => weekDates('2026-02-30'));
+  assert.equal(weekMemoryEnd('2026-11-30', '2026-12-07'), '2026-12-06');
+  assert.equal(weekMemoryEnd('2026-12-07', '2026-12-09'), '2026-12-09');
+  const inWeek = entry(1, '2026-12-01'), before = entry(2, '2026-11-29');
+  const weekFeed = { as_of: '2026-12-06', days: [
+    { journal_date: '2026-12-01', entries: [record(inWeek)] },
+    { journal_date: '2026-11-29', entries: [record(before, 101)] },
+  ] };
+  const { days, invalidCount } = mapPixelMemories([inWeek, before], weekFeed, '2026-12-06', weekDates('2026-11-30'));
+  assert.deepEqual(days.map(day => day.key), weekDates('2026-11-30'));
+  assert.equal(days[1].images.length, 1);
+  assert.equal(days.reduce((sum, day) => sum + day.entries.length, 0), 1);
+  assert.equal(invalidCount, 0);
+});
+
+test('week strip follows the chosen week and keeps future days of this week empty', async () => {
+  const original = globalThis.fetch, reads = [];
+  globalThis.fetch = async url => {
+    if (url.includes('/memories?')) { const asOf = new URL(url).searchParams.get('as_of'); reads.push(asOf); return Response.json(feed([], asOf)); }
+    return Response.json([]);
+  };
+  const base = { weekStart: '2026-12-07', todayKey: '2026-12-09', userId: 'a', timezone: 'UTC' };
+  const f = await interaction('WeekPixels', base);
+  const shown = () => f.nodes().find(node => Array.isArray(node.props?.days)).props.days.map(day => day.key);
   try {
-    const picker = () => f.nodes().find(node => node.type === 'input');
-    assert.equal(picker().props.value, '2027-01-01');
-    f.update({ ...base, todayKey: '2027-01-02' }); assert.equal(picker().props.value, '2027-01-02');
-    picker().props.onChange({ target: { value: '2026-12-25' } }); f.update();
-    for (const value of ['', '2026-02-30', '2027-01-03', '1000-01-01']) {
-      picker().props.onChange({ target: { value } }); f.update(); assert.equal(picker().props.value, '2026-12-25');
-    }
-    f.nodes().find(node => node.type === 'button' && node.props.children === 'Today').props.onClick(); f.update();
-    assert.equal(picker().props.value, '2027-01-02');
+    await settleView(f, () => reads.includes('2026-12-09'));
+    assert.deepEqual(shown(), weekDates('2026-12-07'));
+    assert.ok(!reads.some(asOf => asOf > '2026-12-09'));
+    f.update({ ...base, weekStart: '2026-11-30' });
+    await settleView(f, () => reads.includes('2026-12-06'));
+    assert.deepEqual(shown(), weekDates('2026-11-30'));
+    assert.ok(f.nodes().some(node => node.type === 'button' && node.props.children === 'Refresh memories'));
+    assert.ok(!f.nodes().some(node => node.type === 'input'));
   } finally { f.unmount(); globalThis.fetch = original; }
 });
 

@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../auth/Auth.jsx';
 import PageHeader from '../components/layout/PageHeader.jsx';
 import { Skeleton, StatePanel } from '../components/ui/StatePanel.jsx';
-import { entryTitle, entryTone } from '../features/journal/entryText.js';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
-import { createRecapLoader } from '../features/reflection/reflectionApi.js';
+import WeekPixels from '../features/pixelMemories/PixelMemories.jsx';
+import { chatApi } from '../features/reflection-chat/chatApi.js';
 import SavedReflection from '../features/reflection/SavedReflection.jsx';
-import { addDays, entriesByDay, parseDateKey, startOfWeek, toDateKey, weekDays, weekLabel } from '../features/reflection/week.js';
+import { addDays, entriesByDay, parseDateKey, startOfWeek, toDateKey, weekLabel } from '../features/reflection/week.js';
+import { useLocalDay } from '../lib/useLocalDay.js';
 
 function WeekPicker({ start, isCurrentWeek, onMove }) {
   return (
@@ -20,105 +21,35 @@ function WeekPicker({ start, isCurrentWeek, onMove }) {
   );
 }
 
-function MemoryStrip({ start, byDay }) {
+export function AskAboutWeek({ label }) {
+  const navigate = useNavigate();
+  const [state, setState] = useState({ busy: false, error: '' });
+  async function ask() {
+    if (state.busy) return;
+    setState({ busy: true, error: '' });
+    try {
+      const chat = await chatApi.create();
+      navigate(`/reflection-chat/${chat.id}`, { state: { draft: `What stood out in my journals from ${label}?` } });
+    } catch (error) {
+      setState({ busy: false, off: error.status === 404, error: error.message || 'Could not start a chat. Try again.' });
+    }
+  }
+  if (state.off) return <p className="week-ask saved-reflection-note" role="status">Reflection Chat is turned off on this server right now.</p>;
   return (
-    <section aria-labelledby="memories-heading">
-      <div className="aj-section-head">
-        <h2 id="memories-heading">Your week’s entries</h2>
-      </div>
-      <ol className="memory-strip">
-        {weekDays(start).map((day) => {
-          const key = toDateKey(day);
-          const dayEntries = byDay.get(key) || [];
-          const first = dayEntries[0];
-          const name = day.toLocaleDateString(undefined, { weekday: 'long' });
-          const tile = (
-            <>
-              <div className={`memory-art${first ? ` tone-${entryTone(first.id)}` : ' memory-art-empty'}`}>
-                <span aria-hidden="true">{first ? '✦' : '·'}</span>
-              </div>
-              <span className="memory-day">{day.toLocaleDateString(undefined, { weekday: 'short' })} {day.getDate()}</span>
-              <span className="memory-caption">
-                {first ? entryTitle(first.content) : 'No entry'}
-                {dayEntries.length > 1 && ` +${dayEntries.length - 1}`}
-              </span>
-            </>
-          );
-          return (
-            <li key={key}>
-              {first
-                ? <Link to={`/journal/${first.id}`} className="memory-tile" aria-label={`${name}: ${entryTitle(first.content)}`}>{tile}</Link>
-                : <div className="memory-tile memory-tile-empty">{tile}</div>}
-            </li>
-          );
-        })}
-      </ol>
-    </section>
-  );
-}
-
-function RecapBody({ state, onGenerate, onRefresh }) {
-  if (state.status === 'loading') {
-    return (
-      <div className="reflection-loading">
-        <p className="aj-kicker" role="status">Summarizing the events in your journals…</p>
-        <Skeleton count={3} className="reflection-skeleton" />
-      </div>
-    );
-  }
-  if (state.status === 'error') {
-    return (
-      <StatePanel icon="☁" tone="error" role="alert" title="Your recap couldn’t be generated"
-        action={state.code === 409
-          ? <button type="button" className="aj-btn" onClick={onRefresh}>Refresh entries</button>
-          : state.code !== 413 && <button type="button" className="aj-btn" onClick={onGenerate}>Try again</button>}>
-        {state.error}
-      </StatePanel>
-    );
-  }
-  if (state.status !== 'ready') {
-    return (
-      <StatePanel icon="✦" title="What happened this week"
-        action={<button type="button" className="aj-btn" onClick={onGenerate}>Generate weekly recap</button>}>
-        Sends this week’s text to AI.
-      </StatePanel>
-    );
-  }
-  const { summary, highlights, entry_count: count } = state.data;
-  if (!count) return (
-    <StatePanel title="No entries in this week" action={<button type="button" className="aj-btn" onClick={onRefresh}>Refresh entries</button>} />
-  );
-  return (
-    <>
-      <section className="reflection-story" aria-labelledby="story-heading">
-        <span className="aj-kicker">AI-generated · Based on {count} {count === 1 ? 'entry' : 'entries'}</span>
-        <h2 id="story-heading">Your week at a glance</h2>
-        <p>{summary}</p>
-        <button type="button" className="aj-btn aj-btn-outline" onClick={onGenerate}>Regenerate</button>
-      </section>
-      {highlights.length > 0 && (
-        <section className="reflection-card recap-events" aria-labelledby="highlights-heading">
-          <h3 className="aj-kicker" id="highlights-heading">Key events</h3>
-          <ul className="reflection-highlights">
-            {highlights.map((item, index) => <li key={index}>
-              <span>{item.text}</span>
-              <span className="recap-sources">{item.entry_ids.map((id, source) => (
-                <Link key={id} to={`/journal/${id}`}>View entry{item.entry_ids.length > 1 ? ` ${source + 1}` : ''}</Link>
-              ))}</span>
-            </li>)}
-          </ul>
-        </section>
-      )}
-    </>
+    <div className="week-ask">
+      <button type="button" className="aj-btn aj-btn-outline" disabled={state.busy} onClick={ask}>
+        {state.busy ? 'Starting chat…' : 'Ask about this week'}
+      </button>
+      {state.error && <p role="alert">{state.error}</p>}
+    </div>
   );
 }
 
 export default function ReflectionPage() {
   const { user } = useAuth();
+  const { todayKey, timezone } = useLocalDay();
   const [params, setParams] = useSearchParams();
   const { entries, status, error, reload } = useJournalEntries();
-  const [recap, setRecap] = useState({ key: '', status: 'idle' });
-  const [loader] = useState(() => createRecapLoader({ onChange: setRecap }));
 
   const thisWeek = startOfWeek(new Date());
   const requested = parseDateKey(params.get('week'));
@@ -126,30 +57,13 @@ export default function ReflectionPage() {
   const weekKey = toDateKey(start);
   const isCurrentWeek = weekKey === toDateKey(thisWeek);
 
-  const byDay = useMemo(() => entriesByDay(entries, parseDateKey(weekKey)), [entries, weekKey]);
+  const byDay = entriesByDay(entries, start);
   const weekCount = [...byDay.values()].reduce((total, list) => total + list.length, 0);
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  // Include source revisions/content, not just entry count: an edit must invalidate
-  // the recap even if the number of entries in the week stays unchanged.
-  const sourceKey = JSON.stringify([...byDay.values()].flat().map(
-    (entry) => [entry.id, entry.journal_date, entry.created_at, entry.updated_at, entry.content],
-  ));
-  const scope = `${user.id}:${weekKey}:${timezone}:${sourceKey}`;
-  useEffect(() => {
-    loader.cancel();
-    setRecap({ key: scope, status: 'idle' });
-    return () => loader.cancel();
-  }, [loader, scope]);
-  function generate() {
-    if (status === 'ready' && weekCount > 0) loader.run(scope, weekKey, timezone);
-  }
 
   function move(days) {
     const next = addDays(start, days);
     setParams(toDateKey(next) === toDateKey(thisWeek) ? {} : { week: toDateKey(next) });
   }
-
-  const current = recap.key === scope ? recap : { status: 'idle' };
 
   let content;
   if (status === 'loading') {
@@ -171,12 +85,7 @@ export default function ReflectionPage() {
       </StatePanel>
     );
   } else {
-    content = (
-      <>
-        <RecapBody state={current} onGenerate={generate} onRefresh={reload} />
-        <MemoryStrip start={start} byDay={byDay} />
-      </>
-    );
+    content = <WeekPixels key={user.id} weekStart={weekKey} todayKey={todayKey} timezone={timezone} userId={user.id} />;
   }
 
   return (
@@ -195,6 +104,7 @@ export default function ReflectionPage() {
         </header>
         {content}
         <SavedReflection key={`${user.id}:${weekKey}`} periodStart={weekKey} />
+        {status === 'ready' && weekCount > 0 && <AskAboutWeek label={weekLabel(start)} />}
       </div>
     </main>
   );

@@ -25,8 +25,9 @@ function Reflection({ entry, onSummarize, state }) {
   if (entry.ai_summary) {
     return (
       <aside className="entry-note" aria-labelledby="note-heading">
-        <span className="aj-kicker" id="note-heading">A note to myself ✦</span>
+        <span className="aj-kicker" id="note-heading">✦ AI reflection</span>
         <p className="entry-note-summary">{entry.ai_summary}</p>
+        <p className="entry-note-source">Written by AI from this journal. It can be wrong.</p>
         <button
           type="button"
           className="aj-btn aj-btn-quiet"
@@ -41,7 +42,8 @@ function Reflection({ entry, onSummarize, state }) {
   }
   return (
     <aside className="entry-note entry-note-empty" aria-labelledby="note-heading">
-      <span className="aj-kicker" id="note-heading">A note to myself ✦</span>
+      <span className="aj-kicker" id="note-heading">✦ AI reflection</span>
+      <p className="entry-note-source">Reflect sends this journal to AI.</p>
       <button type="button" className="aj-btn" onClick={onSummarize} disabled={state.busy}>
         {state.busy ? 'Reflecting…' : 'Reflect'}
       </button>

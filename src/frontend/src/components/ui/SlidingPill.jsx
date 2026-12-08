@@ -17,7 +17,7 @@ function placePill(pill, animate) {
   }
 }
 
-export default function SlidingPill({ active, tone }) {
+export default function SlidingPill({ active }) {
   const pill = useRef(null);
 
   useLayoutEffect(() => {
@@ -39,5 +39,5 @@ export default function SlidingPill({ active, tone }) {
     return () => observer.disconnect();
   }, []);
 
-  return <span ref={pill} className="aj-pill" data-tone={tone} aria-hidden="true" />;
+  return <span ref={pill} className="aj-pill" aria-hidden="true" />;
 }

@@ -49,6 +49,8 @@
   color: var(--foreground);
 }
 
+.login-notice { margin: 0 0 4px; padding: 8px 10px; border-radius: var(--radius); background: var(--muted); color: var(--foreground); font-size: 13px; }
+
 .login-field { display: grid; gap: 4px; }
 
 .login-input {

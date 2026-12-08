@@ -12,6 +12,7 @@ import {
 } from '../src/frontend/src/features/settings/preferences.js';
 import { prefersReducedMotion } from '../src/frontend/src/lib/motion.js';
 import { createAudioRecorder } from '../src/frontend/src/features/record/audioRecorder.js';
+import { exportMarkdown, forgetAccountOnDevice, takeAccountDeletedNotice } from '../src/frontend/src/features/settings/accountData.js';
 
 function browser(context, initial = []) {
   const data = new Map(initial);
@@ -104,6 +105,40 @@ test('Settings shows each section with labelled controls and safe defaults', asy
   assert.match(html, /<option value="" selected="">Default microphone<\/option>/);
   assert.match(html, /Nothing saved/);
   assert.doesNotMatch(html, /Week starts/);
+  for (const text of ['Your data', 'Download my journals', 'Readable (.md)', 'Data (.json)', 'Delete account…', 'How AI uses your journals']) assert.ok(html.includes(text), text);
+  for (const service of ['Groq', 'Deepgram', 'PixelLab']) assert.match(html, new RegExp(`<th scope="row">${service}</th>`));
+  assert.match(html, /audio isn’t kept/);
+  assert.match(html, /id="ai-privacy"/);
+});
+
+test('the readable export lists every journal by date with its full text', () => {
+  const markdown = exportMarkdown([
+    { journal_date: '2026-12-05', title: 'Library until late', content: 'Library until late.\nTôi mệt.\n' },
+    { journal_date: '2026-12-06', title: '', content: 'A walk.' },
+  ], '2026-12-07');
+  assert.match(markdown, /^# My AuraJournal\n\nExported Monday, December 7, 2026 · 2 journals\n/);
+  assert.match(markdown, /## Saturday, December 5, 2026\n\n\*\*Library until late\*\*\n\nLibrary until late\.\nTôi mệt\.\n/);
+  assert.match(markdown, /## Sunday, December 6, 2026\n\nA walk\.\n$/);
+  assert.match(exportMarkdown([], '2026-12-07'), /0 journals\n$/);
+});
+
+test('account deletion clears only that account’s drafts on this device and leaves one login notice', context => {
+  const values = new Map([
+    ['aurajournal:journal-draft:v1:user%20a:new', 'draft'], ['aurajournal:journal-draft:v1:user%20a:record%3Atake', 'take'],
+    ['aurajournal:journal-draft:v1:user%20b:new', 'other'], ['unrelated', 'keep'],
+  ]);
+  const session = { get length() { return values.size; }, key: index => [...values.keys()][index] ?? null,
+    getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const local = new Map([['aurajournal:last-opened:user a', '{}']]);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { removeItem: key => local.delete(key) } });
+  context.after(() => previous ? Object.defineProperty(globalThis, 'localStorage', previous) : delete globalThis.localStorage);
+  forgetAccountOnDevice('user a', session);
+  assert.deepEqual([...values.keys()].sort(), ['aurajournal:account-deleted', 'aurajournal:journal-draft:v1:user%20b:new', 'unrelated']);
+  assert.equal(local.size, 0);
+  assert.equal(takeAccountDeletedNotice(session), true);
+  assert.equal(takeAccountDeletedNotice(session), false);
+  assert.equal(takeAccountDeletedNotice({ getItem() { throw new Error('blocked'); } }), false);
 });
 
 test('microphone options hide system aliases, number unnamed inputs and keep a saved device', async () => {

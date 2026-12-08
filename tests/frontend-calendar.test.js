@@ -10,7 +10,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { parseDateKey, toDateKey } from '../src/frontend/src/lib/localDate.js';
-import { calendarKeyboardDate, currentStreak, dateInMonth, groupEntriesByDay, HEATMAP, heatLevel, moodPresentation,
+import { calendarKeyboardDate, currentStreak, dateInMonth, groupEntriesByDay, HEATMAP, heatLevel,
   monthCells, monthKey, parseMonthKey, shiftMonth } from '../src/frontend/src/features/calendar/calendarModel.js';
 import { calendarViewParams, calendarViewState } from '../src/frontend/src/features/calendar/useCalendarView.js';
 
@@ -74,16 +74,14 @@ test('Calendar uses saved journal dates for backdated entries and rejects malfor
   assert.equal(byDay.size, 2);
 });
 
-test('date-only URLs open their month, explicit months win conflicts, and Heatmap is the reliable default', () => {
+test('date-only URLs open their month and explicit months win conflicts', () => {
   const state = query => calendarViewState(new URLSearchParams(query), '2026-11-19');
   assert.equal(monthKey(state('date=2024-02-29').month), '2024-02');
   assert.equal(state('date=2024-02-29').selectedKey, '2024-02-29');
   assert.equal(state('month=2026-10&date=2024-02-29').selectedKey, null);
   assert.equal(monthKey(state('month=invalid&date=2024-02-29').month), '2024-02');
   assert.equal(monthKey(state('date=2026-02-29').month), '2026-11');
-  assert.equal(state('').mode, 'heatmap');
-  assert.equal(state('mode=unknown').mode, 'heatmap');
-  assert.equal(state('mode=mood').mode, 'mood');
+  assert.equal('mode' in state('mode=mood'), false);
 });
 
 test('URL transitions retain and clamp selection, preserve unrelated params and stay stable through repeated actions', () => {
@@ -94,18 +92,17 @@ test('URL transitions retain and clamp selection, preserve unrelated params and 
   assert.equal(update({ type: 'month', month: '2026-03' }).selectedKey, '2026-03-28');
   assert.equal(update({ type: 'date', key: '2024-02-29' }).selectedKey, '2024-02-29');
   assert.equal(update({ type: 'month', month: '2025-02' }).selectedKey, '2025-02-28');
-  update({ type: 'mode', mode: 'mood' });
   assert.equal(params.get('date'), '2025-02-28');
   assert.equal(params.get('keep'), 'private');
   const before = params.toString();
-  for (const action of [{ type: 'month', month: 'bad' }, { type: 'date', key: '2026-02-29' }, { type: 'mode', mode: 'bad' }]) {
+  for (const action of [{ type: 'month', month: 'bad' }, { type: 'date', key: '2026-02-29' }, { type: 'mode', mode: 'mood' }]) {
     update(action); assert.equal(params.toString(), before);
   }
   update({ type: 'date', key: '2025-02-28' });
   assert.equal(params.toString(), before);
   assert.equal(update({ type: 'today' }).selectedKey, today);
   assert.equal(params.get('month'), '2026-11');
-  assert.equal(params.get('mode'), 'mood');
+  assert.equal(params.get('mode'), 'heatmap');
   params = new URLSearchParams('month=2026-01&date=2026-01-01');
   for (let i = 1; i <= 120; i++) update({ type: 'month', month: monthKey(shiftMonth(parseMonthKey('2026-01'), i)) });
   assert.equal(params.get('date'), '2036-01-01');
@@ -152,12 +149,10 @@ test('current streak uses distinct active days through today or yesterday, ignor
   assert.equal(currentStreak(new Map(), today).count, 0);
 });
 
-test('heatmap has fixed Figma buckets; unknown moods never acquire a made-up category', () => {
+test('heatmap has fixed Figma buckets', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 1000].map(heatLevel), [0, 1, 2, 3, 4, 4]);
   assert.equal(heatLevel(NaN), 0);
   assert.equal(HEATMAP[4].color, '#eaa0bd');
-  assert.equal(moodPresentation('calm').color, '#ddeadc');
-  for (const value of [undefined, null, 'unknown', 'toString', 'sage']) assert.equal(moodPresentation(value), null);
 });
 
 test('large entry indexes retain every entry without expanding the month grid', () => {
@@ -192,14 +187,14 @@ function render(Component, props, url = '/dashboard') {
 test('calendar links only single-entry days, distinguishes today/selection, and exposes accessible counts', async () => {
   const { Calendar } = await components;
   const byDay = groupEntriesByDay([entry('single', 2026, 10, 1), entry('a', 2026, 10, 2), entry('b', 2026, 10, 2)]).byDay;
-  const props = { month: new Date(2026, 9, 1), todayKey: '2026-10-03', selectedKey: '2026-10-02', mode: 'mood', byDay, status: 'ready' };
+  const props = { month: new Date(2026, 9, 1), todayKey: '2026-10-03', selectedKey: '2026-10-02', byDay, status: 'ready' };
   const html = render(Calendar, props);
   assert.match(html, /href="\/journal\/single"/);
   assert.doesNotMatch(html, /href="\/journal\/(?:a|b)"/);
-  assert.match(html, /2 journals, mood unavailable/);
+  assert.match(html, /2 journals"/);
   assert.match(html, /aria-current="date"/);
   assert.match(html, /aria-selected="true"/);
-  assert.match(html, /Mood information is not available/);
+  assert.doesNotMatch(html, /Mood|mood/);
   assert.equal((html.match(/calendar-entry-dot/g) || []).length, 2);
   const loading = render(Calendar, { ...props, status: 'loading' });
   assert.doesNotMatch(loading, /href="\/journal\//);
@@ -207,19 +202,16 @@ test('calendar links only single-entry days, distinguishes today/selection, and 
   assert.match(loading, /journal activity unavailable/);
 });
 
-test('mode rendering preserves dates, has real heat levels and supports future mood fixtures', async () => {
+test('heatmap rendering preserves dates and has real heat levels', async () => {
   const { Calendar } = await components;
   const byDay = groupEntriesByDay(Array.from({ length: 5 }, (_, i) => entry(`id${i}`, 2026, 10, 1))).byDay;
   const props = { month: new Date(2026, 9, 1), todayKey: '2026-10-03', selectedKey: '2026-10-01', byDay, status: 'ready' };
-  const heatmap = render(Calendar, { ...props, mode: 'heatmap' });
+  const heatmap = render(Calendar, props);
   assert.match(heatmap, /--calendar-day-color:#eaa0bd/);
   assert.match(heatmap, /4\+ entries/);
   assert.match(heatmap, /5 journals/);
   assert.equal((heatmap.match(/data-date=/g) || []).length, 31);
-  const mood = render(Calendar, { ...props, mode: 'mood', moodsByDay: new Map([['2026-10-01', 'happy']]) });
-  assert.match(mood, /--calendar-day-color:#f4e4bd/);
-  assert.match(mood, /5 journals, Happy/);
-  assert.equal((mood.match(/data-date=/g) || []).length, 31);
+  assert.match(render(Calendar, { ...props, mode: 'mood' }), /--calendar-day-color:#eaa0bd/);
 });
 
 test('selected day shows exact entry links, empty feedback and bounded initial cards', async () => {
@@ -252,7 +244,7 @@ test('Dashboard preserves loading/error/empty distinctions and excludes unrelate
   assert.doesNotMatch(empty, /Moments saved|MOST MENTIONED|Watch recap|music-player|record-trigger/);
 });
 
-test('Dashboard reads month, mode and selected day from URL and rejects invalid dates', async () => {
+test('Dashboard reads month and selected day from URL and rejects invalid dates', async () => {
   const { default: DashboardPage } = await components;
   globalThis.__calendarEntries = { entries: [entry('one', 2026, 10, 2), entry('two', 2026, 10, 2)], status: 'ready', reload() {} };
   const html = render(DashboardPage, {}, '/dashboard?month=2026-10&date=2026-10-02&mode=heatmap');
@@ -356,20 +348,18 @@ test('single-entry activation retains selection and modified clicks leave the cu
   assert.equal(f.params.get('date'), '2024-03-01');
 });
 
-test('month picker, display toggle and Today share URL selection state', async () => {
+test('month picker and Today share URL selection state', async () => {
   const f = await calendarInteraction('month=2024-01&date=2024-01-31');
   f.nodes().find(node => node.type === 'input' && node.props.type === 'month').props.onChange({ target: { value: '2024-02' } }); f.render();
   assert.equal(f.params.get('date'), '2024-02-29');
-  f.nodes().find(node => node.type === 'button' && node.props.children === 'Mood').props.onClick(); f.render();
-  assert.equal(f.params.get('mode'), 'mood');
-  assert.equal(f.params.get('date'), '2024-02-29');
+  assert.equal(f.nodes().some(node => node.type === 'button' && ['Mood', 'Heatmap'].includes(node.props.children)), false);
   f.nodes().find(node => node.type === 'button' && node.props.children === 'Today').props.onClick(); f.render();
   assert.equal(f.params.get('month'), '2024-03');
   assert.equal(f.params.get('date'), '2024-03-19');
   assert.equal(f.day('2024-03-19').props['aria-current'], 'date');
 });
 
-test('the view hook composes rapid month/mode actions before render and accepts external URL changes', async () => {
+test('the view hook composes rapid month actions before render and accepts external URL changes', async () => {
   let params = new URLSearchParams('month=2024-01&date=2024-01-31'), ref;
   const navigations = [];
   const result = await build({ entryPoints: [fileURLToPath(new URL('../src/frontend/src/features/calendar/useCalendarView.js', import.meta.url))],
@@ -391,10 +381,9 @@ test('the view hook composes rapid month/mode actions before render and accepts 
   const view = module.exports.useCalendarView();
   view.changeMonth(new Date(2024, 1, 1), 1);
   view.changeMonth(new Date(2024, 1, 1), 1); // Same rendered button, before router rerenders.
-  view.changeMode('mood');
+  assert.equal(view.changeMode, undefined);
   assert.equal(params.get('month'), '2024-03');
   assert.equal(params.get('date'), '2024-03-29');
-  assert.equal(params.get('mode'), 'mood');
   assert.ok(navigations.every(call => call.options.replace));
   params = new URLSearchParams('month=2023-12&date=2023-12-31&mode=heatmap');
   const back = module.exports.useCalendarView();

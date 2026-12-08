@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import AuthLayout, { Field, SwitchLink, useShake } from '../auth/AuthLayout.jsx';
 import { useAuth } from '../auth/Auth.jsx';
+import { takeAccountDeletedNotice } from '../features/settings/accountData.js';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [deleted] = useState(takeAccountDeletedNotice);
   const { authenticate } = useAuth();
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
@@ -39,6 +41,7 @@ export default function Login() {
     <AuthLayout>
       <form className={`login-form reveal${refuse.className}`} onSubmit={submit} onAnimationEnd={refuse.onAnimationEnd} noValidate>
         <h1 className="login-title">AuraJournal</h1>
+        {deleted && <p className="login-notice" role="status">Your account and journals were deleted.</p>}
 
         <Field
           id="email"
