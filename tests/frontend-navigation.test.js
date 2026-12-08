@@ -12,12 +12,12 @@ const origin = new URL('https://journal.example/record');
 const click = (changes = {}) => ({ button: 0, defaultPrevented: false, ...changes });
 const anchor = (href, target = '', download = false) => ({ href, target, hasAttribute: name => name === 'download' && download });
 
-test('floating record visibility is limited to the content routes including the dedicated memories gallery', () => {
-  for (const path of ['/dashboard', '/history', '/memories', '/reflection', '/journal/entry-id', '/dashboard/']) {
+test('floating record visibility is limited to the content routes', () => {
+  for (const path of ['/dashboard', '/history', '/reflection', '/journal/entry-id', '/dashboard/']) {
     assert.equal(navigationMode(path).floatingRecord, true, path);
     assert.equal(navigationMode(path).record, false, path);
   }
-  for (const path of ['/', '/record', '/record/', '/login', '/register', '/missing', '/journal', '/journal/new', '/journal/new/']) {
+  for (const path of ['/', '/memories', '/record', '/record/', '/login', '/register', '/missing', '/journal', '/journal/new', '/journal/new/']) {
     assert.equal(navigationMode(path).floatingRecord, false, path);
   }
   assert.equal(navigationMode('/record/').record, true);
@@ -55,10 +55,11 @@ test('desktop sidebar starts collapsed with working links, accessible names, and
   const html = render(Sidebar);
   assert.match(html, /data-expanded="false"/);
   assert.match(html, /aria-label="Main navigation"/);
-  for (const [label, path] of [['Today', '/'], ['Dashboard', '/dashboard'], ['History', '/history'], ['Moments in Pixels', '/memories'], ['Weekly recap', '/reflection'], ['Reflection Chat', '/reflection-chat']]) {
+  for (const [label, path] of [['Today', '/'], ['Dashboard', '/dashboard'], ['History', '/history'], ['Weekly recap', '/reflection'], ['Reflection Chat', '/reflection-chat']]) {
     assert.match(html, new RegExp(`aria-label="${label}"`));
     assert.ok(html.includes(`href="${path}"`));
   }
+  assert.doesNotMatch(html, /Moments in Pixels|href="\/memories"/);
   assert.match(html, /aria-label="Keep navigation expanded" aria-pressed="false"/);
   assert.doesNotMatch(html, /soon|aria-disabled="true"|tabindex="-1"/);
 });
@@ -66,7 +67,7 @@ test('desktop sidebar starts collapsed with working links, accessible names, and
 test('sidebar highlights exactly one route, including History for a journal detail', async () => {
   const { Sidebar } = await components;
   for (const [path, label] of [['/', 'Today'], ['/dashboard', 'Dashboard'], ['/history', 'History'],
-    ['/memories', 'Moments in Pixels'], ['/journal/id', 'History'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Weekly recap'], ['/reflection-chat/abc', 'Reflection Chat']]) {
+    ['/journal/id', 'History'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Weekly recap'], ['/reflection-chat/abc', 'Reflection Chat']]) {
     const html = render(Sidebar, {}, path);
     assert.equal((html.match(/aria-current="page"/g) || []).length, 1, path);
     const active = html.match(/<(?:a|button)[^>]*aria-current="page"[^>]*>/)?.[0];

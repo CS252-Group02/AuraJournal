@@ -30,7 +30,7 @@ export function createChatWorkspace(api = chatApi) {
           cursor: data.next_cursor, listStatus: 'ready',
           ...(summary && state.detail ? { detail: { ...state.detail, chat: { ...state.detail.chat, title: summary.title } } } : {}) });
       }
-    } catch (error) { if (task.current()) update({ listStatus: 'error', listError: error.message }); }
+    } catch (error) { if (task.current()) update(error.status === 404 ? { listStatus: 'disabled', listError: '' } : { listStatus: 'error', listError: error.message }); }
   }
   async function open(id) {
     if (state.chatId) drafts.set(state.chatId, { draft: state.draft, retry: state.retry || state.pending, retryAt: state.retryAt });
@@ -56,7 +56,7 @@ export function createChatWorkspace(api = chatApi) {
       const data = await api.create(task.signal);
       if (!task.current()) return null;
       update({ chats: [data, ...state.chats], creating: false }); return data.id;
-    } catch (error) { if (task.current()) update({ creating: false, listError: error.message }); }
+    } catch (error) { if (task.current()) update(error.status === 404 ? { creating: false, listStatus: 'disabled', listError: '' } : { creating: false, listError: error.message }); }
     return null;
   }
   async function older() {

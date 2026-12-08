@@ -243,20 +243,14 @@ URLs and logout revocation remain in place.
 The dedicated frontend gallery never calls this POST. It remains available only
 for older consumers; it cannot start or retry provider work.
 
-## Dedicated Moments in Pixels gallery
+## Moments in Pixels on the weekly recap
 
-`/memories` is a protected content page inside the existing AppShell. It shares
-navigation, the account menu, theme controls and floating Record link. Dashboard
-links to the page and retains its calendar/activity/reflection/mood features; it
-no longer embeds a second gallery.
-
-The UI shows exactly **seven consecutive browser-local calendar dates** ending on
-the selected date, independently of the feed's seven occupied dates. It creates
-seven stable slots and matches groups by `journal_date`, leaving unoccupied slots
-empty and ignoring occupied dates outside that calendar range. It preserves all
-journals/images on each visible date. Today follows the shared local-day clock at
-midnight and on focus/timezone changes; historical selections stay fixed. The date
-picker retains its `1000-01-07` minimum and today's local date as its maximum.
+The gallery is part of the Weekly recap page (`/reflection`); `/memories` redirects
+there. It follows the recap's week picker and shows the **seven Monday–Sunday
+browser-local dates** of the selected week. The feed is read with `as_of` set to
+that Sunday, or today for the current week, so later days in the current week stay
+empty. Groups are matched to the seven slots by `journal_date`; occupied dates
+outside the week are ignored, and all journals/images on each visible date are kept.
 
 The grouped feed is the authoritative artwork/status source. Journal captions use
 one authenticated journal-list read scoped to the visible seven calendar dates

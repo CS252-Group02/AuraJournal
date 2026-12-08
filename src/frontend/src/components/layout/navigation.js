@@ -15,7 +15,7 @@ export function navigationMode(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';
   return {
     record: path === '/record',
-    floatingRecord: ['/dashboard', '/history', '/memories', '/reflection'].includes(path) ||
+    floatingRecord: ['/dashboard', '/history', '/reflection'].includes(path) ||
       (path !== '/journal/new' && Boolean(matchPath('/journal/:id', path))),
   };
 }

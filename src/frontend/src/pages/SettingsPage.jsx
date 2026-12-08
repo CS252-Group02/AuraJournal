@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
+import { getAuthEpoch, subscribeAuthChanges } from '../lib/api.js';
+import { toDateKey } from '../lib/localDate.js';
+import { DELETE_WORD, downloadFile, exportMarkdown, forgetAccountOnDevice } from '../features/settings/accountData.js';
+import { deleteAccount, fetchExport } from '../features/settings/accountApi.js';
 import PageHeader from '../components/layout/PageHeader.jsx';
 import SlidingPill from '../components/ui/SlidingPill.jsx';
 import AppearanceToggle from '../theme/AppearanceToggle.jsx';
@@ -57,10 +62,101 @@ function Section({ id, title, children }) {
   </section>;
 }
 
+const AI_SERVICES = [
+  ['Groq', 'Journal text', 'When you press Reflect, generate a weekly reflection, chat in Reflection Chat, use AI proofreading, or save a journal while automatic artwork is on.'],
+  ['Deepgram', 'Your voice', 'Only while you record. The audio isn’t kept; only the text is saved.'],
+  ['PixelLab', 'A short scene description', 'When automatic artwork is on and you save or change a journal.'],
+];
+
+function AiPrivacy() {
+  return <section id="ai-privacy" className="settings-section" aria-labelledby="settings-ai">
+    <h2 id="settings-ai" className="aj-kicker">How AI uses your journals</h2>
+    <div className="settings-card settings-ai">
+      <p>AuraJournal sends your journals to these services only when you use the features below.</p>
+      <div className="settings-table-wrap"><table>
+        <thead><tr><th scope="col">Service</th><th scope="col">What’s sent</th><th scope="col">When</th></tr></thead>
+        <tbody>{AI_SERVICES.map(([service, what, when]) => <tr key={service}><th scope="row">{service}</th><td>{what}</td><td>{when}</td></tr>)}</tbody>
+      </table></div>
+    </div>
+  </section>;
+}
+
+function useJournalExport() {
+  const [state, setState] = useState({ busy: '', error: '' });
+  const request = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
+  async function download(format) {
+    if (request.current) return;
+    const controller = new AbortController(), epoch = getAuthEpoch();
+    const unsubscribe = subscribeAuthChanges(() => controller.abort());
+    request.current = controller;
+    setState({ busy: format, error: '' });
+    try {
+      const journals = await fetchExport(controller.signal);
+      if (controller.signal.aborted || getAuthEpoch() !== epoch) return;
+      if (format === 'md') downloadFile('aurajournal-journals.md', exportMarkdown(journals, toDateKey(new Date())), 'text/markdown');
+      else downloadFile('aurajournal-export.json', JSON.stringify(journals, null, 2) + '\n', 'application/json');
+      setState({ busy: '', error: '' });
+    } catch {
+      if (!controller.signal.aborted) setState({ busy: '', error: 'Couldn’t download your journals. Try again.' });
+    } finally {
+      unsubscribe();
+      if (request.current === controller) { request.current = null; setState(current => ({ ...current, busy: '' })); }
+    }
+  }
+  return [state, download];
+}
+
+function DeleteAccount({ user }) {
+  const dialog = useRef(null), opener = useRef(null);
+  const [typed, setTyped] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const confirmed = typed.trim() === DELETE_WORD;
+  function open() { setTyped(''); setError(''); dialog.current?.showModal(); }
+  function close() { if (busy) return; dialog.current?.close(); opener.current?.focus(); }
+  async function submit(event) {
+    event.preventDefault();
+    if (!confirmed || busy) return;
+    setBusy(true); setError('');
+    try {
+      await deleteAccount();
+      forgetAccountOnDevice(user.id);
+      dialog.current?.close();
+      window.dispatchEvent(new Event('aurajournal:unauthorized'));
+    } catch (failure) {
+      setBusy(false);
+      setError(failure.status === 401 ? 'Your session expired, so nothing was deleted. Log in again and retry.'
+        : failure.status ? 'Couldn’t delete your account. Nothing was removed. Try again.'
+          : 'Couldn’t reach AuraJournal, so the deletion wasn’t confirmed. Check your connection and try again.');
+    }
+  }
+  return <>
+    <button ref={opener} type="button" className="aj-btn aj-btn-danger settings-delete" onClick={open}>Delete account…</button>
+    <dialog ref={dialog} className="aj-dialog settings-delete-dialog" aria-labelledby="delete-account-title" aria-describedby="delete-account-description"
+      onCancel={event => { event.preventDefault(); close(); }}>
+      <form onSubmit={submit} noValidate>
+        <h2 id="delete-account-title">Delete your account?</h2>
+        <p id="delete-account-description">This permanently removes your account, journals, reflections, chats and artwork. You can’t undo it. Download your journals first if you want a copy.</p>
+        <label htmlFor="delete-account-confirm">Type {DELETE_WORD} to confirm</label>
+        <input id="delete-account-confirm" className="settings-delete-input" value={typed} autoComplete="off" autoCapitalize="characters"
+          spellCheck="false" disabled={busy} onChange={event => setTyped(event.target.value)} aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'delete-account-error' : undefined} />
+        {error && <p id="delete-account-error" className="aj-error" role="alert">{error}</p>}
+        <div className="entry-actions">
+          <button type="button" className="aj-btn aj-btn-quiet" disabled={busy} onClick={close}>Cancel</button>
+          <button type="submit" className="aj-btn aj-btn-danger-solid" disabled={!confirmed || busy}>{busy ? 'Deleting…' : 'Delete forever'}</button>
+        </div>
+      </form>
+    </dialog>
+  </>;
+}
+
 function SettingsContent({ user }) {
   const [preferences, update] = usePreferences();
   const microphones = useMicrophones(preferences.microphone);
   const [remembered, setRemembered] = useState(() => Boolean(getLastOpened(user.id)));
+  const [exporting, download] = useJournalExport();
+  const { hash } = useLocation();
+  useEffect(() => { if (hash === '#ai-privacy') document.getElementById('ai-privacy')?.scrollIntoView(); }, [hash]);
 
   function forget() {
     clearLastOpened(user.id);
@@ -121,6 +217,21 @@ function SettingsContent({ user }) {
             </div>
           </Row>
         </Section>
+
+        <Section id="settings-data" title="Your data">
+          <Row title="Download my journals" titleId="settings-export">
+            <div className="settings-action">
+              <button type="button" className="aj-btn aj-btn-outline" disabled={Boolean(exporting.busy)} onClick={() => download('md')}>
+                {exporting.busy === 'md' ? 'Preparing…' : 'Readable (.md)'}</button>
+              <button type="button" className="aj-btn aj-btn-outline" disabled={Boolean(exporting.busy)} onClick={() => download('json')}>
+                {exporting.busy === 'json' ? 'Preparing…' : 'Data (.json)'}</button>
+            </div>
+            {exporting.error && <p className="aj-error settings-row-error" role="alert">{exporting.error}</p>}
+          </Row>
+          <Row title="Delete account and all journals" titleId="settings-delete"><DeleteAccount user={user} /></Row>
+        </Section>
+
+        <AiPrivacy />
       </div>
     </main>
   );

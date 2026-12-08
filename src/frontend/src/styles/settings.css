@@ -21,7 +21,19 @@
 }
 .settings-switch[aria-checked="true"] > span { background: var(--aj-accent); }
 .settings-switch[aria-checked="true"] > span::after { translate: 18px 0; }
-.settings-action { display: flex; align-items: center; gap: 16px; }
+.settings-action { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.settings-row-error { flex-basis: 100%; margin: 0; }
+.settings-ai { padding: 18px 20px; }
+.settings-ai > p { margin: 0 0 12px; color: var(--aj-muted); font-size: 14px; line-height: 1.6; }
+.settings-table-wrap { overflow-x: auto; }
+.settings-ai table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+.settings-ai :is(th, td) { padding: 10px 12px 10px 0; border-top: 1px solid var(--aj-line); text-align: left; vertical-align: top; }
+.settings-ai thead th { border-top: 0; padding-top: 0; color: var(--aj-muted); font-size: 12px; font-weight: 600; }
+.settings-ai tbody th { font-weight: 600; white-space: nowrap; }
+.settings-delete-dialog label { display: block; margin: 16px 0 6px; font-weight: 500; }
+.settings-delete-input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--aj-line); border-radius: 4px; background: var(--aj-bg); color: var(--aj-ink); font: 600 16px/1.4 ui-monospace, monospace; letter-spacing: .08em; }
+.settings-delete-dialog .aj-error { margin: 10px 0 0; }
+.settings-delete-dialog .entry-actions { margin-top: 20px; }
 .settings-action > span { color: var(--aj-muted); font-size: 13px; }
 .theme-picker { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px; }
 .settings-page .theme-card {
@@ -49,9 +61,15 @@
 .theme-preview-tones > span:nth-child(1) { background: var(--tone-rose); }
 .theme-preview-tones > span:nth-child(2) { background: var(--tone-sky); }
 .theme-preview-tones > span:nth-child(3) { background: var(--tone-sage); }
-.settings-page :is(button, select):focus-visible { outline: 3px solid var(--aj-focus); outline-offset: 3px; }
+.settings-page :is(button, select, input):focus-visible { outline: 3px solid var(--aj-focus); outline-offset: 3px; }
+:root[data-theme="dark"] .settings-switch > span { background: var(--aj-line); }
 :root[data-theme="dark"] .settings-switch > span::after { background: var(--aj-ink); }
 @media (max-width: 640px) {
   .settings-row { padding: 16px; }
   .settings-select { min-width: 0; width: 100%; }
+  .settings-ai { padding: 16px; }
+  .settings-ai thead { display: none; }
+  .settings-ai tr { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--aj-line); }
+  .settings-ai tbody tr:first-child { border-top: 0; }
+  .settings-ai :is(th, td) { padding: 0; border: 0; }
 }

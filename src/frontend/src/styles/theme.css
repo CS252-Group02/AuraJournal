@@ -69,7 +69,6 @@
 
 :is(input, textarea)::placeholder { color: var(--aj-muted); opacity: 1; }
 
-:root[data-theme="dark"] .dashboard-page .calendar-mode button:last-child[aria-pressed="true"] { background: #d6acbf; color: #30262b; }
 
 :root[data-theme="dark"] .record-page[data-has-record-image="true"] .record-background::before {
   inset: 0; z-index: 1;

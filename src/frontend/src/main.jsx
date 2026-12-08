@@ -1,6 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import JournalPage from './pages/JournalPage.jsx';
 import JournalEditorPage from './pages/JournalEditorPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -11,7 +11,6 @@ import EntryPage from './pages/EntryPage.jsx';
 import ReflectionChatPage from './pages/ReflectionChatPage.jsx';
 import ReflectionPage from './pages/ReflectionPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
-import PixelMemoriesPage from './pages/PixelMemoriesPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import AppShell from './components/layout/AppShell.jsx';
 import './styles/index.css';
@@ -30,7 +29,7 @@ createRoot(document.getElementById('root')).render(
             <Route element={<PrivatePage><AppShell /></PrivatePage>}>
               <Route index element={<JournalPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/memories" element={<PixelMemoriesPage />} />
+              <Route path="/memories" element={<Navigate to="/reflection" replace />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/journal/new" element={<JournalEditorPage />} />
               <Route path="/journal/:id" element={<EntryPage />} />

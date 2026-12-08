@@ -117,7 +117,7 @@ async function loadPage() {
   const { fileURLToPath } = await import('node:url');
   const { dirname } = await import('node:path');
   const result = await build({
-    stdin: { contents: (await readFile(file, 'utf8')) + '\nexport { RecapBody };',
+    stdin: { contents: await readFile(file, 'utf8'),
       resolveDir: dirname(fileURLToPath(file)), loader: 'jsx' },
     bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
     plugins: [{ name: 'mock-page-context', setup(builder) {
@@ -128,7 +128,7 @@ async function loadPage() {
         contents: 'export const useJournalEntries = () => globalThis.__recapPageEntries;', loader: 'js',
       }));
       builder.onLoad({ filter: /[\\/]lib[\\/]api\.js$/ }, () => ({
-        contents: 'export const api = () => {throw new Error("Unexpected request during render")}; export const getAuthEpoch = () => 0; export const subscribeAuthChanges = () => () => {};', loader: 'js',
+        contents: 'export const api = () => {throw new Error("Unexpected request during render")}; export const apiPng = api; export const getAuthEpoch = () => 0; export const subscribeAuthChanges = () => () => {};', loader: 'js',
       }));
     } }],
   });
@@ -137,22 +137,18 @@ async function loadPage() {
   return module.exports;
 }
 
-test('weekly page renders factual recap controls and seven-day links, with no question panel', async () => {
+test('weekly page shows the pixel week, one AI reflection and a chat shortcut without the old recap panel', async () => {
   const page = await loadPage();
   globalThis.__recapPageEntries = { entries: [{ id: 'practice-entry', content: 'Finished an exam.',
     created_at: new Date().toISOString(), updated_at: new Date().toISOString() }], status: 'ready', reload() {} };
   const html = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(page.default)));
   assert.match(html, /Weekly recap/);
-  assert.match(html, /Generate weekly recap/);
-  assert.match(html, /practice-entry/);
-  assert.doesNotMatch(html, /Questions to sit with|Pixel-art memory|What did you learn/);
-  const ready = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(page.RecapBody, {
-    state: { status: 'ready', data: { summary: 'You completed an exam.', entry_count: 1,
-      highlights: [{ text: 'Exam completed.', entry_ids: ['practice-entry'] }] } },
-  })));
-  assert.match(ready, /You completed an exam/);
-  assert.match(ready, /AI-generated/);
-  assert.match(ready, /Key events/);
-  assert.match(ready, /Regenerate/);
-  assert.match(ready, /href="\/journal\/practice-entry"/);
+  assert.match(html, /Moments in Pixels/);
+  assert.equal((html.match(/data-memory-date=/g) || []).length, 7);
+  assert.equal((html.match(/AI reflection/g) || []).length, 1);
+  assert.match(html, /Ask about this week/);
+  assert.doesNotMatch(html, /Generate weekly recap|Key events|Your week’s entries|Questions to sit with/);
+  globalThis.__recapPageEntries = { entries: [], status: 'ready', reload() {} };
+  const empty = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(page.default)));
+  assert.doesNotMatch(empty, /data-memory-date=|Ask about this week/);
 });
