@@ -42,12 +42,17 @@ test('dates match Python calendar-date rules, including leap years and supported
   }
 });
 
-test('current server payload contains only supported fields and refuses to silently lose supplied metadata', () => {
-  assert.deepEqual(journalPayload(draft()), { content: 'A quiet moment.', journal_date: '2026-12-06' });
-  for (const metadata of [{ title: 'Keep me' }, { category: 'Keep me' }]) {
-    assert.ok(validateJournalDraft(draft(metadata)).metadata);
-    assert.throws(() => journalPayload(draft(metadata)), /Review your journal/);
-  }
+test('metadata payload trims optional titles and validates categories and Unicode length', () => {
+  assert.deepEqual(journalPayload(draft()), { content: 'A quiet moment.', journal_date: '2026-12-06', title: null, category: null });
+  assert.deepEqual(journalPayload(draft({ title: '  Morning  ', category: 'personal' })), {
+    content: 'A quiet moment.', journal_date: '2026-12-06', title: 'Morning', category: 'personal',
+  });
+  assert.equal(journalPayload(draft({ title: ' 🌿  ' })).title, '🌿');
+  assert.deepEqual(validateJournalDraft(draft({ title: '🌿'.repeat(100) })), {});
+  assert.ok(validateJournalDraft(draft({ title: '🌿'.repeat(101) })).title);
+  assert.ok(validateJournalDraft(draft({ title: 'Two\nlines' })).title);
+  assert.ok(validateJournalDraft(draft({ category: 'uncategorized' })).category);
+  assert.throws(() => journalPayload(draft({ category: 'unknown' })), /Review your journal/);
 });
 
 test('recoverable drafts are isolated by authenticated account and draft source', () => {
@@ -110,39 +115,43 @@ async function loadComponents() {
 const components = loadComponents();
 const render = (Component, props) => renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(Component, props)));
 
-test('shared presentation exposes labelled native inputs, metadata limitation and recovery privacy', async () => {
+test('shared presentation exposes labelled title and category controls and recovery privacy', async () => {
   const { Editor } = await components;
   const html = render(Editor, { value: draft(), onChange() {} });
   for (const field of ['title', 'category', 'date', 'content']) assert.match(html, new RegExp(`for="journal-${field}"`));
-  assert.match(html, /Title and category aren’t supported/);
+  assert.match(html, /<select id="journal-category"/);
+  assert.match(html, /<option value="" selected="">Uncategorized/);
   assert.match(html, /even after you log out/);
   assert.match(html, /24 hours/);
   assert.match(html, /A quiet moment/);
   assert.doesNotMatch(html, /maxlength=/);
-  assert.match(html, /id="journal-title"[^>]*disabled/);
+  assert.doesNotMatch(html, /id="journal-title"[^>]*(?:disabled|readonly)/i);
 });
 
 test('page interface accepts transcript and metadata without overwriting or silently dropping either', async () => {
   const { Page } = await components;
-  const html = render(Page, { initialValue: draft({ title: 'Seed title', category: 'Seed category', content: 'An initial transcript.' }), draftId: 'recording-take' });
+  const html = render(Page, { initialValue: draft({ title: 'Seed title', category: 'study', content: 'An initial transcript.' }), draftId: 'recording-take' });
   assert.match(html, /An initial transcript/);
   assert.match(html, /value="Seed title"/);
-  assert.match(html, /value="Seed category"/);
+  assert.match(html, /value="study" selected/);
 });
 
 test('shared save uses the API client, verifies round trip and treats malformed success as uncertain', async () => {
   const { saveJournal, journalSaveFailure } = await components;
   const id = '11111111-1111-4111-8111-111111111111';
+  const withMetadata = draft({ title: 'Morning', category: 'personal' });
   const controller = new AbortController();
   globalThis.__journalApi = async (path, options) => {
     assert.equal(path, '/api/entries');
     assert.equal(options.method, 'POST');
     assert.equal(options.signal, controller.signal);
-    assert.deepEqual(options.body, journalPayload(draft()));
+    assert.deepEqual(options.body, journalPayload(withMetadata));
     assert.equal(options.idempotencyKey, undefined);
     return { id, ...options.body };
   };
-  assert.equal((await saveJournal(draft(), { signal: controller.signal })).id, id);
+  assert.equal((await saveJournal(withMetadata, { signal: controller.signal })).id, id);
+  globalThis.__journalApi = async () => ({ id, content: withMetadata.content, journal_date: withMetadata.journal_date });
+  await assert.rejects(saveJournal(withMetadata), /could not be confirmed/);
   for (const response of [null, {}, { id: 'bad' }, { id, ...journalPayload(draft()), content: 'wrong content' }]) {
     globalThis.__journalApi = async () => response;
     await assert.rejects(saveJournal(draft()), /could not be confirmed/);

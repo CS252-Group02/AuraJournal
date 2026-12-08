@@ -35,12 +35,13 @@ def weekly_recap(payload: WeeklyRecapRequest, request: Request, session: Session
                  user: User = Depends(current_user), generator: WeeklyRecapGenerator = Depends(get_weekly_generator)):
     start, end = week_bounds(payload.start, payload.timezone)
     user_id = user.id
-    query = select(JournalEntry.id, JournalEntry.content, JournalEntry.created_at, JournalEntry.updated_at).where(
+    source_fields = select(JournalEntry.id, JournalEntry.content, JournalEntry.created_at,
+                           JournalEntry.content_version, JournalEntry.journal_date)
+    query = source_fields.where(
         JournalEntry.user_id == user_id, JournalEntry.created_at >= start, JournalEntry.created_at < end,
     ).order_by(JournalEntry.created_at, JournalEntry.id)
     if payload.date_basis == "journal":
-        query = select(JournalEntry.id, JournalEntry.content, JournalEntry.created_at,
-                       JournalEntry.updated_at, JournalEntry.journal_date).where(
+        query = source_fields.where(
             JournalEntry.user_id == user_id,
             JournalEntry.journal_date >= payload.start,
             JournalEntry.journal_date < payload.start + timedelta(days=7),

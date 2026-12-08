@@ -9,31 +9,53 @@ both return 404. Private responses use `Cache-Control: no-store`.
 
 ## Journal and calendar routes
 
-- `POST /api/entries`: content and optional journal_date; returns 201 entry.
+- `POST /api/entries` returns the created entry (201). Send `content` and optionally `journal_date`, `title`, and `category`.
 - `GET /api/entries`: returns an array, empty accounts return `[]`.
 - `GET/PATCH/DELETE /api/entries/{id}`: read, partial update, or delete (204, no body).
-- `GET /api/entries/by-date?date=YYYY-MM-DD`: array for the chosen journal day.
+- `GET /api/entries/by-date?date=YYYY-MM-DD` returns the entries for that day and accepts an optional `category`.
+- `GET /api/entries/category-counts` returns category totals for the signed-in account.
 - `GET /api/calendar?year=2024&month=2`: every calendar day, including zeros.
 - `GET /api/dashboard?year=2024&month=2` and `GET /api/stats/streak`:
   accept an optional IANA timezone, retaining the existing Asia/Bangkok default.
 
-The list accepts literal case-insensitive `q` (accents preserved), inclusive
-`start/end`, `sort=newest|oldest`, optional `limit >= 1`, and `offset >= 0`
+The list accepts literal case-insensitive `q` over journal content (accents preserved),
+inclusive `start/end`, `category`, `sort=newest|oldest`, optional `limit >= 1`, and `offset >= 0`
 (default 0). Dates must be exactly YYYY-MM-DD. Reversed ranges return 422.
 Filters and ownership are applied before ordering, offset and limit. No default
 limit is imposed, preserving existing frontend behavior. Example:
 
 ```text
-GET /api/entries?q=library&start=2024-02-01&end=2024-02-29&sort=newest&limit=20&offset=20
+GET /api/entries?q=library&start=2024-02-01&end=2024-02-29&category=study&sort=newest&limit=20&offset=20
+GET /api/entries/category-counts?q=library&start=2024-02-01&end=2024-02-29
 ```
 
 An unfiltered list retains creation-time descending order, then ID descending.
-Search/date-filtered/explicitly sorted lists use journal_date, created_at and ID
+Filtered or explicitly sorted lists use journal_date, created_at and ID
 in the chosen direction. Keep query parameters unchanged between pages. Offset
 pagination is not a frozen snapshot: concurrent inserts/edits can shift pages.
 Calendar dates never shift when the timezone changes; timestamps retain offsets.
-Entry fields remain id, content, journal_date, ai_summary, ai_summarized_at,
-created_at and updated_at. No response wrapper or frontend migration is required.
+Entry responses include `id`, `content`, `journal_date`, `ai_summary`,
+`ai_summarized_at`, `created_at`, `updated_at`, `title`, and `category`. Legacy
+entries return `null` for `title` and `category`. The five stored keys are
+`personal`, `study`, `work`, `habits`, and `other`. Omit the category query to
+include all entries, or send `category=uncategorized` for entries whose stored
+category is null. Invalid or empty category keys return 422.
+
+Category counts use the same optional `q`, `start`, and `end` filters and include
+all matching entries before pagination. The response always includes all six
+buckets, even for empty accounts and empty search results.
+
+```json
+{"personal": 0, "study": 2, "work": 0, "habits": 0, "other": 0, "uncategorized": 1}
+```
+
+PATCH accepts any nonempty subset of `content`, `journal_date`, `title`, and
+`category`. Omitted fields keep their values. Set `title` or `category` to JSON
+`null` to clear it. A title is trimmed, accepts up to 100 characters on one line,
+and is stored as `null` when blank. The title suggestion route returns
+`suggested_title` separately. Save a suggestion by sending it as `title` in a
+journal write. Real metadata edits update `updated_at` and preserve saved AI
+output, pixel art, and pixel jobs. Apply migration `0013` before using this contract.
 
 ## Two distinct weekly contracts
 
@@ -64,8 +86,9 @@ resource, 409 changed sources/conflict, 413 too large, 415 wrong content type,
 unavailable. Audio additionally uses 400 for interrupted/invalid uploads and 504
 for deadlines; its existing contract is documented separately.
 
-Run tests/test_authenticated_journal_contract.py and tests/test_journal_search.py
-with TEST_DATABASE_URL pointing to a disposable PostgreSQL database. Tests use
+Run `tests/test_entry_metadata_api.py`, `tests/test_authenticated_journal_contract.py`,
+and `tests/test_journal_search.py` with `TEST_DATABASE_URL` pointing to a disposable
+PostgreSQL database. Tests use
 isolated schemas and fake AI, covering one-session journeys, two accounts,
 calendar leap days, pagination, strict dates, restart persistence and revoked
 sessions. No application database migration or live provider call is needed.
@@ -105,7 +128,7 @@ are preserved. Sources are never silently removed to fit a weekly budget.
 | Feature / entry point | Input boundary and budget | Validated output / domain rules | Persistence and consumer |
 | --- | --- | --- | --- |
 | Title: `POST /api/ai/suggest-title`, `JournalTitleGenerator.generate` | `JournalTitleRequest`: only content, nonblank string, at most 5,000 characters before trimming; unsupported C0 controls rejected except newline, carriage return and tab. Direct helper applies the same checks. | `JournalTitle`: one nonblank suggested_title, at most 100 characters, single line, no Markdown/list or enclosing quotes; extras rejected. Route revalidates injected helpers, including constructed/mutated models. | Stateless suggestion; no journal reads/writes. No current frontend title consumer was found. Optional assistance must not block saving. |
-| Entry summary: `POST /api/entries/{id}/summary`, `JournalSummarizer.summarize` | Owned UUID and current stored text; same single-journal budget at service and route boundaries. Empty/invalid stored text returns 422 before calling any helper. | `JournalSummary`: only nonblank summary, at most 500 characters. Route revalidates helper output before writing. | Updates summary/timestamp only after session revalidation and a locked owner/content/version/date/update-time snapshot check; conflicts return 409. EntryPage keeps its previous note on failure. |
+| Entry summary: `POST /api/entries/{id}/summary`, `JournalSummarizer.summarize` | Owned UUID and current stored text; same single-journal budget at service and route boundaries. Empty/invalid stored text returns 422 before calling any helper. | `JournalSummary`: only nonblank summary, at most 500 characters. Route revalidates helper output before writing. | Updates summary and timestamp after session revalidation and a locked check of ownership, content, content version, journal date, and saved summary fields. Conflicts return 409. EntryPage keeps its previous note on failure. |
 | Q&A: `POST /api/entries/ask`, `GroqJournalQuestionAnswerer.answer` | `JournalQuestionRequest`: only a nonblank question, at most 1,000 characters, supported controls. `JournalExcerpt`: UUID, exact journal_date, nonblank content of at most 1,200 characters; at most five excerpts and 8,000 serialized question/context characters. | `JournalAnswerResponse`: answered or insufficient_evidence; nonblank answer at most 2,400 characters; at most five strict, sorted, unique dates. Answered requires dates drawn from the original supplied sources; insufficient evidence requires no dates and uses the deterministic localized explanation. | No answer/history persistence. Owner-scoped retrieval, source copies/snapshot and session recheck remain in place. `createAskLoader` handles errors, retry, cancellation and superseded results; no mounted Q&A JSX consumer exists in this baseline. Empty/no-match context returns 200 without provider/quota use. |
 | Recap: `POST /api/reflections/weekly`, `WeeklyRecapGenerator.generate` | Monday, IANA timezone and recorded/journal date_basis. Direct sources require UUID, nonblank string content and exactly one strict journal_date or timezone-aware recorded_at. At most 60,000 serialized source characters, checked before provider work. | `WeeklyRecap`: summary 1–2,400 characters; zero to five highlights, each text 1–400 and one to five UUID references belonging to the supplied journals. Extras/nested invalid models rejected by adapter and route. | Not persisted. Empty week returns 200/null summary/empty highlights without AI. Existing source and session rechecks, quota commit and released read transaction remain. ReflectionPage/dashboard loaders discard stale/cancelled work. |
 | Saved reflection: `POST /api/weekly-reflections`, `GroqWeeklyReflectionGenerator.generate` | Exact period_start with a complete seven-day range. Sources: UUID, strict journal_date and nonblank content; at most 60,000 serialized characters. API and adapter enforce budgets. | `WeeklyReflectionContent`: summary 1–2,400; exactly two distinct questions, each 1–300; one to seven strict sorted unique source dates, all present in original supplied sources. Route independently revalidates helper output. | Atomic owner/period upsert after session/source checks. Empty period preserves prior data without calling AI. Historical GET source_dates remains null when evidence was never stored. SavedReflection preserves its prior snapshot on generation errors. |

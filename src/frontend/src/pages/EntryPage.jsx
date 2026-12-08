@@ -13,7 +13,7 @@ import { createJournalDraftStore } from '../features/journal/journalDraftStorage
 import { entryPath, readJournal, verifyJournalSession } from '../features/journal/journalServices.js';
 import { journalChanged } from '../features/journal/journalChanges.js';
 import SavedJournalEditor from '../features/journal/SavedJournalEditor.jsx';
-import { hasJournalChanges } from '../features/journal/journalValidation.js';
+import { categoryLabel, hasJournalChanges } from '../features/journal/journalValidation.js';
 
 function summaryError(error) {
   if (error.status === 503) return 'The AI is resting right now. Try again in a little while.';
@@ -124,6 +124,7 @@ function SavedEntry({ entry, userId, source }) {
       </article>
       <aside className="entry-about" aria-label="Journal metadata"><dl>
         <div><dt>Journal date</dt><dd>{journalDateLabel(entry)}</dd></div>
+        <div><dt>Category</dt><dd>{categoryLabel(entry.category)}</dd></div>
         <div><dt>Created</dt><dd><time dateTime={entry.created_at}>{entryTimestamp(entry.created_at)}</time></dd></div>
         {entry.updated_at !== entry.created_at && <div><dt>Modified</dt><dd><time dateTime={entry.updated_at}>{entryTimestamp(entry.updated_at)}</time></dd></div>}
         <div><dt>Length</dt><dd>{presentation.words} words · {presentation.minutes} min read</dd></div>

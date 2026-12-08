@@ -29,6 +29,11 @@ def get_journal_summarizer(request: Request) -> JournalSummarizer:
     return request.app.state.journal_summarizer
 
 
+def _summary_snapshot(entry: JournalEntry):
+    return (entry.content, entry.content_version, entry.journal_date,
+            entry.ai_summary, entry.ai_reflection_question, entry.ai_summarized_at)
+
+
 @router.post("/{entry_id}/summary", response_model=JournalSummaryResponse,
              dependencies=[Depends(ai_budget)])
 def summarize_entry(
@@ -46,7 +51,7 @@ def summarize_entry(
         raise HTTPException(status_code=404, detail="Journal entry was not found.")
 
     owner_id = user.id
-    snapshot = (entry.content, entry.content_version, entry.journal_date, entry.updated_at)
+    snapshot = _summary_snapshot(entry)
     try:
         content = validate_journal_text(entry.content)
     except (EmptyJournalError, ValidationError):
@@ -70,7 +75,7 @@ def summarize_entry(
     entry = session.scalar(select(JournalEntry).where(
         JournalEntry.id == entry_id, JournalEntry.user_id == owner_id,
     ).with_for_update())
-    if entry is None or snapshot != (entry.content, entry.content_version, entry.journal_date, entry.updated_at):
+    if entry is None or snapshot != _summary_snapshot(entry):
         raise HTTPException(409, "Your journal changed during generation. Generate the reflection again.")
 
     summarized_at = datetime.now(timezone.utc)
