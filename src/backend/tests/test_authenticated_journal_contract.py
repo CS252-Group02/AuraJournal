@@ -34,7 +34,9 @@ def test_one_login_supports_private_crud_search_calendar_and_both_reflections(ap
     assert created.status_code == 201
     entry = created.json()
     path = f"/api/entries/{entry['id']}"
-    assert set(entry) == {"id", "content", "journal_date", "ai_summary", "ai_summarized_at", "created_at", "updated_at"}
+    assert set(entry) == {"id", "content", "journal_date", "title", "category", "ai_summary",
+                          "ai_summarized_at", "created_at", "updated_at"}
+    assert entry["title"] is entry["category"] is None
     assert call(app, "GET", path).json() == entry
     for method, kwargs in [("GET", {}), ("PATCH", {"json": {"content": "Stolen"}}), ("DELETE", {"json": {}})]:
         assert call(other, method, path, **kwargs).status_code == 404
@@ -91,6 +93,7 @@ def test_private_read_endpoints_share_session_rules(app, state):
         if state == "disabled": session.get(User, app.user_id).password_hash = "!disabled"
         session.commit()
     if state == "anonymous": app.auth_cookies = {}
-    for path in ["/api/entries", f"/api/entries/by-date?date={DAY}", "/api/calendar?year=2024&month=2",
+    for path in ["/api/entries", f"/api/entries/by-date?date={DAY}", "/api/entries/category-counts",
+                 "/api/calendar?year=2024&month=2",
                  "/api/dashboard?year=2024&month=2", "/api/stats/streak", f"/api/weekly-reflections/{START}"]:
         assert call(app, "GET", path).status_code == 401

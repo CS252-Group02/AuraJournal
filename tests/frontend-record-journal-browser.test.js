@@ -102,7 +102,10 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
   const click = async selector => { await wait(`document.querySelector(${JSON.stringify(selector)})`); await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`); };
   const button = label => `[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(label)})`;
   const clickText = async label => { await wait(button(label)); await evaluate(`${button(label)}.click()`); };
-  const fill = async text => { await evaluate("document.querySelector('#journal-content').focus();document.querySelector('#journal-content').select()"); await browser.call('Input.insertText', { text }); };
+  const fill = async (text, field = '#journal-content') => {
+    await evaluate(`document.querySelector(${JSON.stringify(field)}).focus();document.querySelector(${JSON.stringify(field)}).select()`);
+    await browser.call('Input.insertText', { text });
+  };
   const navigate = async (path, ready = '.record-page') => { await browser.call('Page.navigate', { url: origin + path }); await wait(`document.querySelector(${JSON.stringify(ready)})`); };
   const fresh = async config => {
     await evaluate(`localStorage.setItem('record-test-config',${JSON.stringify(JSON.stringify(config))});localStorage.removeItem('record-test-out');localStorage.removeItem('record-test-user');Object.keys(sessionStorage).filter(k=>k.startsWith('aurajournal:journal-draft:')).forEach(k=>sessionStorage.removeItem(k))`).catch(() => {});
@@ -232,6 +235,8 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
 
   await context.test('shared saving verifies identity, date and disclosure; failure retains audio; duplicates and navigation are blocked', async () => {
     await fresh({}); await start(); await stop(); await review(); await fill('Save this recording.');
+    await fill('Recorded title', '#journal-title');
+    await evaluate("const category=document.querySelector('#journal-category');category.value='habits';category.dispatchEvent(new Event('change',{bubbles:true}));");
     const audio = await evaluate("document.querySelector('audio').src");
     await evaluate("__record.save='422'"); await submit(); await wait("document.querySelector('.journal-editor .aj-error[role=alert]')");
     assert.equal(await evaluate("document.querySelector('audio').src"), audio);
@@ -245,10 +250,13 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     await browser.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', windowsVirtualKeyCode: 27 });
     await evaluate("__record.save='success';__record.releaseSave()"); await wait("document.querySelector('.entry-paper')");
     const sent = (await posts()).at(-1).body;
-    assert.deepEqual(Object.keys(sent).sort(), ['content', 'journal_date']); assert.match(sent.journal_date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.deepEqual(Object.keys(sent).sort(), ['category', 'content', 'journal_date', 'title']);
+    assert.match(sent.journal_date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(sent.title, 'Recorded title'); assert.equal(sent.category, 'habits');
     assert.ok(await evaluate(`__record.revoked.includes(${JSON.stringify(audio)})`)); assert.equal((await keys()).length, 0);
     assert.match(await evaluate('location.pathname'), /^\/journal\//);
     assert.equal(await evaluate("document.querySelector('.entry-text').textContent"), 'Save this recording.');
+    assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'Recorded title');
   });
 
   await context.test('uncertain results stay locked after refresh and are discoverable without audio', async () => {

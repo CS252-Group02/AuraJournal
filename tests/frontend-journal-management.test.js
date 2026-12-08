@@ -14,8 +14,10 @@ const base = { id: '11111111-1111-4111-8111-111111111111', content: 'Original jo
   created_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z', ai_summary: 'Original note.' };
 const draft = changes => createJournalDraft({ ...base, ...changes });
 
-test('shared journal presentation derives deterministic titles without asserting persisted metadata', () => {
-  assert.equal(journalPresentation({ ...base, title: 'Not a supported server field', category: 'not-supported' }).title, 'Original journal');
+test('shared journal presentation prefers the saved title and derives a fallback for legacy entries', () => {
+  assert.equal(journalPresentation({ ...base, title: 'Morning notes' }).title, 'Morning notes');
+  assert.equal(journalPresentation({ ...base, title: 'Morning notes' }).preview, base.content);
+  assert.equal(journalPresentation({ ...base, title: null }).title, 'Original journal');
   const long = journalPresentation({ ...base, content: '🌿'.repeat(5000) });
   assert.ok([...long.title].length <= 61); assert.ok([...long.preview].length <= 181);
   assert.ok(!long.title.includes('\uFFFD')); assert.equal(journalPresentation(base).hasReflection, true);
@@ -62,6 +64,10 @@ test('PATCH fields are partial and meaningful; content, date, combined and no-op
   assert.deepEqual(journalChanges(draft({ content: 'New.', journal_date: '2026-11-01' }), base), { content: 'New.', journal_date: '2026-11-01' });
   assert.deepEqual(journalChanges(draft({ content: ' Original journal. ' }), base), {});
   assert.equal(hasJournalChanges(draft(), base), false); assert.equal(hasJournalChanges(draft({ title: 'Recovered metadata' }), base), true);
+  assert.deepEqual(journalChanges(draft({ title: ' New title ', category: 'work' }), base), { title: 'New title', category: 'work' });
+  const titled = { ...base, title: 'A title', category: 'personal' };
+  assert.equal(hasJournalChanges(createJournalDraft({ ...titled, title: ' A title ' }), titled), false);
+  assert.deepEqual(journalChanges(draft(), titled), { title: null, category: null });
   assert.throws(() => journalChanges(draft({ category: 'unsupported' }), base), /Review/);
 });
 
@@ -80,6 +86,9 @@ test('detail and update services use owner-scoped URLs and authoritative PATCH r
   await assert.rejects(updateJournal(base, { content: 'Updated.' }), /could not be confirmed/);
   globalThis.__managementApi = async () => ({ ...base, created_at: 'changed-created-at' });
   await assert.rejects(updateJournal(base, { journal_date: '2026-11-01' }), /could not be confirmed/);
+  globalThis.__managementApi = async () => base;
+  await assert.rejects(updateJournal(base, { title: 'Missing title' }), /could not be confirmed/);
+  await assert.rejects(updateJournal({ ...base, category: 'study' }, { category: null }), /could not be confirmed/);
 });
 
 test('saved edit recovery stores a whitelisted original snapshot and remains isolated from new/recorded/other edits', () => {
@@ -89,7 +98,8 @@ test('saved edit recovery stores a whitelisted original snapshot and remains iso
   edit.write(draft({ content: 'Recovered edit', title: 'Keep metadata' }), 'uncertain', { ...base, token: 'exclude', audio: 'exclude', ai_summary: 'exclude' });
   const recovered = edit.read();
   assert.equal(recovered.draft.content, 'Recovered edit'); assert.equal(recovered.draft.title, 'Keep metadata'); assert.equal(recovered.base.updated_at, base.updated_at);
-  assert.deepEqual(Object.keys(recovered.base).sort(), ['content','created_at','id','journal_date','updated_at']);
+  assert.deepEqual(Object.keys(recovered.base).sort(), ['category','content','created_at','id','journal_date','title','updated_at']);
+  assert.equal(recovered.base.title, null); assert.equal(recovered.base.category, null);
   for (const [user, id] of [['a','new'],['a','record:take'],['a','edit:another'],['b','edit:'+base.id]]) assert.equal(make(user,id).read().status,'empty');
 });
 

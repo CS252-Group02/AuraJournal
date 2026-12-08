@@ -1,5 +1,5 @@
 import { api } from '../../lib/api.js';
-import { journalPayload, validJournalDate } from './journalValidation.js';
+import { journalPayload, matchesJournalFields, validJournalDate } from './journalValidation.js';
 
 export async function verifyJournalSession(userId, { signal } = {}) {
   try {
@@ -12,11 +12,12 @@ export async function verifyJournalSession(userId, { signal } = {}) {
 }
 
 export async function saveJournal(draft, { signal } = {}) {
-  const body = journalPayload(draft);
+  const { title, category, ...writing } = journalPayload(draft);
+  const body = { ...writing, ...(title === null ? {} : { title }), ...(category === null ? {} : { category }) };
   const entry = await api('/api/entries', { method: 'POST', body, signal });
   // A malformed success is uncertain too: the POST may already be committed.
   if (!entry || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(entry.id) ||
-      entry.content !== body.content.trim() || entry.journal_date !== body.journal_date) {
+      !matchesJournalFields(entry, { ...body, content: body.content.trim() })) {
     throw new Error('The journal save could not be confirmed.');
   }
   return entry;
@@ -37,16 +38,18 @@ export async function readJournal(id, { signal } = {}) {
   return entry;
 }
 export function sameJournalSnapshot(a, b) {
-  return Boolean(a && b && a.id === b.id && a.content === b.content && a.journal_date === b.journal_date && a.updated_at === b.updated_at);
+  return Boolean(a && b && a.id === b.id && a.updated_at === b.updated_at && matchesJournalFields(a, b));
 }
 export function journalChanges(draft, base) {
   const body = journalPayload(draft);
-  return Object.fromEntries(Object.entries(body).filter(([key, value]) => (key === 'content' ? value.trim() : value) !== base[key]));
+  return Object.fromEntries(Object.entries(body).filter(([key, value]) => (key === 'content' ? value.trim() : value) !== (base[key] ?? null)));
 }
 export async function updateJournal(base, body, { signal } = {}) {
   const entry = await api(entryPath(base.id), { method: 'PATCH', body, signal });
+  const expected = { ...base, ...body, content: body.content?.trim() ?? base.content };
   if (!entry || entry.id !== base.id || entry.created_at !== base.created_at ||
-      entry.content !== (body.content?.trim() ?? base.content) || entry.journal_date !== (body.journal_date ?? base.journal_date)) {
+      !matchesJournalFields(entry, expected) ||
+      ['title', 'category'].some(key => Object.hasOwn(body, key) && entry[key] !== body[key])) {
     throw new Error('The journal update could not be confirmed.');
   }
   return entry;

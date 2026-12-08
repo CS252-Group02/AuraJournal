@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import AutomaticArtDisclosure from '../pixelMemories/AutomaticArtDisclosure.jsx';
-import { journalLength, MAX_JOURNAL_LENGTH } from './journalValidation.js';
+import { JOURNAL_CATEGORIES, journalLength, MAX_JOURNAL_LENGTH } from './journalValidation.js';
 
 // Controlled presentation: recorded review and saved-entry editing can reuse the
 // fields without inheriting creation, storage, navigation or API ownership.
@@ -11,12 +11,21 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
   return <form className="journal-editor" onSubmit={onSubmit} noValidate aria-label="Journal editor" aria-busy={busy}>
     <div className="journal-editor-metadata">
       <div><label htmlFor="journal-title">Title</label>
-        <input id="journal-title" value={value.title} disabled aria-describedby="journal-metadata-help" placeholder="Not available yet" /></div>
+        <input id="journal-title" value={value.title} readOnly={busy || readOnly}
+          onChange={event => onChange('title', event.target.value)}
+          aria-invalid={Boolean(errors.title)} aria-describedby={errors.title ? 'journal-title-error' : undefined} />
+        {errors.title && <p id="journal-title-error" className="aj-error" role="alert">{errors.title}</p>}</div>
       <div><label htmlFor="journal-category">Category</label>
-        <input id="journal-category" value={value.category} disabled aria-describedby="journal-metadata-help" placeholder="Not available yet" /></div>
+        <select id="journal-category" value={value.category} disabled={busy || readOnly}
+          onChange={event => onChange('category', event.target.value)}
+          aria-invalid={Boolean(errors.category)} aria-describedby={errors.category ? 'journal-category-error' : undefined}>
+          <option value="">Uncategorized</option>
+          {Object.entries(JOURNAL_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          {value.category && !Object.hasOwn(JOURNAL_CATEGORIES, value.category) &&
+            <option value={value.category} disabled>Unavailable category</option>}
+        </select>
+        {errors.category && <p id="journal-category-error" className="aj-error" role="alert">{errors.category}</p>}</div>
     </div>
-    <p id="journal-metadata-help" className="journal-editor-note">Title and category aren’t supported by the server yet. Only your writing and journal date are saved.</p>
-    {errors.metadata && <p className="aj-error" role="alert">{errors.metadata}</p>}
     <div className="journal-editor-date"><label htmlFor="journal-date">Journal date</label>
       <input id="journal-date" type="date" value={value.journal_date} readOnly={busy || readOnly} required
         min="0001-01-01" max="9999-12-31" onChange={event => onChange('journal_date', event.target.value)}

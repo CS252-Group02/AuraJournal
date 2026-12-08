@@ -48,9 +48,10 @@ export function matchesSearch(entry, query) {
 }
 
 
-// These are display titles derived from text; the API does not persist custom titles.
 export function journalPresentation(entry) {
   const content = typeof entry?.content === 'string' ? entry.content : '';
-  return { title: entryTitle(content), preview: clip(entryPreview(content), 180),
+  const title = typeof entry?.title === 'string' ? entry.title.trim() : '';
+  const preview = title ? content.trim().replace(/\s+/g, ' ') : entryPreview(content);
+  return { title: title || entryTitle(content), preview: clip(preview, 180),
     minutes: readMinutes(content), words: wordCount(content), hasReflection: Boolean(entry?.ai_summary) };
 }

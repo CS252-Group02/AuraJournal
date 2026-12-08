@@ -416,6 +416,33 @@ def test_date_and_summary_changes_during_generation_keep_image(pixel_app):
     assert status(app, entry)["generation"]["status"] == "ready"
 
 
+def test_title_and_category_edit_preserves_saved_outputs_and_pixel_job(pixel_app):
+    app = pixel_app
+    entry = create(app)
+    assert run_pixel_job_once(app.state)
+    job = job_for(app, entry)
+    summarized_at = utcnow()
+    with Session(app.state.engine) as session:
+        stored = session.get(JournalEntry, UUID(entry["id"]))
+        stored.ai_summary = "Saved summary"
+        stored.ai_reflection_question = "Saved question?"
+        stored.ai_summarized_at = summarized_at
+        image_id = stored.image.id
+        session.commit()
+
+    result = call(app, "PATCH", f"/api/entries/{entry['id']}", json={"title": "New title", "category": "personal"})
+    assert result.status_code == 200 and result.json()["ai_summary"] == "Saved summary"
+    with Session(app.state.engine) as session:
+        stored = session.get(JournalEntry, UUID(entry["id"]))
+        assert (stored.ai_reflection_question, stored.ai_summarized_at) == ("Saved question?", summarized_at)
+        assert stored.content_version == job.source_version
+        assert stored.image.id == image_id
+        assert session.scalar(select(func.count()).select_from(PixelArtJob)) == 1
+    assert job_for(app, entry).id == job.id
+    assert job_for(app, entry).status == "ready"
+    assert call(app, "GET", path(entry) + "/content").status_code == 200
+
+
 def test_attachment_error_keeps_output_without_another_charge(pixel_app):
     app = pixel_app
     entry = create(app)
