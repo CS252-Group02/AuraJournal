@@ -64,6 +64,65 @@ test('sending prevents duplicates and clears draft only after a saved response',
   assert.equal(workspace.getSnapshot().draft, ''); assert.equal(workspace.getSnapshot().detail.turns.length, 1);
 });
 
+test('first send creates once, adopts the saved URL and retries the same turn', async () => {
+  const creation = deferred(), calls = [];
+  let creates = 0, firstTurn = true;
+  const workspace = await loadWorkspace({
+    create: () => { creates++; return creation.promise; },
+    list: async () => fixtures.empty_list,
+    read: () => assert.fail('Opening the new URL should reuse the create response'),
+    send: async (id, payload) => {
+      calls.push({ id, payload });
+      if (firstTurn) { firstTurn = false; throw new Error('Provider is unavailable'); }
+      return { ...fixtures.turn_responses.reflection, turn_id: payload.turn_id };
+    },
+  });
+  workspace.setDraft('What did I do last week?');
+  const starting = workspace.start('en', workspace.open);
+  await workspace.start('en', workspace.open);
+  assert.equal(creates, 1);
+  creation.resolve({ ...fixtures.chat, id: 'new', revision: 0 });
+  await starting;
+  assert.equal(workspace.getSnapshot().chatId, 'new');
+  assert.equal(workspace.getSnapshot().draft, 'What did I do last week?');
+  await workspace.send('en');
+  assert.deepEqual(calls.map(call => call.id), ['new', 'new']);
+  assert.equal(calls[0].payload.turn_id, calls[1].payload.turn_id);
+  assert.equal(workspace.getSnapshot().draft, '');
+});
+
+test('failed chat creation keeps the unsaved draft', async () => {
+  const workspace = await loadWorkspace({ create: async () => { throw new Error('Offline'); } });
+  workspace.setDraft('A draft worth keeping');
+  await workspace.start('en', () => assert.fail('Creation failed'));
+  assert.equal(workspace.getSnapshot().chatId, null);
+  assert.equal(workspace.getSnapshot().draft, 'A draft worth keeping');
+  assert.equal(workspace.getSnapshot().error, 'Offline');
+});
+
+for (const leave of ['switch', 'sign out']) {
+  test(`first send ignores a late create response after ${leave}`, async () => {
+    const creation = deferred();
+    let signal;
+    const workspace = await loadWorkspace({
+      create: input => { signal = input; return creation.promise; },
+      read: async () => fixtures.empty_detail,
+      send: () => assert.fail('An abandoned draft may not be sent'),
+    });
+    workspace.setDraft('An unsaved private draft');
+    const starting = workspace.start('en', () => assert.fail('An abandoned chat may not be opened'));
+    if (leave === 'switch') await workspace.open('other');
+    else workspace.clear();
+    creation.resolve({ ...fixtures.chat, id: 'new' });
+    await starting;
+    assert.equal(signal.aborted, true);
+    assert.equal(workspace.getSnapshot().chatId, leave === 'switch' ? 'other' : null);
+    assert.equal(workspace.getSnapshot().draft, '');
+    await workspace.open(null);
+    assert.equal(workspace.getSnapshot().draft, leave === 'switch' ? 'An unsaved private draft' : '');
+  });
+}
+
 test('retry preserves IDs, edits create new IDs, conflicts refresh before explicit resend', async () => {
   const calls = []; let failure = 503, revision = 0;
   const workspace = await loadWorkspace({ read: async () => ({ ...fixtures.empty_detail, chat: { ...fixtures.chat, revision } }),
