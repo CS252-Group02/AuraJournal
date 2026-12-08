@@ -83,7 +83,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await click('.journal-method-dialog[open] a[href="/journal/new"]');
     await wait("document.querySelector('#journal-content')");
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), '');
-    assert.equal(await evaluate("document.querySelector('#journal-title').disabled && document.querySelector('#journal-category').disabled"), true);
+    assert.equal(await evaluate("!document.querySelector('#journal-title').readOnly && !document.querySelector('#journal-category').disabled"), true);
     assert.equal(await evaluate("document.querySelector('[aria-current=page]').getAttribute('aria-label')"), 'New Journal');
     assert.equal(await evaluate("document.querySelector('.floating-record')"), null);
     await evaluate("localStorage.setItem('aurajournal-preferences',JSON.stringify({startWith:'writing'}))");
@@ -103,13 +103,24 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await reload();
     assert.equal(await evaluate("document.querySelector('#journal-content').value.length"), 5001);
     assert.match(await evaluate("document.querySelector('.journal-editor').textContent"), /restored/);
-    await fill('#journal-content', 'x'.repeat(5000)); await submit();
+    await fill('#journal-content', 'x'.repeat(5000));
+    await fill('#journal-title', 'x'.repeat(101)); await submit();
+    await wait("document.querySelector('#journal-title-error')"); assert.equal(await posts(), 0);
+    await fill('#journal-title', '  A long journal  ');
+    await evaluate("const category=document.querySelector('#journal-category');category.value='personal';category.dispatchEvent(new Event('change',{bubbles:true}));");
+    await reload();
+    assert.equal(await evaluate("document.querySelector('#journal-title').value"), '  A long journal  ');
+    assert.equal(await evaluate("document.querySelector('#journal-category').value"), 'personal');
+    await submit();
     await wait("document.querySelector('.entry-paper')");
     assert.equal(await posts(), 1);
     assert.equal(await evaluate("document.querySelector('.entry-text').textContent.length"), 5000);
+    assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'A long journal');
+    assert.match(await evaluate("document.querySelector('.entry-about').textContent"), /Personal/);
     assert.equal(await evaluate("Object.keys(sessionStorage).filter(key=>key.startsWith('aurajournal:journal-draft:')).length"), 0);
     await click('.sidebar-link[href="/history"]'); await wait("document.querySelector('.history-grid')");
     assert.equal(await evaluate("document.querySelectorAll('.history-grid .journal-card').length"), 1);
+    assert.equal(await evaluate("document.querySelector('.history-grid .journal-card h3').textContent"), 'A long journal');
   });
 
   await context.test('link, account and browser Back protections cancel cleanly and allow recoverable departure', async () => {

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import JournalEditor from './JournalEditor.jsx';
 import { useJournalEdit } from './useJournalEdit.js';
 import { journalDateLabel } from './formatEntryDate.js';
+import { categoryLabel } from './journalValidation.js';
 
 export default function SavedJournalEditor(props) {
   const edit = useJournalEdit(props), area = useRef(null);
@@ -11,7 +12,10 @@ export default function SavedJournalEditor(props) {
   return <section ref={area} className="entry-edit" aria-label="Edit saved journal">
     {conflict && <aside className="journal-edit-conflict" role="alert">
       <p>The saved journal has changed since this draft began. Your edits have not been applied.</p>
-      <details open><summary>Current saved version · {journalDateLabel(props.entry)}</summary><p>{props.entry.content}</p></details>
+      <details open><summary>Current saved version · {journalDateLabel(props.entry)}</summary>
+        {props.entry.title && <p>{props.entry.title}</p>}
+        <p>{categoryLabel(props.entry.category)}</p><p>{props.entry.content}</p>
+      </details>
       <button className="aj-btn aj-btn-outline" type="button" disabled={busy} onClick={edit.keepAgainstLatest}>Keep my draft against this version</button>
     </aside>}
     <JournalEditor value={draft.draft} onChange={edit.change} onSubmit={edit.save} onDiscard={edit.cancel}

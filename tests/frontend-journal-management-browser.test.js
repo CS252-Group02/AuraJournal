@@ -119,12 +119,40 @@ test('saved journal editing and History work through the real application', { sk
   await context.test('no-op and cancel never mutate; editor fields, date and metadata are shared',async()=>{
     await fresh();await edit();assert.equal(await evaluate("document.querySelector('#journal-content').value"),'Quiet morning. I read a Vietnamese book.');
     assert.equal(await evaluate("document.querySelector('#journal-date').value"),'2026-10-02');
-    assert.equal(await evaluate("document.querySelector('#journal-title').disabled&&document.querySelector('#journal-category').disabled"),true);
+    assert.equal(await evaluate("!document.querySelector('#journal-title').readOnly&&!document.querySelector('#journal-category').disabled"),true);
     assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').disabled"),true);
     await evaluate("document.querySelector('.journal-editor').requestSubmit()");assert.equal((await mutations()).length,0);
     await fill('#journal-content','Unsaved change.');await button('Cancel');assert.ok(await evaluate("Boolean(document.querySelector('.journal-editor'))"));
     accept=true;await button('Cancel');accept=false;await wait("document.querySelector('.entry-paper')");
     assert.equal((await mutations()).length,0);assert.equal(await evaluate("Object.keys(sessionStorage).filter(key=>key.includes('edit%3A')).length"),0);
+  });
+
+  await context.test('metadata-only edits reconcile after a lost response and reopen with saved values', async () => {
+    await fresh(); await edit();
+    await fill('#journal-title', '  Morning reading  '); await select('#journal-category', 'study');
+    await evaluate("__manage.patchMode='lost-before'"); await save();
+    await wait("document.querySelector('.journal-save-uncertain')");
+    assert.equal(await evaluate("document.querySelector('#journal-title').value"), '  Morning reading  ');
+    accept = true; await button('Check and allow retry');
+    await wait("!document.querySelector('.journal-save-uncertain')"); accept = false;
+    await evaluate("__manage.patchMode='lost-after'"); await save();
+    await wait("document.querySelector('.entry-paper')");
+    assert.deepEqual((await mutations()).map(call => call.body), [
+      { title: 'Morning reading', category: 'study' }, { title: 'Morning reading', category: 'study' },
+    ]);
+    assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'Morning reading');
+    assert.match(await evaluate("document.querySelector('.entry-about').textContent"), /Study/);
+    assert.equal(await evaluate("__manage.rows()[0].ai_summary"), 'Saved reading note.');
+    assert.equal(await evaluate('__manage.artworkRescheduled'), 0);
+    await edit();
+    assert.equal(await evaluate("document.querySelector('#journal-title').value"), 'Morning reading');
+    assert.equal(await evaluate("document.querySelector('#journal-category').value"), 'study');
+    assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').disabled"), true);
+    await fill('#journal-title', ' '); await select('#journal-category', '');
+    await evaluate("__manage.patchMode='success'"); await save(); await wait("document.querySelector('.entry-paper')");
+    assert.deepEqual((await mutations()).at(-1).body, { title: null, category: null });
+    assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'Quiet morning');
+    assert.match(await evaluate("document.querySelector('.entry-about').textContent"), /Uncategorized/);
   });
 
   await context.test('content, date and combined edits use partial PATCH and authoritative AI state',async()=>{

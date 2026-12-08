@@ -7,13 +7,10 @@ Existing detail, History, Dashboard, reflection, account and gallery URLs stay v
 
 ## Current API boundary
 
-`EntryCreate`, `EntryUpdate` and `EntryResponse` currently support content and
-`journal_date`, without persisted title or category. Extra write fields are
-forbidden. The editor shows disabled title/category fields with an explicit
-explanation. Its internal draft model preserves both strings, including supplied
-initial values, but validation blocks a save containing unsupported metadata.
-There is no invented category vocabulary, local metadata masquerading as server
-data, or backend/schema/migration change.
+The [journal API](journal-api-contracts.md) supports persisted `title` and
+`category` alongside content and `journal_date`. Write, Record review, and
+saved-entry editing share the same optional title and category controls. A blank
+title or the Uncategorized option clears the saved field when editing.
 
 Content is nonblank and at most 5,000 Unicode code points before trimming, matching
 the Python contract. Pasted input is retained in full and validated, never silently
@@ -28,8 +25,8 @@ date uses the browser's local day; the server receives it explicitly.
 - `useJournalDraft` owns the draft and synchronous device recovery writes.
 - `journalDraftStorage` serializes only title, category, content, date, version,
   activity time and the unconfirmed-save marker. Saved-entry edit drafts also keep
-  a whitelisted original snapshot (ID, content, journal date, creation/update
-  timestamps) to detect conflicts and build partial updates.
+  a whitelisted original snapshot (ID, content, journal date, title, category,
+  and creation/update timestamps) to detect conflicts and build partial updates.
 - `journalValidation` defines the draft model, validation and supported payload.
 - `journalServices` uses the existing cookie/CSRF/session-aware `api()` client.
   A no-cache identity preflight rejects a stale tab whose cookie account changed
@@ -180,9 +177,9 @@ responses. The frontend never automatically regenerates summaries or artwork.
 
 ## Journal presentation and History
 
-`journalPresentation` extends existing text helpers with deterministic display
-titles and bounded previews. These derived headings are not persisted custom
-titles. Calendar date labels and month groups use `journal_date`; creation and
+`journalPresentation` prefers the saved title and derives a heading from the
+writing when the title is unset. It also supplies bounded previews. Calendar date
+labels and month groups use `journal_date`; creation and
 modification timestamps are labelled separately in detail. Shared cards, recent
 entries and Dashboard journal previews use the same text presentation.
 
@@ -190,8 +187,8 @@ History always sends an explicit `sort=newest|oldest`, including unfiltered read
 because the bare collection endpoint defaults to creation-time ordering. It uses
 one collection query with literal content search and inclusive date boundaries;
 the existing AI-reflection selector is a local predicate over those server
-results. Category filtering and title suggestions stay unavailable until their
-persistence/search contracts exist. Query text is debounced; URL navigation
+results. Category filtering and title suggestions still need frontend
+integration. Query text is debounced; URL navigation
 cancels old debounce work, and consecutive filter actions compose against the
 current URL. Invalid ranges/dates/search lengths do not issue a collection read.
 
@@ -203,14 +200,12 @@ collection readers after saves/deletes/summary changes; it caches no journal dat
 Readers also refresh on focus. Existing Pixel Memories feed/image loaders retain
 their no-store, focus/polling and image-resource lifecycle.
 
-## Metadata dependency
+## Metadata and recovery
 
-The server still has no persisted title/category fields or agreed category values.
-Their editor inputs remain disabled across all workflows, recovered values are
-preserved, and validation rejects a save that would silently lose them. Enabling
-metadata requires updating the published backend schemas and search contract,
-then validation, payload/round-trip checks and presentation together. No frontend
-localStorage metadata substitute is introduced.
+Edit recovery compares content, date, title, and category with the latest saved
+entry before confirming an uncertain update. Drafts created before the metadata
+fields were enabled remain readable. The backend uses migration `0013` for the
+stored fields and category constraint.
 
 Verification uses `npm run test:frontend`, `npm run test:frontend:browser` and
 `npm run build`. Browser tests run only against fictional local HTTP fixtures;

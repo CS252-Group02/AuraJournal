@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getAuthEpoch, subscribeAuthChanges } from '../../lib/api.js';
 import { useJournalDraft } from './useJournalDraft.js';
 import { useJournalNavigationGuard } from './useJournalNavigationGuard.js';
-import { hasJournalChanges, validateJournalDraft } from './journalValidation.js';
+import { hasJournalChanges, journalFields, matchesJournalFields, validateJournalDraft } from './journalValidation.js';
 import { journalChanges, journalSaveFailure, readJournal, sameJournalSnapshot, updateJournal, verifyJournalSession } from './journalServices.js';
 import { journalChanged } from './journalChanges.js';
 
@@ -40,7 +40,7 @@ export function useJournalEdit({ userId, entry, onSaved, onCancel, onServerChang
       const latest = await readJournal(entry.id, operation);
       if (!operation.current()) return;
       const base = draft.baseRef.current, value = draft.valueRef.current;
-      if (base && !value.title && !value.category && latest.content === value.content.trim() && latest.journal_date === value.journal_date) {
+      if (base && matchesJournalFields(latest, journalFields(value))) {
         complete(latest); return;
       }
       onServerChanged(latest);
@@ -92,7 +92,7 @@ export function useJournalEdit({ userId, entry, onSaved, onCancel, onServerChang
     leaving.current = true; onCancel();
   }
   function keepAgainstLatest() {
-    if (locked.current || !window.confirm('Keep your draft against the current saved version? Saving may overwrite its content or date. The server does not provide conditional updates.')) return;
+    if (locked.current || !window.confirm('Keep your draft against the current saved version? Saving may overwrite the newer journal details.')) return;
     draft.rebase(entry); setStatus('idle'); setMessage('');
   }
   useJournalNavigationGuard(() => leaving.current || (!locked.current && (!(dirty || unknown) || window.confirm(

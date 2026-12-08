@@ -87,6 +87,21 @@ def test_source_changes_reject_result_without_overwriting_saved_output(app, week
     assert_saved_unchanged(app)
 
 
+def test_metadata_changes_allow_generation_to_finish(app, weekly):
+    output = weekly[2].generate.return_value
+
+    def complete(sources):
+        response = asyncio.run(request(app, "PATCH", f"/api/entries/{weekly[1]}",
+                                       json={"title": "Reading", "category": "personal"}))
+        assert response.status_code == 200
+        return output
+
+    weekly[2].generate.side_effect = complete
+    result = generate(app, weekly)
+    assert result.status_code == 200
+    assert result.json()["summary"] == output["summary"]
+
+
 @pytest.mark.parametrize("bad", [None, {}, {"summary": " "}, "private invalid output"])
 def test_malformed_helper_outputs_are_safe(app, weekly, bad):
     weekly[2].generate.return_value = bad

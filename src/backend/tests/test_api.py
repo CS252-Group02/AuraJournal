@@ -202,6 +202,37 @@ def test_generate_and_overwrite_journal_summary(app):
         assert entry.ai_summarized_at is not None
 
 
+@pytest.mark.parametrize("change,status", [
+    ({"title": "Assignment", "category": "study"}, 200),
+    ({"content": "Changed text"}, 409),
+    ({"journal_date": "2000-01-01"}, 409),
+    (None, 409),
+])
+def test_summary_snapshot_allows_metadata_edits_and_protects_source_and_result(app, change, status):
+    created = asyncio.run(request(app, "POST", "/api/entries", json={"content": "Finished an assignment."})).json()
+    path = f"/api/entries/{created['id']}"
+
+    def summarize(content):
+        if change is None:
+            with Session(app.state.engine) as session:
+                entry = session.get(JournalEntry, uuid.UUID(created["id"]))
+                entry.ai_summary = "Concurrent result"
+                session.commit()
+        else:
+            assert asyncio.run(request(app, "PATCH", path, json=change)).status_code == 200
+        return JournalSummary(summary="The writer completed an assignment.")
+
+    app.state.journal_summarizer = SimpleNamespace(summarize=summarize)
+    response = asyncio.run(request(app, "POST", path + "/summary", json={}))
+    assert response.status_code == status
+    saved = asyncio.run(request(app, "GET", path)).json()
+    if change is None:
+        assert saved["ai_summary"] == "Concurrent result"
+    elif status == 200:
+        assert saved["ai_summary"] == response.json()["summary"]
+        assert saved["title"] == change["title"] and saved["category"] == change["category"]
+
+
 def test_summary_hides_missing_and_other_users_entries(app):
     missing_id = uuid.uuid4()
     summarizer = FakeSummarizer()

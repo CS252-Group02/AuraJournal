@@ -38,7 +38,7 @@ def get_weekly_reflection_generator(request: Request) -> WeeklyReflectionGenerat
 
 
 def _source_snapshot(session: Session, user_id: UUID, start: date, end: date):
-    return [(entry.id, entry.journal_date, entry.content, entry.created_at, entry.updated_at)
+    return [(entry.id, entry.journal_date, entry.content, entry.content_version)
             for entry in reversed(entries_in_range(session, user_id, start, end))]
 
 
@@ -59,7 +59,7 @@ def generate_weekly_reflection(
 
     sources: list[WeeklyReflectionSource] = [
         {"id": str(entry_id), "journal_date": day.isoformat(), "content": content}
-        for entry_id, day, content, _, _ in snapshot
+        for entry_id, day, content, _ in snapshot
     ]
     # Release the read transaction while the provider processes this immutable snapshot.
     session.rollback()

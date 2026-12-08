@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 from app.database import get_session
 from app.auth import current_user
 from app.models import JournalEntry, User
-from app.schemas.entries import EntryCreate, EntryResponse, EntryUpdate, JournalDate
+from app.schemas.entries import CategoryFilter, EntryCreate, EntryResponse, EntryUpdate, JournalDate
 from app.services.journal_export import export_journal
-from app.services.journal_history import entries_in_range, search_entries
+from app.services.journal_history import category_counts, entries_in_range, search_entries
 from app.services.pixel_jobs import invalidate_pixel_jobs, schedule_pixel_art
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
@@ -21,8 +21,8 @@ def create_entry(payload: EntryCreate, request: Request, session: Session = Depe
     content = payload.content.strip()
     if not content:
         raise HTTPException(status_code=422, detail="Entry content cannot be blank.")
-    dates = payload.model_dump(include={"journal_date"}, exclude_unset=True)
-    entry = JournalEntry(content=content, user_id=user.id, **dates)
+    metadata = payload.model_dump(exclude={"content"}, exclude_unset=True)
+    entry = JournalEntry(content=content, user_id=user.id, **metadata)
     session.add(entry)
     schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
     session.commit()
@@ -33,11 +33,12 @@ def create_entry(payload: EntryCreate, request: Request, session: Session = Depe
 @router.get("", response_model=list[EntryResponse])
 def list_entries(q: str | None = Query(default=None, max_length=5000),
                  start: JournalDate | None = None, end: JournalDate | None = None,
+                 category: CategoryFilter | None = None,
                  sort: Literal["newest", "oldest"] | None = None,
                  limit: int | None = Query(default=None, ge=1),
                  offset: int = Query(default=0, ge=0),
                  session: Session = Depends(get_session), user: User = Depends(current_user)):
-    if sort is None and q is None and start is None and end is None:
+    if sort is None and q is None and start is None and end is None and category is None:
         query = (
             select(JournalEntry)
             .where(JournalEntry.user_id == user.id)
@@ -48,14 +49,28 @@ def list_entries(q: str | None = Query(default=None, max_length=5000),
             query = query.limit(limit)
         return list(session.scalars(query))
     try:
-        return search_entries(session, user.id, q or "", start, end, sort or "newest", limit, offset)
+        return search_entries(session, user.id, q or "", start, end, sort or "newest", limit, offset,
+                              category=category)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
 
 
 @router.get("/by-date", response_model=list[EntryResponse])
-def entries_by_date(date: JournalDate, session: Session = Depends(get_session), user: User = Depends(current_user)):
+def entries_by_date(date: JournalDate, category: CategoryFilter | None = None,
+                    session: Session = Depends(get_session), user: User = Depends(current_user)):
+    if category is not None:
+        return search_entries(session, user.id, start=date, end=date, category=category)
     return entries_in_range(session, user.id, date, date)
+
+
+@router.get("/category-counts", response_model=dict[str, int])
+def entry_category_counts(q: str | None = Query(default=None, max_length=5000),
+                          start: JournalDate | None = None, end: JournalDate | None = None,
+                          session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        return category_counts(session, user.id, q or "", start, end)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
 
 
 @router.get("/export", responses={200: {"description": "JSON journal attachment"}})
@@ -99,8 +114,9 @@ def update_entry(entry_id: UUID, payload: EntryUpdate, request: Request,
                 old_image_key = entry.image.image_url
                 session.delete(entry.image)
             schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
-    if "journal_date" in updates:
-        entry.journal_date = updates["journal_date"]
+    for field in ("journal_date", "title", "category"):
+        if field in updates:
+            setattr(entry, field, updates[field])
     session.commit()
     session.refresh(entry)
     if old_image_key is not None:
