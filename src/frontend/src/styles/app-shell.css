@@ -1,7 +1,8 @@
-/* A reserved rail gutter stays fixed when navigation expands over the page. */
+/* The compact gutter changes only after an explicit desktop expansion. */
 html:has(.app-shell) { scrollbar-gutter: stable; scroll-padding-bottom: 110px; }
 .app-shell { min-height: 100svh; background: var(--aj-bg); color: var(--aj-ink); }
 .shell-content { min-width: 0; padding-left: 92px; }
+.navigation-expanded .shell-content { padding-left: 256px; }
 .shell-content:focus { outline: none; }
 .has-floating-record .shell-content { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 .app-shell-record .shell-content { padding: 0; }
@@ -20,10 +21,10 @@ html:has(.app-shell) { scrollbar-gutter: stable; scroll-padding-bottom: 110px; }
 .sidebar-brand .sidebar-label { font-family: 'AuraJournal Record Cormorant', Georgia, serif; font-size: 24px; }
 .sidebar-label { overflow: hidden; width: 0; opacity: 0; white-space: nowrap; transition: opacity 140ms ease-out; pointer-events: none; }
 .app-sidebar[data-expanded="true"] .sidebar-label { width: auto; opacity: 1; }
-.app-sidebar nav { margin-top: 34px; }
+.app-sidebar nav { margin-top: 18px; overflow-y: auto; overflow-x: hidden; min-height: 0; }
 .app-sidebar nav, .app-sidebar li { min-width: 0; }
-.app-sidebar ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.sidebar-link { display: flex; align-items: center; gap: 20px; min-width: 0; overflow: hidden; height: 52px; padding: 0 12px; border-radius: 4px; text-decoration: none; color: var(--aj-accent); }
+.app-sidebar ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.sidebar-link { display: flex; align-items: center; gap: 20px; min-width: 0; overflow: hidden; height: 44px; padding: 0 12px; border-radius: 4px; text-decoration: none; color: var(--aj-accent); }
 .sidebar-link svg, .sidebar-pin svg { flex: 0 0 24px; }
 .sidebar-link .sidebar-label { color: var(--aj-ink); font-size: 14px; }
 .sidebar-link:hover { background: color-mix(in srgb, var(--aj-surface) 65%, transparent); }
@@ -41,10 +42,10 @@ html:has(.app-shell) { scrollbar-gutter: stable; scroll-padding-bottom: 110px; }
   overflow-y: auto; background: var(--aj-bg); color: var(--aj-ink);
 }
 .shell-navigation-dialog::backdrop { background: color-mix(in srgb, var(--aj-shadow) 25%, transparent); }
-.app-sidebar.is-drawer { position: relative; left: auto; top: auto; width: 100%; height: 100%; min-height: 480px; border-radius: 0; box-shadow: none; }
+.app-sidebar.is-drawer { position: relative; left: auto; top: auto; width: 100%; height: 100%; min-height: 0; border-radius: 0; box-shadow: none; }
 .app-sidebar.is-drawer .sidebar-brand { padding-right: 40px; }
 .app-sidebar.is-drawer .sidebar-brand .sidebar-label { font-size: 22px; }
-.app-sidebar.is-drawer nav { margin-top: 32px; }
+.app-sidebar.is-drawer nav { margin-top: 18px; }
 .shell-mobile-toggle { position: absolute; z-index: 20; top: max(12px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); width: 44px; height: 44px; padding: 10px; background: var(--aj-soft); color: var(--aj-accent); border-radius: 4px; }
 .floating-record {
   position: fixed; z-index: 15; right: max(28px, env(safe-area-inset-right, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px));
@@ -88,3 +89,17 @@ body:has(dialog[open]) .floating-record { visibility: hidden; }
 .app-sidebar button.sidebar-link { width: 100%; background: transparent; font: inherit; text-align: left; }
 .app-sidebar button.sidebar-link.is-active { background: var(--aj-soft); }
 .home-page button.home-record-link { padding: 0; background: transparent; color: inherit; font: inherit; }
+
+/* All destinations remain available in the rail and drawer without hover. */
+.app-sidebar nav ul ul { gap: 2px; margin: 2px 0 6px; }
+.sidebar-link.is-parent-active { color: var(--aj-accent-strong); box-shadow: inset 3px 0 var(--aj-accent); }
+.app-sidebar[data-expanded="true"] .sidebar-nested { gap: 12px; padding-left: 22px; }
+.sidebar-nested svg { width: 20px; height: 20px; flex-basis: 20px; }
+.app-sidebar[data-expanded="true"] .sidebar-nested .sidebar-label { font-size: 12px; }
+.sidebar-utilities { margin-top: auto; padding-top: 12px; }
+.app-sidebar .sidebar-pin { margin-top: 4px; flex-shrink: 0; }
+.app-sidebar button.sidebar-create { flex-shrink: 0; margin-top: 18px; background: var(--aj-accent); color: var(--aj-on-accent); }
+.app-sidebar button.sidebar-create .sidebar-label { color: inherit; }
+.app-sidebar button.sidebar-create:hover, .app-sidebar button.sidebar-create.is-active { background: var(--aj-accent-strong); }
+.record-header > .account-menu { margin-left: auto; }
+.home-page .home-header { display: flex; justify-content: flex-end; }

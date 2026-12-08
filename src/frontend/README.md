@@ -83,8 +83,9 @@ selected-week/account/source scope. Switching scope cancels pending work and
 discards old results even if the transport resolves after abort. No request runs
 on page mount. The seven-day strip remains entry navigation.
 
-Private routes redirect anonymous visitors to `/login`; guest routes redirect
-authenticated visitors to `/`. The provider waits for `/api/auth/me` before
+Private routes preserve validated intended destinations when redirecting anonymous
+visitors to `/login`; authenticated guest routes use a valid account-bound
+continuation or `/`. Intentional logout clears private continuation metadata. The provider waits for `/api/auth/me` before
 rendering its children and owns the existing connection/logout error screens.
 Keep one provider around the route tree.
 
@@ -418,3 +419,12 @@ Title/category persistence is blocked by the current server schema; those fields
 are disabled and supplied metadata is preserved in drafts. See the
 [journal editor contract](../../docs/journal-editor.md) for ownership, privacy,
 retention, navigation protection and PR2/PR3 integration details.
+
+## Navigation and information architecture
+
+The shared shell groups Today, Journal, Journey and Reflect around user intent,
+with New Journal as a distinct action. See [navigation contracts](../../docs/navigation.md)
+for route mapping, drawer behavior, journal browsing context, scroll restoration,
+authentication continuity and regression checks. `AuthContext.js` exposes the
+existing provider context without importing the authentication implementation
+into journal-link presentation.

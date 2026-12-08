@@ -35,8 +35,12 @@ and password recovery are deferred. Export and account deletion are available th
 4. Open `/login` and enter the same email and password to return to your journal.
    Another account sees its own entries instead.
 
-Anonymous visitors to `/` are redirected to `/login`. Signed-in visitors to
-`/login` or `/register` are redirected to `/`. The UI waits for its initial session
+Anonymous visitors to private routes are redirected to `/login` with a validated
+intended destination retained in the current tab. After authentication, same-account
+continuations resume that route; absent, invalid, expired or different-account
+continuations use `/`. Intentional logout clears continuation metadata. Signed-in
+visitors to `/login` or `/register` without a pending continuation use `/`.
+See [navigation continuity](navigation.md) for destination validation and draft recovery. The UI waits for its initial session
 check before displaying private content. Failed network requests show an error
 rather than being treated as a successful login or logout.
 

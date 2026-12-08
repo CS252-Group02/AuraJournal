@@ -32,9 +32,6 @@ function HomeContent() {
   return (
     <main className="aj-page home-page">
       <header className="home-header">
-        <nav className="home-nav" aria-label="Your journal">
-          <Link to="/dashboard">Dashboard</Link><Link to="/history">History</Link><Link to="/reflection">Weekly recap</Link>
-        </nav>
         <AccountMenu className="home-account" />
       </header>
 
@@ -73,7 +70,7 @@ function HomeContent() {
             {!ready && <p className="home-recent-placeholder">{status === 'loading' ? 'Loading…' : 'Could not load your journals.'}</p>}
           </section>
         </div>
-        {ready && invalidCount > 0 && <p className="home-calendar-note">Some entry dates are unavailable. You can still find those journals in <Link to="/history">History</Link>.</p>}
+        {ready && invalidCount > 0 && <p className="home-calendar-note">Some entry dates are unavailable. You can still find those journals in <Link to="/history">Journal</Link>.</p>}
       </section>
     </main>
   );

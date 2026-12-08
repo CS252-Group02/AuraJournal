@@ -1,6 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import JournalPage from './pages/JournalPage.jsx';
 import JournalEditorPage from './pages/JournalEditorPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -20,6 +20,14 @@ import { applyMotion } from './features/settings/preferences.js';
 
 applyMotion();
 
+function MemoriesRedirect() {
+  const location = useLocation(), previous = new URLSearchParams(location.search), params = new URLSearchParams();
+  // Keep the integrated weekly implementation and existing /memories deep links.
+  if (previous.has('week')) params.set('week', previous.get('week'));
+  params.set('section', 'pixels');
+  return <Navigate to={`/reflection?${params}#pixel-memories-heading`} replace state={location.state} />;
+}
+
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ThemeProvider>
@@ -29,7 +37,7 @@ createRoot(document.getElementById('root')).render(
             <Route element={<PrivatePage><AppShell /></PrivatePage>}>
               <Route index element={<JournalPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/memories" element={<Navigate to="/reflection" replace />} />
+              <Route path="/memories" element={<MemoriesRedirect />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/journal/new" element={<JournalEditorPage />} />
               <Route path="/journal/:id" element={<EntryPage />} />

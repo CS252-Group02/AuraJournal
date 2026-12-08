@@ -390,3 +390,12 @@ retains logout/session-expiry drafts for the same account in the same tab.
 Preserve the early POP dispatcher in `components/layout/navigation.js`: it must
 register before BrowserRouter to protect Back/Forward before route unmount.
 See [journal editor contracts and integration](../../../docs/journal-editor.md).
+
+## Navigation continuity
+
+Follow the [application navigation contracts](../../../docs/navigation.md) when
+changing shell controls or journal links. Reuse `JournalLink` for journal sources
+and `NewJournalButton` for creation. Preserve `internalDestination` validation,
+account-bound context expiry, intentional-logout clearing and the early POP
+guard. Layout changes must keep capture mounted; reauthentication must never
+restart microphones or retry mutations.
