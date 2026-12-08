@@ -16,7 +16,6 @@ from app.models import ReflectionChat, ReflectionChatMessage
 from app.schemas.reflection_chat import ReflectionTurnRequest
 from app.services import AIInvalidResponseError, AIServiceUnavailableError
 from app.services.reflection_chat import ReflectionChatAssistant, RoutingDecision, is_direct_urgent
-from app.services.reflection_support import CHAT_REPLY_COPY
 from conftest import migrate
 from test_account_data import HEADERS, register
 from test_api import application_for
@@ -25,8 +24,8 @@ from test_api import application_for
 PATH = '/api/reflection-chats'
 QUESTION = 'I took a walk after the meeting. Help me think through the afternoon.'
 CONFIRMED = {'journal_access_acknowledged': True}
-CLARIFY = CHAT_REPLY_COPY['en']['journal_clarify']
-REPLY = 'You took a walk after the meeting. What did you notice during it?'
+CLARIFY = 'A topic or date would help me find the entry.'
+REPLY = 'You took a walk after the meeting.'
 
 
 def payload(text=QUESTION, revision=0, locale='en'):
@@ -43,6 +42,9 @@ class FakeAssistant:
         if self.error:
             raise self.error
         return RoutingDecision(outcome='reflection', intent='unclear')
+
+    def respond_without_sources(self, request, mode, **kwargs):
+        return CLARIFY
 
 @pytest.fixture
 def application(migrated_engine):
@@ -174,7 +176,7 @@ def test_groq_rate_limit_returns_retry_after_without_saving(application):
 def test_changes_while_provider_is_running(application, change, expected):
     entered, release = Event(), Event()
 
-    class BlockingAssistant:
+    class BlockingAssistant(FakeAssistant):
         def classify(self, request, history, **_):
             if request.message == QUESTION:
                 entered.set()

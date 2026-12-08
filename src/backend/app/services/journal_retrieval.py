@@ -6,7 +6,7 @@ import re
 import unicodedata
 from uuid import UUID
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import JournalEntry
@@ -25,14 +25,21 @@ qua nhat ky xin hay ke lai biet the nao lam toi cung nhieu rat
 DATE_PATTERN = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 DATE_RANGE_PATTERN = re.compile(r"\b(\d{4}-\d{2}-\d{2})\s+(?:to|đến)\s+(\d{4}-\d{2}-\d{2})\b", re.IGNORECASE)
 WORD_PATTERN = re.compile(r"[^\W_]+", re.UNICODE)
-LAST_WEEK_PATTERN = re.compile(r'\b(?:last week|tuan truoc)\b')
+LAST_WEEK_PATTERN = re.compile(r'\b(?:last week|tuan truoc|tuần trước)\b', re.IGNORECASE)
 TOPIC_VARIANTS = (('run', 'ran', 'running', 'runs'), ('noodle', 'noodles', 'mi'))
+TOPIC_FILLERS = {'tao', 'tui', 'to', 'ko', 'hong', 'chua'}
 
 
 def fold_text(text: str) -> str:
     text = text.replace("\u0111", "d").replace("\u0110", "D")
     return "".join(char for char in unicodedata.normalize("NFD", text)
                    if unicodedata.category(char) != "Mn").lower()
+
+
+def contains_phrase(text: str, phrase: str) -> bool:
+    folded = ' '.join(fold_text(text).split())
+    query = ' '.join(fold_text(phrase).split())
+    return bool(query and re.search(rf'(?<!\w){re.escape(query)}(?!\w)', folded))
 
 
 def _translation_table():
@@ -83,14 +90,26 @@ def _excerpt(content: str, terms: list[str], maximum: int) -> str:
 
 
 def _lexical_matches(question: str, *, topic_lookup: bool = False):
-    terms = list(dict.fromkeys(word for word in WORD_PATTERN.findall(fold_text(DATE_PATTERN.sub(" ", question)))
-                               if len(word) > 1 and word not in STOP_WORDS))[:12]
-    folded = func.lower(func.translate(JournalEntry.content, FOLD_FROM, FOLD_TO))
+    literal = unicodedata.normalize('NFC', DATE_PATTERN.sub(' ', question).casefold())
+    stop_words = STOP_WORDS | TOPIC_FILLERS if topic_lookup else STOP_WORDS
     aliases = {term: group for group in TOPIC_VARIANTS for term in group} if topic_lookup else {}
-    groups = list(dict.fromkeys(aliases.get(term, (term,)) for term in terms))
-    conditions = [folded.op("~")(r"(^|[^[:alnum:]])(" + "|".join(map(re.escape, group))
-                                 + r")([^[:alnum:]]|$)") for group in groups]
-    excerpt_terms = list(dict.fromkeys(term for group in groups for term in group))
+    folded = func.lower(func.translate(JournalEntry.content, FOLD_FROM, FOLD_TO))
+    exact = func.lower(func.normalize(JournalEntry.content))
+    groups = {}
+    for word in WORD_PATTERN.findall(literal if topic_lookup else fold_text(literal)):
+        term = fold_text(word)
+        if len(term) <= 1 or term in stop_words:
+            continue
+        variants = aliases.get(term)
+        preserve_accents = topic_lookup and variants is None and word != term
+        group = variants or (word if preserve_accents else term,)
+        groups[(group, preserve_accents)] = None
+        if len(groups) == 12:
+            break
+    conditions = [(exact if preserve_accents else folded).op('~')(
+        r'(^|[^[:alnum:]])(' + '|'.join(map(re.escape, group)) + r')([^[:alnum:]]|$)'
+    ) for group, preserve_accents in groups]
+    excerpt_terms = list(dict.fromkeys(fold_text(term) for group, _ in groups for term in group))
     ordering = [JournalEntry.journal_date.desc(), JournalEntry.created_at.desc(), JournalEntry.id.desc()]
     if conditions:
         ordering.insert(0, sum(case((condition, 1), else_=0) for condition in conditions).desc())
@@ -134,7 +153,9 @@ def retrieve_journals(session: Session, user_id: UUID, question: str) -> Retriev
 
 def retrieve_reflection_journals(session: Session, owner: UUID, message: str, *,
                                 previous_user_message: str | None = None, topic: str | None = None,
-                                last_week: tuple[date, date] | None = None) -> ReflectionJournalContext:
+                                translated_topic: str = '',
+                                last_week: tuple[date, date] | None = None,
+                                random_entry: bool = False) -> ReflectionJournalContext:
     date_filters = []
     try:
         for match in DATE_RANGE_PATTERN.finditer(message):
@@ -149,21 +170,31 @@ def retrieve_reflection_journals(session: Session, owner: UUID, message: str, *,
 
     if last_week and not date_filters:
         date_filters.append(JournalEntry.journal_date.between(*last_week))
-    search_text = (LAST_WEEK_PATTERN.sub(' ', fold_text(topic)) if topic is not None
+    search_text = (LAST_WEEK_PATTERN.sub(' ', topic) if topic is not None
                    else DATE_RANGE_PATTERN.sub(' ', message))
     if previous_user_message and not date_filters:
         previous_text = DATE_PATTERN.sub(' ', DATE_RANGE_PATTERN.sub(' ', previous_user_message)).strip()
         if previous_text:
             search_text = f'{search_text}\n{previous_text}'
     terms, matches, ordering = _lexical_matches(search_text, topic_lookup=topic is not None)
-    if not (date_filters or matches):
+    if not (date_filters or matches or random_entry):
         return ReflectionJournalContext([], {})
     filters = [or_(*date_filters)] if date_filters else []
-    if topic is not None:
-        filters.extend(matches)
-    elif not date_filters:
+    if topic is not None and matches:
+        alternatives = [and_(*matches)]
+        if translated_topic:
+            translated_terms, translated_matches, _ = _lexical_matches(translated_topic, topic_lookup=True)
+            if translated_matches:
+                alternatives.append(and_(*translated_matches))
+                terms = list(dict.fromkeys([*terms, *translated_terms]))
+                # Both independently matched topic forms have equal priority.
+                ordering = ordering[1:]
+        filters.append(or_(*alternatives))
+    elif not date_filters and matches:
         filters.append(or_(*matches))
-    scan_limit = MAX_QA_SOURCES + (topic is not None)
+    scan_limit = 1 if random_entry else MAX_QA_SOURCES + (topic is not None)
+    if random_entry:
+        ordering = [func.random()]
     rows = session.execute(select(
         JournalEntry.id, JournalEntry.journal_date, JournalEntry.content, JournalEntry.content_version,
     ).where(JournalEntry.user_id == owner, *filters).order_by(*ordering).limit(scan_limit)).all()

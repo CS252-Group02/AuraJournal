@@ -20,15 +20,17 @@ Render `reply` as plain text. New turns use `reflection`, `out_of_scope`, or `ur
 
 Retry a network error with the original `turn_id` and message. A completed turn is replayed without another provider call, with its currently valid citations. On `409`, refresh the conversation and keep the draft. A stale consent change also requires the current `journal_access_version` before trying again. Honor `Retry-After` on `429`. Show the safe server error for `502` or `503` and retain the draft for retry. A `404` covers a missing chat and any chat that belongs to another account. The [JSON fixtures](fixtures/reflection-chat.json) include the successful response shapes, safety outcomes, and errors for development mocks.
 
-Off-topic requests receive a fixed localized reply without journal retrieval or answer generation. A standalone number asks what to look up. Direct urgent disclosures can still receive the fixed urgent-support response.
+AuraJournal generates and reviews a short, contextual reply for off-topic requests, unclear messages, and empty searches. Those provider calls receive no journal excerpts or chat history. Direct urgent disclosures still use the separate urgent-support response.
 
 ## Journal access and citations
 
 The **Start a journal chat** action confirms that matching excerpts can be sent to Groq. Previously enabled chats are ready to use. Chats with access off show **Continue with journals** once and remain readable until confirmed. Ordinary messages sent before confirmation receive HTTP 409.
 
-Ask about a saved topic, an explicit date, or the previous Monday through Sunday. The browser supplies its IANA timezone for relative dates, with UTC as the API default. Topic lookups match common variants such as “run” and “running” or “noodles” and “mì”. Empty matches return a fixed response. A bare question mark can reuse the immediately preceding user question only when its answer still has a valid citation. Selected excerpts are the only evidence sent to answer the question.
+Ask about a saved topic, an explicit date, the previous Monday through Sunday, or a random journal memory. Short requests such as “Have I run?” also work. Answers cite the entries used and end without a follow-up question. The browser supplies its IANA timezone for relative dates, with UTC as the API default. A bare question mark can reuse the immediately preceding user question only when its answer still has a valid citation.
 
 Turns include a `sources` array with `entry_id` and `journal_date` for each validated citation. Link each source to `/journal/{entry_id}`. Phase 1 turns have an empty array. If an entry changes or is deleted, its citation disappears from the saved turn and the reply remains readable.
+
+Topic search can match English and Vietnamese versions of the same topic. The chat searches your entries using the topic from your question and its direct translation. Any requested date range applies to both. Replies use your selected language and cite the original entries.
 
 Access and source versions are checked before provider work and at save. An in-flight reply based on stale consent or edited sources is discarded.
 
