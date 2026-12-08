@@ -41,7 +41,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
       {count.toLocaleString()}/{MAX_JOURNAL_LENGTH.toLocaleString()}</span>
       <span role="status">{status === 'checking' ? 'Checking…' : busy ? 'Saving…' : status === 'saved' ? 'Saved' : storageStatus === 'unavailable' ? 'Device recovery unavailable' :
         storageStatus === 'stored' || storageStatus === 'restored' ? 'Draft kept in this tab' : 'New draft'}</span></div>
-    <p id="journal-draft-privacy" className="journal-editor-note">Drafts stay on this device in this tab for your account, including after logout or session expiry. They expire after 24 hours of inactivity. Closing this tab normally clears them; browser session restore may keep a copy until expiry. Discard removes the draft.</p>
+    <p id="journal-draft-privacy" className="journal-editor-note">Your draft stays in this tab on this device for up to 24 hours, even after you log out. Discard deletes it.</p>
     {recovery === 'restored' && <p className="journal-editor-note" role="status">Your unfinished journal was restored.</p>}
     {recovery === 'expired' && <p className="journal-editor-note" role="status">The previous device draft expired after 24 hours.</p>}
     {storageStatus === 'unavailable' && <p className="aj-error" role="alert">Browser storage is unavailable or the stored draft could not be read. Copy your writing before leaving; recovery cannot be guaranteed.</p>}

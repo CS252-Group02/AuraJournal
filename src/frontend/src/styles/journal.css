@@ -1,25 +1,25 @@
-.entry-form, .entries li { background: #fff; border: 1px solid #e1e8df; border-radius: 4px; padding: 20px; }
-.form-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; color: #748178; font-size: .85rem; }
-.status { min-height: 24px; color: #356b51; }
+.entry-form, .entries li { background: var(--aj-surface); border: 1px solid var(--aj-line); border-radius: 4px; padding: 20px; }
+.form-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; color: var(--aj-muted); font-size: .85rem; }
+.status { min-height: 24px; color: var(--aj-success); }
 .status:empty { min-height: 0; margin: 0; }
-.empty { color: #748178; }
+.empty { color: var(--aj-muted); }
 .entries { list-style: none; padding: 0; display: grid; gap: 12px; }
 .entries li p { white-space: pre-wrap; margin: 0 0 12px; line-height: 1.55; }
 .entries li textarea { margin-bottom: 0; }
 .entries li .form-footer { margin-top: 10px; }
 .entry-actions { display: flex; gap: 8px; }
 .entry-actions button { padding: 7px 13px; font-size: .85rem; }
-button.secondary { background: transparent; color: #356b51; border: 1px solid #d5dfd4; }
-button.secondary:hover:not(:disabled) { background: #eef3ec; }
+button.secondary { background: transparent; color: var(--aj-accent-strong); border: 1px solid var(--aj-line); }
+button.secondary:hover:not(:disabled) { background: var(--aj-soft); }
 .home-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 6px; font-size: .9rem; font-weight: 650; }
-.home-links a { color: #356b51; text-decoration: none; }
+.home-links a { color: var(--aj-accent-strong); text-decoration: none; }
 .home-links a:hover { text-decoration: underline; }
-button.danger { background: transparent; color: #a33b32; border: 1px solid #ecd3cf; }
-button.danger:hover:not(:disabled) { background: #fbefed; }
-button.danger-solid { background: #a33b32; }
-.confirm-dialog { width: min(100% - 32px, 440px); border: 0; border-radius: 4px; padding: 24px; color: inherit; box-shadow: 0 20px 50px rgb(36 52 46 / 22%); }
-.confirm-dialog::backdrop { background: rgb(36 52 46 / 35%); }
+button.danger { background: transparent; color: var(--aj-danger); border: 1px solid var(--aj-danger-line); }
+button.danger:hover:not(:disabled) { background: var(--aj-danger-soft); }
+button.danger-solid { background: var(--aj-danger); }
+.confirm-dialog { width: min(100% - 32px, 440px); border: 0; border-radius: 4px; padding: 24px; background: var(--aj-surface); color: inherit; box-shadow: 0 20px 50px color-mix(in srgb, var(--aj-shadow) 22%, transparent); }
+.confirm-dialog::backdrop { background: color-mix(in srgb, var(--aj-shadow) 35%, transparent); }
 .confirm-dialog h2 { margin: 0 0 8px; }
-.confirm-dialog p { margin: 0; color: #687a70; line-height: 1.5; }
-.confirm-dialog blockquote { margin: 16px 0 0; padding: 10px 14px; border-left: 3px solid #d5dfd4; color: #4b5b53; white-space: pre-wrap; max-height: 7.5em; overflow: hidden; }
+.confirm-dialog p { margin: 0; color: var(--aj-muted); line-height: 1.5; }
+.confirm-dialog blockquote { margin: 16px 0 0; padding: 10px 14px; border-left: 3px solid var(--aj-line); color: var(--aj-body-text); white-space: pre-wrap; max-height: 7.5em; overflow: hidden; }
 .confirm-dialog .entry-actions { justify-content: flex-end; margin-top: 20px; }

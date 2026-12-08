@@ -24,6 +24,7 @@ flows, security controls, limitations, and reproducible verification.
 | [Journal-management API handoff](journal-management.md) | Person 1 task status, private detail reads, date-aware partial edits, two-user CRUD tests, and the transcription dependency |
 | [Application flow](application-flow.md) | Frontend-to-backend request flow and test structure |
 | [Database migrations](database/migrations.md) | Fresh setup, existing database upgrades, revision history, and backup considerations |
+| [Week 9 Data & Security handoff (Vietnamese)](database/week-09-data-security.md) | D07–D10, isolation and deletion checks, guarded backup/recovery, measured query plans and startup steps |
 | [W8-D1 Data completion](database/week-08-d1-data.md) | Journal-date and reflection-storage contracts, migration regression coverage, verification, and integration follow-ups |
 | [W8-D3/D4 Data handoff](database/week-08-d3-d4.md) | Private image references, seven occupied journal days, keyword/date search, supporting indexes and Windows verification |
 | [Week 7 Data & Security handoff (Vietnamese)](database/week-07-data.md) | D01–D08, PowerShell setup, repeatable sample journals, SQL checks and a runnable calendar and streak demo |

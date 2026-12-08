@@ -64,9 +64,10 @@ export default function SavedReflection({ periodStart }) {
     return (
       <section className="saved-reflection saved-reflection-empty" aria-labelledby="saved-reflection-heading">
         <div className="saved-reflection-head">
-          <span className="aj-kicker">Saved reflection</span>
+          <span className="aj-kicker">✦ AI reflection</span>
           <h2 id="saved-reflection-heading">No reflection for {range}</h2>
-          {error && <p className="saved-reflection-error" role="alert">{error}</p>}
+          <p className="saved-reflection-note">Generating sends this week’s journals to AI.</p>
+          {error &&<p className="saved-reflection-error" role="alert">{error}</p>}
         </div>
         {entriesLink ?? <button type="button" className="aj-btn" onClick={generate}>{error ? 'Try again' : 'Generate'}</button>}
       </section>
@@ -77,7 +78,7 @@ export default function SavedReflection({ periodStart }) {
     <section className="saved-reflection" aria-labelledby="saved-reflection-heading" aria-busy={loading}>
       <div className="saved-reflection-top">
         <div className="saved-reflection-head">
-          <span className="aj-kicker">Saved reflection</span>
+          <span className="aj-kicker">✦ AI reflection</span>
           <h2 id="saved-reflection-heading">{range}</h2>
         </div>
         {data?.updated_at && !loading && <span className="saved-reflection-meta">Saved {savedAt(data.updated_at)}</span>}

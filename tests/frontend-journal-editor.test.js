@@ -121,7 +121,7 @@ test('shared presentation exposes labelled title and category controls and recov
   for (const field of ['title', 'category', 'date', 'content']) assert.match(html, new RegExp(`for="journal-${field}"`));
   assert.match(html, /<select id="journal-category"/);
   assert.match(html, /<option value="" selected="">Uncategorized/);
-  assert.match(html, /including after logout or session expiry/);
+  assert.match(html, /even after you log out/);
   assert.match(html, /24 hours/);
   assert.match(html, /A quiet moment/);
   assert.doesNotMatch(html, /maxlength=/);

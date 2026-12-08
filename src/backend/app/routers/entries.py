@@ -11,6 +11,7 @@ from app.models import JournalEntry, User
 from app.schemas.entries import CategoryFilter, EntryCreate, EntryResponse, EntryUpdate, JournalDate
 from app.services.journal_export import export_journal
 from app.services.journal_history import category_counts, entries_in_range, search_entries
+from app.services.journal_images import has_owned_image_reference
 from app.services.pixel_jobs import invalidate_pixel_jobs, schedule_pixel_art
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
@@ -111,7 +112,8 @@ def update_entry(entry_id: UUID, payload: EntryUpdate, request: Request,
             entry.ai_reflection_question = None
             entry.ai_summarized_at = None
             if entry.image is not None:
-                old_image_key = entry.image.image_url
+                if has_owned_image_reference(entry.image):
+                    old_image_key = entry.image.image_url
                 session.delete(entry.image)
             schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
     for field in ("journal_date", "title", "category"):
@@ -127,7 +129,8 @@ def update_entry(entry_id: UUID, payload: EntryUpdate, request: Request,
 @router.delete("/{entry_id}", status_code=204)
 def delete_entry(entry_id: UUID, request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
     entry = owned_entry(entry_id, session, user)
-    old_image_key = entry.image.image_url if entry.image is not None else None
+    old_image_key = (entry.image.image_url if entry.image is not None
+                     and has_owned_image_reference(entry.image) else None)
     session.delete(entry)
     session.commit()
     if old_image_key is not None:

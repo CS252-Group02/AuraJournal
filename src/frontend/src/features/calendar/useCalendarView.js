@@ -12,7 +12,6 @@ export function calendarViewState(params, todayKey) {
   return {
     today, month,
     selectedKey: requestedDate && monthKey(requestedDate) === monthKey(month) ? toDateKey(requestedDate) : null,
-    mode: params.get('mode') === 'mood' ? 'mood' : 'heatmap',
   };
 }
 
@@ -32,9 +31,6 @@ export function calendarViewParams(previous, action, todayKey) {
     if (!parseDateKey(key)) return next;
     next.set('month', key.slice(0, 7));
     next.set('date', key);
-  } else if (action.type === 'mode' && ['mood', 'heatmap'].includes(action.mode)) {
-    next.set('month', monthKey(state.month));
-    next.set('mode', action.mode);
   }
   return next;
 }
@@ -61,7 +57,6 @@ export function useCalendarView() {
     selectDate(key) {
       update({ type: 'date', key });
     },
-    changeMode(mode) { update({ type: 'mode', mode }); },
     goToday() {
       const current = refresh();
       update({ type: 'today' }, current.todayKey);

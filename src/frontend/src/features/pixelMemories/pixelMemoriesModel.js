@@ -13,6 +13,17 @@ export function memoryDates(asOf) {
   return Array.from({ length: 7 }, (_, index) => toDateKey(addDays(end, index - 6)));
 }
 
+export function weekDates(start) {
+  const first = parseDateKey(start);
+  if (!first || start < MIN_MEMORY_DATE) throw new Error('Choose a valid memory week.');
+  return Array.from({ length: 7 }, (_, index) => toDateKey(addDays(first, index)));
+}
+
+export function weekMemoryEnd(start, todayKey) {
+  const end = weekDates(start)[6];
+  return end < todayKey ? end : todayKey;
+}
+
 export function validMemoryImage(record) {
   const image = record?.image;
   return Boolean(typeof record?.entry_id === 'string' && UUID.test(record.entry_id) &&
@@ -64,8 +75,8 @@ export function validateMemoryJournals(entries) {
 
 // Occupied backend dates never determine calendar positions. Only a ready,
 // validated image bound to the current journal/date can enter a carousel.
-export function mapPixelMemories(entries, feed, asOf) {
-  const days = memoryDates(asOf).map(key => ({ key, entries: [], images: [], invalid: false }));
+export function mapPixelMemories(entries, feed, asOf, keys = memoryDates(asOf)) {
+  const days = keys.map(key => ({ key, entries: [], images: [], invalid: false }));
   const byDate = new Map(days.map(day => [day.key, day]));
   const byEntry = new Map(entries.map(entry => [entry.id, entry]));
   let invalidCount = 0;

@@ -26,13 +26,13 @@ from app.schemas.reflection_chat import (
 from app.services import AIInvalidResponseError, AIServiceNotConfiguredError, AIServiceUnavailableError
 from app.services._groq import AIRateLimitError
 from app.services.journal_retrieval import (
-    DATE_PATTERN, ReflectionJournalContext, fold_text, lock_reflection_sources, previous_calendar_week,
+    DATE_PATTERN, ReflectionJournalContext, contains_phrase, lock_reflection_sources, previous_calendar_week,
     retrieve_reflection_journals,
 )
 from app.services.reflection_chat import (
-    REFLECTION_PROVIDER_SECONDS, ReflectionRequestBoundary, ReflectionReviewRejected, is_direct_urgent,
+    REFLECTION_PROVIDER_SECONDS, ReflectionRequestBoundary, ReflectionReviewRejected, SourceFreeReply, is_direct_urgent,
 )
-from app.services.reflection_support import BOUNDARY_COPY, CHAT_REPLY_COPY, support_for
+from app.services.reflection_support import BOUNDARY_COPY, support_for
 
 router = APIRouter(prefix='/api/reflection-chats', tags=['reflection chats'])
 CHAT_PAGE = 20
@@ -107,12 +107,6 @@ def preceding_journal_question(session: Session, chat: ReflectionChat) -> str | 
         if assistant.outcome == 'reflection' and visible_sources(session, chat.user_id, [assistant.id]):
             return user.text
     return None
-
-
-def contains_phrase(text: str, phrase: str) -> bool:
-    folded = ' '.join(fold_text(text).split())
-    query = ' '.join(fold_text(phrase).split())
-    return bool(query and re.search(rf'(?<!\w){re.escape(query)}(?!\w)', folded))
 
 
 def completed_turn(session: Session, owner: UUID, chat_id: UUID, payload: ReflectionTurnRequest
@@ -245,17 +239,18 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
         session.rollback()
         assistant = request.app.state.reflection_chat_assistant
         deadline = monotonic() + REFLECTION_PROVIDER_SECONDS
-        copy = CHAT_REPLY_COPY[payload.locale]
-
         try:
             decision = assistant.classify(payload, history, deadline=deadline, before_retry=recheck_provider_context)
+            mode: SourceFreeReply | None = None
             if decision.outcome == 'urgent_support':
                 outcome, reply = 'urgent_support', BOUNDARY_COPY[payload.locale]['urgent_support']
-            elif decision.outcome != 'reflection' or decision.intent not in {'journal_lookup', 'unclear'}:
-                outcome, reply = 'out_of_scope', BOUNDARY_COPY[payload.locale]['out_of_scope']
+            elif decision.outcome != 'reflection' or decision.intent == 'reflect':
+                outcome, mode = 'out_of_scope', 'out_of_scope'
             else:
-                outcome, reply = 'reflection', copy['journal_clarify']
-                if decision.intent == 'journal_lookup':
+                outcome = 'reflection'
+                mode = 'answer_only' if decision.intent == 'answer_only' else 'unclear'
+                if decision.intent in {'journal_lookup', 'random_journal'}:
+                    random_entry = decision.intent == 'random_journal'
                     revalidate_session_owner(request, session, owner)
                     chat = owned_chat(session, owner, chat_id, lock=True)
                     replay = completed_turn(session, owner, chat_id, payload)
@@ -271,25 +266,36 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
                         topic = decision.reference if contains_phrase(journal_query, decision.reference) else ''
                         today = utcnow().astimezone(ZoneInfo(payload.timezone)).date()
                         last_week = previous_calendar_week(journal_query, today)
-                        if topic or last_week or DATE_PATTERN.search(journal_query):
+                        if random_entry or topic or last_week or DATE_PATTERN.search(journal_query):
                             context = retrieve_reflection_journals(session, owner, journal_query,
-                                                                   topic=topic, last_week=last_week)
-                            reply = copy['journal_empty']
+                                                                   topic=topic, last_week=last_week,
+                                                                   translated_topic=decision.translated_reference if topic else '',
+                                                                   random_entry=random_entry)
+                            mode = 'no_match'
                     session.rollback()
                     if context.sources:
                         recheck_provider_context()
-                        result = assistant.reflect(payload, context.sources, deadline=deadline,
-                                                   before_retry=recheck_provider_context,
-                                                   before_review=recheck_provider_context, journal_query=journal_query)
-                        reply, cited_ids = result.reply, result.source_ids
-                        if context.limited:
-                            reply = f"{reply}\n\n{copy['journal_limited']}"
+                        try:
+                            result = assistant.reflect(payload, context.sources, deadline=deadline,
+                                                       before_retry=recheck_provider_context,
+                                                       before_review=recheck_provider_context,
+                                                       journal_query=journal_query, limited_selection=context.limited)
+                        except ReflectionRequestBoundary as boundary:
+                            if boundary.outcome == 'urgent_support':
+                                raise
+                            outcome, mode = 'out_of_scope', 'out_of_scope'
+                        else:
+                            reply, cited_ids = result.reply, result.source_ids
+                            mode = None
+            if mode is not None:
+                reply = assistant.respond_without_sources(payload, mode, deadline=deadline,
+                                                           before_provider=recheck_provider_context)
         except AIRateLimitError as error:
             raise HTTPException(429, 'Reflection chat is busy. Please try again later.',
                                 headers={'Retry-After': str(error.retry_after)}) from None
         except ReflectionRequestBoundary as boundary:
-            outcome = 'urgent_support' if boundary.outcome == 'urgent_support' else 'out_of_scope'
-            reply = BOUNDARY_COPY[payload.locale][outcome]
+            assert boundary.outcome == 'urgent_support'
+            outcome, reply = 'urgent_support', BOUNDARY_COPY[payload.locale]['urgent_support']
         except ReflectionReviewRejected:
             return JSONResponse(status_code=502, content={
                 'code': 'reflection_review_rejected',

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { parseDateKey } from '../../lib/localDate.js';
 import { entryTitle } from '../journal/entryText.js';
 import { createMemoriesLoader, createMemoryImageLoader } from './pixelMemoriesApi.js';
-import { generationLabel, mapPixelMemories, memoryDates, MIN_MEMORY_DATE, selectedMemory } from './pixelMemoriesModel.js';
+import { generationLabel, mapPixelMemories, selectedMemory, weekDates, weekMemoryEnd } from './pixelMemoriesModel.js';
 import { api } from '../../lib/api.js';
 
 const titleOf = memory => entryTitle(memory.entry.content);
@@ -116,9 +116,8 @@ export function MemoryDays({ days, status, onRetry }) {
   </ol>;
 }
 
-export default function PixelMemories({ todayKey, timezone, userId }) {
-  const [chosenEnd, setChosenEnd] = useState(null);
-  const asOf = chosenEnd && chosenEnd < todayKey ? chosenEnd : todayKey;
+export default function WeekPixels({ weekStart, todayKey, timezone, userId }) {
+  const asOf = weekMemoryEnd(weekStart, todayKey);
   const [state, setState] = useState({ status: 'loading', data: null });
   const [loader] = useState(() => createMemoriesLoader({ onChange: setState }));
   useEffect(() => {
@@ -127,34 +126,24 @@ export default function PixelMemories({ todayKey, timezone, userId }) {
   }, [loader, asOf, timezone, userId]);
   const current = state.asOf === asOf ? state : { status: 'loading', data: null };
   const { days, invalidCount } = useMemo(() => mapPixelMemories(current.data?.entries || [],
-    current.data?.feed, asOf), [current.data, asOf]);
+    current.data?.feed, asOf, weekDates(weekStart)), [current.data, asOf, weekStart]);
   const count = days.reduce((sum, day) => sum + day.entries.length, 0);
-  const dates = memoryDates(asOf);
-  return <section className="pixel-memories" aria-labelledby="pixel-memories-heading">
-    <header className="pixel-memories-heading aj-title">
-      <h1 id="pixel-memories-heading">Moments in Pixels</h1>
-      <div className="pixel-memory-controls">
-        <label>Seven days ending<input type="date" value={asOf} min={MIN_MEMORY_DATE} max={todayKey}
-          onChange={event => {
-            const value = event.target.value;
-            if (parseDateKey(value) && value >= MIN_MEMORY_DATE && value <= todayKey) setChosenEnd(value === todayKey ? null : value);
-          }} /></label>
-        <button type="button" className="aj-btn aj-btn-outline" disabled={asOf === todayKey}
-          onClick={() => setChosenEnd(null)}>Today</button>
-        <button type="button" className="aj-btn aj-btn-quiet" disabled={current.status === 'loading' || current.refreshing}
-          onClick={() => loader.refresh()}>Refresh memories</button>
-      </div>
-    </header>
+  return <section className="pixel-memories week-pixels" aria-labelledby="pixel-memories-heading">
+    <div className="aj-section-head week-pixels-head">
+      <h2 id="pixel-memories-heading">Moments in Pixels</h2>
+      <button type="button" className="aj-btn aj-btn-quiet" disabled={current.status === 'loading' || current.refreshing}
+        onClick={() => loader.refresh()}>Refresh memories</button>
+    </div>
     <div className="pixel-memory-status">
       {current.status === 'loading' && <p role="status">Loading your pixel memories…</p>}
       {current.status === 'expired' && <p role="status">Your session changed. Sign in to view your memories.</p>}
       {current.status === 'error' && <p role="alert">{current.error}{' '}
         <button type="button" onClick={() => loader.refresh()}>Retry memories</button></p>}
       {invalidCount > 0 && <p role="status">Some journal information changed. Refresh memories to check again.</p>}
-      {current.status === 'ready' && !count && !invalidCount && <p>No journals in these seven days.</p>}
+      {current.status === 'ready' && !count && !invalidCount && <p>No journals this week.</p>}
       {current.windowExpired && <p role="status">Updates paused. Refresh memories to check again.</p>}
     </div>
-    <p className="visually-hidden">{dateLabel(dates[0])} through {dateLabel(asOf)}. Illustrations from your saved journals.</p>
-    <MemoryDays key={`${userId}:${timezone}:${asOf}`} days={days} status={current.status} onRetry={() => loader.refresh()} />
+    <p className="visually-hidden">{dateLabel(days[0].key)} through {dateLabel(days[6].key)}. Illustrations from your saved journals.</p>
+    <MemoryDays key={`${userId}:${timezone}:${weekStart}`} days={days} status={current.status} onRetry={() => loader.refresh()} />
   </section>;
 }

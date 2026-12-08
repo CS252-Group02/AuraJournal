@@ -49,7 +49,7 @@ application privacy does not mean that no third party processes journal content.
 
 ## 3. Data structure
 
-The current Alembic head is **0009**. PostgreSQL has eight application tables plus
+The current Alembic head is **0012**. PostgreSQL has twelve application tables plus
 `alembic_version`, which records the applied schema revision.
 
 | Table | Key and important fields | Responsibility |
@@ -62,20 +62,31 @@ The current Alembic head is **0009**. PostgreSQL has eight application tables pl
 | `auth_sessions` | SHA-256 `token_hash` primary key; required `user_id`; `expires_at` | Revocable seven-day sessions; the raw cookie token is not stored. |
 | `login_attempts` | UUID `id`; normalized email; client IP; creation time | Failed-login throttling and expiry cleanup. |
 | `rate_limit_buckets` | Hashed `key`; positive `attempts`; `expires_at` | Shared request budgets across backend workers. |
+| `pixel_art_jobs` | UUID `id`; required `entry_id`; unique entry/content-version pair; status, attempts and lease fields | Durable image generation and recovery without automatically repeating uncertain paid submissions. |
+| `reflection_chats` | UUID `id`; required `user_id`; revision and journal-access consent/version | Private conversations with explicit journal access. |
+| `reflection_chat_messages` | UUID `id`; required `chat_id`; turn/revision/role; text | Saved conversation history and idempotent turns. |
+| `reflection_chat_sources` | Composite `(message_id, entry_id)` key; journal date and content version | Citation links to current owned journal sources. |
 
 ```mermaid
 erDiagram
     users ||--o{ journal_entries : owns
     users ||--o{ weekly_reflections : owns
     users ||--o{ auth_sessions : authenticates
+    users ||--o{ reflection_chats : owns
+    reflection_chats ||--o{ reflection_chat_messages : contains
+    reflection_chat_messages ||--o{ reflection_chat_sources : cites
+    journal_entries ||--o{ reflection_chat_sources : supports
+    journal_entries ||--o{ pixel_art_jobs : schedules
     journal_entries ||--o| mood_records : has
     journal_entries ||--o| journal_images : references
 ```
 
 Foreign keys reject nonexistent owners/parents. Unique entry foreign keys permit
 at most one mood row and one image row per entry. Deleting a user in SQL cascades
-to their sessions, journals and weekly reflections; journals cascade to mood/image
-rows. The authenticated account-deletion endpoint also removes login attempts
+to their sessions, journals, weekly reflections and chats/messages; journals cascade
+to mood/image/job rows and citation links. Saved chat text and weekly snapshots
+survive individual journal deletion, but account deletion removes them.
+The authenticated account-deletion endpoint also removes login attempts
 for the account email and removes owned image files after commit. Reconciliation
 removes files left by failed cleanup. Rate-limit buckets expire independently.
 
@@ -124,7 +135,9 @@ generations use last-write-wins behavior.
 Text changes invalidate the entry's old summary/question and image reference;
 date-only edits preserve those content-derived assets. The filesystem file is
 removed after the database commits, so a failed database write cannot delete a
-still-referenced file. Failed cleanup is recoverable by reconciliation.
+still-referenced file. Before deletion, the stored key must match the exact
+entry/image UUID pair; corrupt legacy references cannot delete another entry's
+file. Failed cleanup is recoverable by reconciliation.
 
 ## 5. Transactions, indexes, and migrations
 
@@ -146,20 +159,23 @@ login/budget indexes support authentication and expiry cleanup. Indexes trade ex
 storage and write work for faster reads; they do not enforce authorization.
 
 Run `python -m scripts.explain_journal_queries` from `src/backend` with an explicit
-disposable `TEST_DATABASE_URL`. It inserts 20,000 synthetic journals, analyzes the
-table and prints `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` for day lookups/month
-counts. Synthetic rows roll back even on failure. It requires a test/migration
+disposable `TEST_DATABASE_URL`. It inserts 20,000 synthetic journals for ten users
+across 731 days, checks returned results, and prints `EXPLAIN (ANALYZE, BUFFERS,
+FORMAT JSON)` for the actual day/count/search service queries. Use `--rows`,
+`--users`, and `--repeats` to vary the sample. Synthetic rows roll back even on failure.
+It requires a test/migration
 role able to run ANALYZE, not the restricted production role.
 
-One local PostgreSQL 18 run used the owner/date index for both queries: backward
-index-only scan for day lookup (10 rows, 0.016 ms execution) and bitmap index/heap
-scan for monthly counts (290 source rows, 0.076 ms execution). These warm local
-measurements demonstrate index use, not a production latency guarantee. The
+The [Week 9 report](database/week-09-data-security.md#d10-hieu-nang-va-ngay)
+records measurements at 20,000 and 100,000 rows. All measured plans used the
+existing owner/date index; no additional index was justified by this local sample.
+Warm local execution times exclude HTTP, network and concurrent traffic. The
 planner remains free to choose a sequential scan for small/unselective tables.
 
 Migration order: legacy table `0001` → UUID ownership/child tables `0002` → sessions
 `0003` → entry AI fields `0004` → journal date/backfill `0005` → weekly storage
-`0006` → browse index `0007` → shared budgets/login indexes `0008` → saved reflection source dates `0009`.
+`0006` → browse index `0007` → shared budgets/login indexes `0008` → saved reflection source dates `0009`
+→ durable pixel jobs `0010` → private chats/messages `0011` → journal consent/citations `0012`.
 The local `npm start` launcher runs Alembic before launching the apps; the FastAPI
 process itself does not create/upgrade tables. Production should run migrations
 as a separate deployment job before starting the restricted API process.

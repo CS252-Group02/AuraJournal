@@ -5,18 +5,17 @@
  */
 
 .login {
-  color-scheme: light;
-  --background: oklch(0.965 0.016 148);   /* light green, a touch greener than #f5f7f2 */
-  --foreground: oklch(0.31 0.025 165);    /* #24342e */
-  --card: oklch(1 0 0);                   /* #fff    */
-  --primary: oklch(0.48 0.075 160);       /* #356b51 */
-  --primary-foreground: oklch(0.985 0.005 150);
-  --muted: oklch(0.945 0.012 145);
-  --muted-foreground: oklch(0.56 0.025 160); /* #687a70 */
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.014 145);        /* #e1e8df */
-  --input: oklch(0.9 0.017 145);          /* #d5dfd4 */
-  --ring: oklch(0.72 0.06 150);           /* #8cae91 */
+  --background: var(--aj-bg);
+  --foreground: var(--aj-ink);
+  --card: var(--aj-surface);
+  --primary: var(--aj-accent-strong);
+  --primary-foreground: var(--aj-on-accent);
+  --muted: var(--aj-soft);
+  --muted-foreground: var(--aj-muted);
+  --destructive: var(--aj-danger);
+  --border: var(--aj-line);
+  --input: var(--aj-line);
+  --ring: var(--aj-focus);
   --radius: 0.25rem;
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
@@ -48,6 +47,8 @@
   letter-spacing: -0.01em;
   color: var(--foreground);
 }
+
+.login-notice { margin: 0 0 4px; padding: 8px 10px; border-radius: var(--radius); background: var(--muted); color: var(--foreground); font-size: 13px; }
 
 .login-field { display: grid; gap: 4px; }
 
