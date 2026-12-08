@@ -211,10 +211,14 @@ test('saved journal editing and History work through the real application', { sk
     await fresh();await navigate('/history','.history-grid');assert.deepEqual(await cardIds(),[id(3),id(2),id(1)]);
     assert.equal(await evaluate("document.querySelectorAll('.history-month').length"),2);
     assert.ok(await evaluate("__manage.requests.filter(row=>row.path==='/api/entries').every(row=>row.query.includes('sort=newest'))"));
+    assert.equal(await evaluate("document.querySelector('select[aria-label=\"Sort by journal date\"]')"),null);
+    assert.equal(await evaluate("document.querySelector('.history-filter-toggle').getAttribute('aria-expanded')"),'false');
+    await click('.history-filter-toggle');await wait("document.querySelector('#history-filter-menu')");
     await select('select[aria-label="Sort by journal date"]','oldest');await wait("new URLSearchParams(location.search).get('sort')==='oldest'");await wait(`document.querySelector('.history-grid .journal-card')?.getAttribute('href')===${JSON.stringify(path(1))}`);
     assert.deepEqual(await cardIds(),[id(1),id(2),id(3)]);
     await date('input[aria-label="From journal date"]','2026-12-01');await date('input[aria-label="To journal date"]','2026-12-01');await wait("document.querySelectorAll('.history-grid .journal-card').length===2");
     await select('select[aria-label="Show entries"]','ai');await wait("document.querySelectorAll('.history-grid .journal-card').length===1");assert.deepEqual(await cardIds(),[id(2)]);
+    assert.match(await evaluate("document.querySelector('.history-filter-count').textContent"),/4 active/);
     assert.equal(await evaluate("document.querySelector('.history-recent')"),null);
     await button('Clear filters');await wait("document.querySelectorAll('.history-grid .journal-card').length===3");assert.equal(await evaluate('location.search'),'');
   });

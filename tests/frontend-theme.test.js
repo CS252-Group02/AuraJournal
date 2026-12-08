@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { applyTheme, normalizeTheme, persistTheme, readTheme, THEME_KEY } from '../src/frontend/src/theme/theme.js';
+import {
+  applyTheme, DEFAULT_PALETTE, normalizePalette, normalizeTheme, PALETTE_KEYS, PALETTES, palettesFor, persistPalette,
+  persistTheme, readPalette, readPalettes, readTheme, THEME_KEY, THEMES,
+} from '../src/frontend/src/theme/theme.js';
 import { ACCOUNT_NAVIGATION } from '../src/frontend/src/components/layout/accountNavigation.js';
 
 function browserGlobals(context, storage) {
@@ -62,14 +65,62 @@ test('startup applies saved appearance before React and uses the same fallback r
   for (const value of [null, 'dark', 'light', 'system', 'invalid', '{}']) {
     const document = { documentElement: { dataset: { theme: 'light' } } };
     vm.runInNewContext(script, { document, localStorage: { getItem: key => {
-      assert.equal(key, THEME_KEY); return value;
+      assert.ok([THEME_KEY, ...Object.values(PALETTE_KEYS)].includes(key)); return key === THEME_KEY ? value : null;
     } } });
     assert.equal(document.documentElement.dataset.theme, normalizeTheme(value));
+    assert.equal(document.documentElement.dataset.palette, 'aura');
   }
   const document = { documentElement: { dataset: {} } };
   vm.runInNewContext(script, { document, localStorage: { getItem() { throw new Error('Unavailable'); } } });
   assert.equal(document.documentElement.dataset.theme, 'light');
+  assert.equal(document.documentElement.dataset.palette, 'aura');
   assert.ok(html.indexOf('<script>') < html.indexOf('/src/main.jsx'));
+});
+
+test('startup palette validation matches the palette list for each mode', async () => {
+  const html = await readFile(new URL('../src/frontend/index.html', import.meta.url), 'utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  for (const mode of THEMES) {
+    for (const value of [...PALETTES.map(palette => palette.id), 'invalid', null]) {
+      const storage = { [THEME_KEY]: mode, [PALETTE_KEYS[mode]]: value };
+      const document = { documentElement: { dataset: {} } };
+      vm.runInNewContext(script, { document, localStorage: { getItem: key => storage[key] ?? null } });
+      assert.equal(document.documentElement.dataset.theme, mode);
+      assert.equal(document.documentElement.dataset.palette, normalizePalette(value, mode));
+    }
+  }
+});
+
+test('palettes are kept per mode and fall back to Aura when unknown or unavailable for that mode', context => {
+  const data = new Map();
+  browserGlobals(context, { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) });
+  assert.deepEqual(readPalettes(), { light: 'aura', dark: 'aura' });
+  persistPalette('dark', 'nord');
+  persistPalette('light', 'github');
+  assert.equal(data.get(PALETTE_KEYS.dark), 'nord');
+  assert.deepEqual(readPalettes(), { light: 'github', dark: 'nord' });
+  persistPalette('light', 'nord');
+  assert.equal(data.get(PALETTE_KEYS.light), 'aura');
+  data.set(PALETTE_KEYS.dark, 'invalid');
+  assert.equal(readPalette('dark'), 'aura');
+  persistTheme('dark');
+  persistPalette('dark', 'dracula');
+  applyTheme(readTheme());
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  assert.equal(document.documentElement.dataset.palette, 'dracula');
+  assert.ok(palettesFor('light').every(palette => palette.modes.includes('light')));
+  assert.ok(palettesFor('dark').some(palette => palette.id === 'nord'));
+  assert.ok(!palettesFor('light').some(palette => palette.id === 'nord'));
+});
+
+test('every palette has a stylesheet block for each of its modes', async () => {
+  const css = await readFile(new URL('../src/frontend/src/styles/palettes.css', import.meta.url), 'utf8');
+  for (const palette of PALETTES.filter(item => item.id !== DEFAULT_PALETTE)) {
+    for (const mode of THEMES) {
+      const block = `[data-theme="${mode}"][data-palette="${palette.id}"]`;
+      assert.equal(css.includes(block), palette.modes.includes(mode), block);
+    }
+  }
 });
 
 test('Settings links to the shipped /settings route', () => {

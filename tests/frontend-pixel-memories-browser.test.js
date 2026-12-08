@@ -161,8 +161,8 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
           await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
           await browser.waitFor("!document.querySelector('.account-panel')");
         }
-        const expectedColor = theme === 'light' ? 'rgb(36, 52, 46)' : 'rgb(240, 238, 228)';
-        const expectedBackground = theme === 'light' ? 'rgb(247, 246, 241)' : 'rgb(28, 40, 35)';
+        const expectedColor = theme === 'light' ? 'rgb(40, 61, 54)' : 'rgb(240, 238, 228)';
+        const expectedBackground = theme === 'light' ? 'rgb(248, 247, 241)' : 'rgb(28, 40, 35)';
         await browser.waitFor(`getComputedStyle(document.querySelector('.pixel-memory-caption')).color===${JSON.stringify(expectedColor)} && getComputedStyle(document.querySelector('.reflection-page')).backgroundColor===${JSON.stringify(expectedBackground)}`);
         const geometry = await evaluate(`(() => {
           function lum(value){return value.match(/[0-9.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)}

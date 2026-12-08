@@ -8,6 +8,7 @@ import { deleteAccount, fetchExport } from '../features/settings/accountApi.js';
 import PageHeader from '../components/layout/PageHeader.jsx';
 import SlidingPill from '../components/ui/SlidingPill.jsx';
 import AppearanceToggle from '../theme/AppearanceToggle.jsx';
+import ThemePicker from '../theme/ThemePicker.jsx';
 import { clearLastOpened, getLastOpened } from '../features/journal/recentlyOpened.js';
 import { usePreferences } from '../features/settings/usePreferences.js';
 
@@ -170,6 +171,12 @@ function SettingsContent({ user }) {
 
         <Section id="settings-look" title="Look and feel">
           <Row title="Appearance" titleId="settings-appearance"><AppearanceToggle /></Row>
+          <Row title="Light theme" titleId="settings-light-theme">
+            <ThemePicker mode="light" labelledBy="settings-light-theme" />
+          </Row>
+          <Row title="Dark theme" titleId="settings-dark-theme">
+            <ThemePicker mode="dark" labelledBy="settings-dark-theme" />
+          </Row>
           <Row title="Animations" titleId="settings-motion">
             <Choice label="Animations" value={preferences.motion} onChange={motion => update({ motion })}
               options={[['system', 'System'], ['reduced', 'Reduced']]} />

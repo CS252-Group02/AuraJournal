@@ -26,7 +26,7 @@
   position: absolute; top: 0; left: 0; z-index: 0; border-radius: 4px; pointer-events: none; opacity: 0;
   transition: translate 300ms var(--ease-drawer), width 300ms var(--ease-drawer), opacity 150ms;
 }
-.appearance-toggle .aj-pill { background: var(--aj-elevated); box-shadow: 0 1px 3px rgb(20 35 27 / 12%); }
+.appearance-toggle .aj-pill { background: var(--aj-elevated); box-shadow: 0 1px 3px color-mix(in srgb, var(--aj-shadow) 12%, transparent); }
 
 .account-panel { transform-origin: top right; animation: menu-in 240ms var(--ease-drawer); }
 .account-panel.is-leaving { animation: menu-out 110ms var(--ease-exit) forwards; }
