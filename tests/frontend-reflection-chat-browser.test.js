@@ -70,7 +70,12 @@ function installFixture(f) {
       if (detail.chat.journal_access_version !== accessVersion) return json({ detail: 'Journal access changed.' }, 409);
       const existing = detail.turns.find(turn => turn.turn_id === body.turn_id); if (existing) return json(existing);
       const turn = { ...f.turn_responses[control.outcome], ...(scripted ? { reply: scripted.reply, sources: scripted.sources } : {}), turn_id: body.turn_id, message: body.message, revision: ++detail.chat.revision };
-      detail.turns.push(turn); detail.chat.title = body.message.slice(0, 60); return json(turn);
+      detail.turns.push(turn);
+      if (turn.revision === 1 && control.nextTitle) {
+        detail.chat.title = control.nextTitle;
+        control.nextTitle = null;
+      }
+      return json(turn);
     }
     return json({}, 400);
   };
@@ -103,6 +108,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
   await context.test('saved history and older-message pagination resume conversations', async () => {
     await button('Load more chats', "document.querySelector('.chat-history')");
     await click('.chat-history a[href$="000000000999"]'); await waitReply('Latest archive message');
+    assert.equal(await evaluate("document.querySelector('.chat-conversation-header h2').textContent"), 'Archived chat');
     assert.equal(await evaluate("document.querySelector('#chat-draft')"), null);
     assert.equal(await evaluate("document.querySelector('.chat-journal-access input')"), null);
     await evaluate('__chat.accessConflict=true');
@@ -133,8 +139,11 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await button('Send');
     await browser.waitFor("location.pathname.split('/').length===3 && document.querySelector('.chat-composer-error')");
     assert.equal(await evaluate("document.querySelector('#chat-draft').value"), 'What did I write about last week?');
+    assert.equal(await evaluate("document.querySelector('.chat-conversation-header h2').textContent"), 'New reflection');
+    await evaluate("__chat.nextTitle='Last Week in My Journals'");
     await button('Retry message');
     await waitReply('What did I write about last week?');
+    await browser.waitFor("document.querySelector('.chat-conversation-header h2').textContent==='Last Week in My Journals' && document.querySelector('.chat-history [aria-current=page]')?.textContent==='Last Week in My Journals'");
     assert.equal(await evaluate(created), before + 2);
     assert.equal(await evaluate("__chat.savedFor('What did I write about last week?')"), 1);
   });
@@ -162,6 +171,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await browser.waitFor(`!${scroll}.parentElement.querySelector('.chat-jump') && ${scroll}.scrollTop > 0`);
     await click(`.chat-history a[href="${firstUrl}"]`);
     await waitReply('What did I write about last week?');
+    assert.equal(await evaluate("document.querySelector('.chat-conversation-header h2').textContent"), 'Last Week in My Journals');
   });
 
   await context.test('composer sends English/Vietnamese and displays all five outcomes as text', async () => {

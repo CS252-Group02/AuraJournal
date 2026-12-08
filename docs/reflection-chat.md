@@ -1,6 +1,8 @@
 # Reflection chat backend
 
-Reflection Chat answers questions about the signed-in user’s saved journals. Conversations remain until the user deletes the chat or account. Both messages in each completed turn are saved together.
+Reflection Chat answers questions about the signed-in user’s saved journals and what was said in the current conversation. Conversations remain until the user deletes the chat or account. Both messages in each completed turn are saved together.
+
+New conversations get a short title based on their first message when the first reply is saved. If the provider cannot suggest a suitable title, the chat keeps **New reflection**. The title stays the same on later turns.
 
 ## Frontend contract
 
@@ -20,13 +22,13 @@ Render `reply` as plain text. New turns use `reflection`, `out_of_scope`, or `ur
 
 Retry a network error with the original `turn_id` and message. A completed turn is replayed without another provider call, with its currently valid citations. On `409`, refresh the conversation and keep the draft. A stale consent change also requires the current `journal_access_version` before trying again. Honor `Retry-After` on `429`. Show the safe server error for `502` or `503` and retain the draft for retry. A `404` covers a missing chat and any chat that belongs to another account. The [JSON fixtures](fixtures/reflection-chat.json) include the successful response shapes, safety outcomes, and errors for development mocks.
 
-AuraJournal generates and reviews a short, contextual reply for off-topic requests, unclear messages, and empty searches. Those provider calls receive no journal excerpts or chat history. Direct urgent disclosures still use the separate urgent-support response.
+AuraJournal uses recent saved turns from the current conversation to route new messages and resolve follow-ups, including after a reload. It sends up to eight recent turns within an 8,000-character budget and can look up to four older matching turns for a specific conversation recall request within that same budget. Recall answers refer to what was said in this chat and have no journal citations. Direct urgent disclosures still use the separate urgent-support response.
 
 ## Journal access and citations
 
-The **Start a journal chat** action confirms that matching excerpts can be sent to Groq. Previously enabled chats are ready to use. Chats with access off show **Continue with journals** once and remain readable until confirmed. Ordinary messages sent before confirmation receive HTTP 409.
+The composer discloses that relevant messages from the current conversation and selected journal excerpts are sent to Groq. Sending the first message starts a journal chat. Previously enabled chats are ready to use. Chats with access off show **Continue with journals** once and remain readable until confirmed. Ordinary messages sent before confirmation receive HTTP 409.
 
-Ask about a saved topic, an explicit date, the previous Monday through Sunday, or a random journal memory. Short requests such as “Have I run?” also work. Answers cite the entries used and end without a follow-up question. The browser supplies its IANA timezone for relative dates, with UTC as the API default. A bare question mark can reuse the immediately preceding user question only when its answer still has a valid citation.
+Ask about a saved topic, an explicit date, the previous Monday through Sunday, or a random journal memory. A follow-up can refer to an earlier journal question or its entries. New journal answers use current excerpts, so past journal-derived replies are kept in the visible transcript and excluded from the provider’s replayed message history. Answers cite the entries used and end without a follow-up question. The browser supplies its IANA timezone for relative dates, with UTC as the API default.
 
 Turns include a `sources` array with `entry_id` and `journal_date` for each validated citation. Link each source to `/journal/{entry_id}`. Phase 1 turns have an empty array. If an entry changes or is deleted, its citation disappears from the saved turn and the reply remains readable.
 
@@ -57,7 +59,7 @@ The local check with the tightened mixed-language prompt passed **5/5** on `open
 
 For the full local browser smoke test, start the app with `npm start` on `localhost:5173` and `localhost:8000`, then run `node scripts/smoke-reflection-chat-browser.js`. Use `BROWSER_BIN` if Chromium is installed outside the default locations. The check makes live Groq calls with three fictional messages, verifies citations and persistence after reload, and deletes its disposable account.
 
-Run `python -m pytest tests/test_reflection_chat.py tests/test_reflection_chat_journals.py tests/test_account_data.py tests/test_database.py -q` from `src/backend` with the disposable PostgreSQL `TEST_DATABASE_URL`. Tests use fake provider transports. Before enabling staging, review routing, excerpts, and citations with fictional English, Vietnamese, and mixed-language conversations. Check present danger, past disclosures, mood-label requests, an older high-relevance match, and an opt-out during generation.
+Run `python -m pytest tests/test_reflection_chat.py tests/test_reflection_chat_context.py tests/test_reflection_chat_journals.py tests/test_reflection_provider_recovery.py -q` from `src/backend` with the disposable PostgreSQL `TEST_DATABASE_URL`. Tests use fake provider transports. For a live check, ask about a fictional journal in English, reload the conversation, follow up in Vietnamese, then ask what you asked earlier. The journal replies should cite the fictional entry and the chat recall should use the same conversation without a journal citation.
 
 ## Phase 1 frontend
 
