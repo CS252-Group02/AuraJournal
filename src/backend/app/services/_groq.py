@@ -1,4 +1,5 @@
-from typing import Protocol, TypeVar
+from collections.abc import Sequence
+from typing import Literal, Protocol, TypedDict, TypeVar
 
 from groq import (
     APIConnectionError,
@@ -16,6 +17,11 @@ from app.schemas.ai import JournalTitleRequest
 
 
 ResponseModel = TypeVar("ResponseModel", bound=BaseModel)
+
+
+class ChatHistoryMessage(TypedDict):
+    role: Literal['user', 'assistant']
+    content: str
 
 
 class JournalSummaryError(RuntimeError):
@@ -76,6 +82,7 @@ class _GroqJSONClient:
     def generate(
         self, text: str, *, system_prompt: str, response_model: type[ResponseModel],
         max_completion_tokens: int = 300, json_schema: dict | None = None, timeout: float | None = None,
+        history: Sequence[ChatHistoryMessage] = (),
     ) -> ResponseModel:
         if not isinstance(text, str) or not (journal_text := text.strip()):
             raise EmptyJournalError("Journal text cannot be empty.")
@@ -89,6 +96,7 @@ class _GroqJSONClient:
                 model=self._model,
                 messages=[
                     {"role": "system", "content": system_prompt},
+                    *history,
                     {"role": "user", "content": journal_text},
                 ],
                 response_format=response_format,

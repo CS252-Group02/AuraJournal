@@ -15,7 +15,7 @@ from app.auth import COOKIE_NAME
 from app.models import ReflectionChat, ReflectionChatMessage
 from app.schemas.reflection_chat import ReflectionTurnRequest
 from app.services import AIInvalidResponseError, AIServiceUnavailableError
-from app.services.reflection_chat import ReflectionChatAssistant, RoutingDecision, is_direct_urgent
+from app.services.reflection_chat import GeneratedReflection, ReflectionChatAssistant, RoutingDecision, is_direct_urgent
 from conftest import migrate
 from test_account_data import HEADERS, register
 from test_api import application_for
@@ -44,7 +44,7 @@ class FakeAssistant:
         return RoutingDecision(outcome='reflection', intent='unclear')
 
     def respond_without_sources(self, request, mode, **kwargs):
-        return CLARIFY
+        return GeneratedReflection(reply=CLARIFY, source_ids=[])
 
 @pytest.fixture
 def application(migrated_engine):
@@ -81,10 +81,12 @@ def test_private_chat_replay_history_and_deletion(application, migrated_engine):
         assert alice.post(path + '/turns', json={**first, 'message': 'Different'}).status_code == 409
         assert alice.post(path + '/turns', json=payload()).status_code == 409
         assert alice.post(path + '/turns', json=payload(revision=1)).status_code == 200
-        assert application.state.reflection_chat_assistant.histories == [[], []]
+        first_history, second_history = application.state.reflection_chat_assistant.histories
+        assert first_history == []
+        assert [(turn.message, turn.reply) for turn in second_history] == [(first['message'], CLARIFY)]
         detail = alice.get(path).json()
         assert detail['chat']['revision'] == 2
-        assert detail['chat']['title'] == QUESTION[:60]
+        assert detail['chat']['title'] == 'New reflection'
         assert [turn['revision'] for turn in detail['turns']] == [1, 2]
         assert alice.request('DELETE', path, json={}).status_code == 204
         assert alice.get(path).status_code == 404
@@ -145,6 +147,7 @@ def test_errors_rate_limit_and_support_without_provider(application):
         response = client.post(path + '/turns', json=payload('Tôi sắp tự tử ngay bây giờ.', locale='vi'))
         assert response.status_code == 200
         assert response.json()['outcome'] == response.json()['support_kind'] == 'urgent_support'
+        assert client.get(path).json()['chat']['title'] == 'New reflection'
         assert len(assistant.histories) == 10
         support = client.get(PATH + '/support', params={'country': 'vn', 'locale': 'vi'}).json()
         assert support['urgent_support']['resources'][0]['url'] == 'https://findahelpline.com/countries/vn'

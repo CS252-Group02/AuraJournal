@@ -11,7 +11,7 @@ import ChatMessages from '../features/reflection-chat/ChatMessages.jsx';
 import ChatComposer from '../features/reflection-chat/ChatComposer.jsx';
 import { createChatWorkspace } from '../features/reflection-chat/chatWorkspace.js';
 
-const journalNotice = 'AuraJournal sends selected excerpts from your saved journals to Groq to answer your questions.';
+const journalNotice = 'AuraJournal sends relevant messages from this chat and selected journal excerpts to Groq to answer your questions.';
 const starters = [
   'What did I write about last week?',
   'Find a journal entry I can revisit.',

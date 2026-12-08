@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import JournalEntry
+from app.models import JournalEntry, ReflectionChatSource
 from app.schemas.journal_qa import (
     JournalQASource, MAX_EXCERPT_CHARS, MAX_QA_CONTEXT_CHARS, MAX_QA_SOURCES,
 )
@@ -208,6 +208,21 @@ def previous_calendar_week(message: str, today: date) -> tuple[date, date] | Non
         return None
     monday = today - timedelta(days=today.weekday())
     return monday - timedelta(days=7), monday - timedelta(days=1)
+
+
+def retrieve_referenced_journals(session: Session, owner: UUID, message_id: UUID,
+                                 question: str) -> ReflectionJournalContext:
+    entry = JournalEntry
+    source = ReflectionChatSource
+    rows = session.execute(select(entry.id, entry.journal_date, entry.content, entry.content_version)
+                           .join(source, source.entry_id == entry.id)
+                           .where(source.message_id == message_id, entry.user_id == owner,
+                                  entry.content_version == source.content_version, entry.journal_date == source.journal_date)
+                           .order_by(entry.journal_date.desc(), entry.id).limit(MAX_QA_SOURCES)).all()
+    terms, _, _ = _lexical_matches(question)
+    excerpts, included = _bounded_excerpts(rows, terms, question)
+    return ReflectionJournalContext(excerpts, {row.id: (row.journal_date, row.content_version) for row in included},
+                                    limited=len(included) < len(rows))
 
 
 def lock_reflection_sources(session: Session, owner: UUID, context: ReflectionJournalContext) -> bool:

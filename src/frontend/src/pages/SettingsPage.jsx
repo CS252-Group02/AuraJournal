@@ -63,7 +63,7 @@ function Section({ id, title, children }) {
 }
 
 const AI_SERVICES = [
-  ['Groq', 'Journal text', 'When you press Reflect, generate a weekly reflection, chat in Reflection Chat, use AI proofreading, or save a journal while automatic artwork is on.'],
+  ['Groq', 'Journal text and relevant messages from the current chat', 'When you press Reflect, generate a weekly reflection, chat in Reflection Chat, use AI proofreading, or save a journal while automatic artwork is on.'],
   ['Deepgram', 'Your voice', 'Only while you record. The audio isn’t kept; only the text is saved.'],
   ['PixelLab', 'A short scene description', 'When automatic artwork is on and you save or change a journal.'],
 ];

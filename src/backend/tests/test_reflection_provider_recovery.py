@@ -184,7 +184,7 @@ def test_source_free_reply_retries_a_rejected_decline_without_receiving_journals
     assistant = ReflectionChatAssistant(transport, model=PRIMARY)
     result = assistant.respond_without_sources(turn(), 'out_of_scope', deadline=reflection_chat.monotonic() + 30,
                                                before_provider=lambda: None)
-    assert result == decline['reply']
+    assert result.reply == decline['reply']
     for call in transport.calls:
         data = json.loads(call['messages'][1]['content'])
         assert set(data) <= {'message', 'locale', 'mode', 'candidate_reply'}

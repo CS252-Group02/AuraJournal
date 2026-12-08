@@ -35,7 +35,7 @@ class JournalAssistant:
                                search_context=self.search_context)
 
     def respond_without_sources(self, request, mode, **kwargs):
-        return 'A reply about the result of this journal request.'
+        return GeneratedReflection(reply='A reply about the result of this journal request.', source_ids=[])
 
     def reflect(self, request, sources, **_):
         self.generated.append(sources)
@@ -93,7 +93,9 @@ def test_consent_is_private_and_opt_out_keeps_history_without_reusing_it(applica
         assert history[1]['message'] == follow_up['message']
         assistant = application.state.reflection_chat_assistant
         assert [[item['id'] for item in call] for call in assistant.generated] == [[entry]]
-        assert assistant.routed == [[], []]
+        assert assistant.routed[0] == []
+        assert [turn.message for turn in assistant.routed[1]] == [grounded['message']]
+        assert assistant.routed[1][0].reply is None
         assert alice.post(PATH, json=CONFIRMED).json()['use_journals'] is True
 
 
