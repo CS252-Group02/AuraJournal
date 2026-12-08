@@ -1,0 +1,37 @@
+import { internalDestination, locationDestination } from '../../lib/internalDestination.js';
+
+export const CONTEXT_LIFETIME = 24 * 60 * 60 * 1000;
+const BROWSING = new Set(['/', '/history', '/dashboard', '/reflection', '/memories']);
+
+export function destinationLabel(to) {
+  const url = new URL(to, 'https://aurajournal.invalid');
+  if (url.pathname === '/') return 'Today';
+  if (url.pathname === '/dashboard') return 'Journey';
+  if (url.pathname === '/memories' || url.searchParams.get('section') === 'pixels') return 'Moments in Pixels';
+  if (url.pathname === '/reflection') return 'Weekly recap';
+  if (url.pathname.startsWith('/reflection-chat')) return 'Reflection Chat';
+  return 'Journal';
+}
+
+export function resolveJournalOrigin(value, userId, now = Date.now()) {
+  if (!userId || !value || value.userId !== userId || !Number.isFinite(value.at) ||
+      value.at > now || now - value.at >= CONTEXT_LIFETIME) return null;
+  const to = internalDestination(value.to);
+  if (!to) return null;
+  const path = to.split(/[?#]/)[0];
+  if (!BROWSING.has(path) && !/^\/reflection-chat(?:\/|$)/.test(path)) return null;
+  return { to, userId, at: value.at,
+    scroll: Number.isFinite(value.scroll) && value.scroll >= 0 ? Math.min(value.scroll, 1000000) : 0 };
+}
+
+export function journalOrigin(location, userId, { to = locationDestination(location), scroll = globalThis.scrollY || 0 } = {}) {
+  // A filtered Journal reached through a recap can keep the recap as its source.
+  const inherited = resolveJournalOrigin(location.state?.journalOrigin, userId);
+  return resolveJournalOrigin(inherited || { to, userId, scroll, at: Date.now() }, userId);
+}
+
+export function journalReturn(state, userId) {
+  const origin = resolveJournalOrigin(state?.journalOrigin, userId);
+  return { to: origin?.to || '/history', label: `Back to ${destinationLabel(origin?.to || '/history')}`,
+    state: origin ? { journalRestore: origin } : null };
+}

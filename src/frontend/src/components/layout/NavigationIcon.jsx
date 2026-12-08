@@ -1,5 +1,7 @@
 export default function NavigationIcon({ name }) {
   const paths = {
+    pixels: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 15h5v-4h5v5h4v5M8 3v5h6V3" /></>,
+    settings: <><circle cx="12" cy="12" r="4" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" /></>,
     new: <><path d="M12 5v14M5 12h14" /></>,
     chat: <path d="M4 3h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6 4V4a1 1 0 0 1 1-1Z" />,
     main: <><path d="m3 10 9-7 9 7" /><path d="M5 9v12h5v-7h4v7h5V9" /></>,

@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { internalDestination } from '../src/frontend/src/lib/internalDestination.js';
+import { CONTEXT_LIFETIME, journalOrigin, journalReturn, resolveJournalOrigin } from '../src/frontend/src/features/journal/journalNavigation.js';
+import { createAuthContinuationStore } from '../src/frontend/src/auth/authContinuation.js';
+import { activeDestination } from '../src/frontend/src/components/layout/navigation.js';
+
+const now = Date.now(), userId = 'fictional-writer';
+const origin = (to, extra = {}) => ({ to, userId, at: now, scroll: 560, ...extra });
+
+test('continuations accept known internal routes and reject URL normalization, redirects and auth loops', () => {
+  for (const path of ['/', '/history?q=coffee&sort=oldest&filter=ai', '/dashboard?month=2026-10&date=2026-10-12',
+    '/reflection?week=2026-10-12&section=pixels#pixel-memories-heading', '/journal/entry-1', '/record?draft=record%3Atake-1',
+    '/reflection-chat/chat-1', '/journal/new', '/settings']) assert.equal(internalDestination(path), path);
+  for (const path of ['https://evil.test', '//evil.test', '/\\evil.test', '/login', '/register?next=/record',
+    '/history/../login', '/%2f%2fevil.test', '/%68istory', '/history\n', '/history?q=%FF', '/history?q=%',
+    '/unknown', 'javascript:alert(1)', null, {}, '/journal/a/b']) assert.equal(internalDestination(path), null, String(path));
+  assert.equal(internalDestination('/history?q=coffee&content=private&returnTo=https://evil.test'), '/history?q=coffee');
+  assert.equal(internalDestination('/record?draft=other-user-text'), '/record');
+  assert.equal(internalDestination('/reflection?message=private#arbitrary'), '/reflection');
+});
+
+test('journal returns retain URL-backed browsing state and use destination-specific labels', () => {
+  for (const [to, label] of [['/', 'Today'], ['/history?q=coffee&sort=oldest&start=2026-01-01&filter=ai', 'Journal'],
+    ['/dashboard?month=2026-10&date=2026-10-12', 'Journey'], ['/reflection?week=2026-10-12', 'Weekly recap'],
+    ['/reflection?week=2026-10-12&section=pixels#pixel-memories-heading', 'Moments in Pixels'], ['/reflection-chat/chat-1', 'Reflection Chat']]) {
+    const back = journalReturn({ journalOrigin: origin(to) }, userId);
+    assert.equal(back.to, to); assert.equal(back.label, `Back to ${label}`); assert.equal(back.state.journalRestore.scroll, 560);
+  }
+});
+
+test('context is account-bound, expires, rejects loops and falls back predictably for direct journal links', () => {
+  for (const value of [null, origin('/journal/entry-1'), origin('/journal/new'), origin('/record'), origin('//evil.test'),
+    origin('/history', { userId: 'another-account' }), origin('/history', { at: now - CONTEXT_LIFETIME }),
+    origin('/history', { at: now + 60000 }), origin('/history', { at: 'yesterday' })]) {
+    assert.equal(resolveJournalOrigin(value, userId, now), null);
+    assert.deepEqual(journalReturn({ journalOrigin: value }, userId), { to: '/history', label: 'Back to Journal', state: null });
+  }
+  assert.equal(resolveJournalOrigin(origin('/history', { scroll: Infinity }), userId, now).scroll, 0);
+});
+
+test('links carry only validated context and preserve an inherited recap through a date-filtered collection', () => {
+  const inherited = origin('/reflection?week=2026-10-12');
+  const source = journalOrigin({ pathname: '/history', search: '?start=2026-10-12', state: { journalOrigin: inherited, draft: 'private' } }, userId);
+  assert.deepEqual(source, inherited);
+  assert.equal('draft' in source, false);
+  const calendar = journalOrigin({ pathname: '/dashboard', search: '?month=2026-09' }, userId,
+    { to: '/dashboard?month=2026-10&date=2026-10-12', scroll: 400 });
+  assert.equal(calendar.to, '/dashboard?month=2026-10&date=2026-10-12');
+});
+
+function setup() {
+  const map = new Map();
+  const storage = { getItem: key => map.get(key) || null, setItem: (key, value) => map.set(key, value), removeItem: key => map.delete(key) };
+  return { map, store: createAuthContinuationStore({ storage: () => storage, now: () => now }) };
+}
+
+test('auth carries anonymous deep links through login and consumes continuations once', () => {
+  const { store } = setup();
+  store.capture({ pathname: '/journal/entry-1', search: '' });
+  assert.equal(store.take(userId).to, '/journal/entry-1');
+  assert.equal(store.take(userId).to, '/');
+});
+
+test('auth resumes the same account, isolates different accounts and clears intentional logout context', () => {
+  const { store, map } = setup();
+  store.rememberAccount(userId);
+  const location = { pathname: '/record', search: '?draft=record%3Atake-1', state: { journalOrigin: origin('/history?q=coffee'), draft: 'never serialize' } };
+  store.capture(location);
+  assert.equal([...map.values()].join('').includes('never serialize'), false);
+  assert.deepEqual(store.take(userId), { to: '/record?draft=record%3Atake-1', state: { journalOrigin: origin('/history?q=coffee') } });
+  store.capture(location); assert.deepEqual(store.take('another-account'), { to: '/', state: null });
+  store.capture(location); store.clear(); assert.equal(map.size, 0); assert.equal(store.take(userId).to, '/');
+});
+
+test('auth fails safely with unavailable storage, stale context and tampered destinations', () => {
+  const unavailable = createAuthContinuationStore({ storage() { throw new Error('Storage denied'); } });
+  unavailable.capture({ pathname: '/history' }); unavailable.clear(); assert.equal(unavailable.take(userId).to, '/');
+  for (const value of [{ to: '//evil.test', at: now }, { to: '/login', at: now }, { to: '/history', at: now - CONTEXT_LIFETIME },
+    { to: '/history', at: now + 1 }, { to: '/history' }]) {
+    const { store, map } = setup(); map.set('aurajournal:auth-continuation', JSON.stringify(value));
+    assert.equal(store.take(userId).to, '/');
+  }
+});
+
+test('active destinations distinguish nested groups and keep saved journals in Journal', () => {
+  for (const [pathname, search, active] of [['/journal/entry-1', '', 'Journal'], ['/record', '', 'creation'],
+    ['/reflection', '?section=pixels', 'Moments in Pixels'], ['/reflection', '', 'Weekly recap'],
+    ['/reflection-chat/chat-1', '', 'Reflection Chat']]) assert.equal(activeDestination({ pathname, search }), active);
+});
+
+
+test('intentional logout invalidates in-memory continuation even when storage cleanup fails', () => {
+  let record = null;
+  const store = createAuthContinuationStore({ storage: () => ({ getItem: () => record,
+    setItem(key, value) { record = value; }, removeItem() { throw new Error('Storage unavailable'); } }) });
+  store.capture({ pathname: '/journal/new' }, userId); store.clear();
+  assert.deepEqual(store.take(userId), { to: '/', state: null });
+});

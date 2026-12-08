@@ -279,7 +279,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
       ['record', '/record', '.record-page']]) {
       await navigate(path, ready);
       await browser.screenshot(`${screenshots}/${name}-dark.png`);
-      if (name === 'record') assert.equal(await evaluate("document.querySelector('.account-trigger')"), null);
+      if (name === 'record') assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
     }
     await navigate('/dashboard', '.calendar');
     await browser.call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -303,7 +303,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await click('.record-back');
     assert.equal(dialogs.length, start + 1);
     assert.equal(await evaluate("document.querySelector('.record-page').dataset.recordPhase"), 'recording');
-    assert.equal(await evaluate("document.querySelector('.account-trigger')"), null);
+    assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
     await click('.record-sidebar-toggle');
     await click('.is-drawer a[href="/history"]');
     assert.equal(dialogs.length, start + 2);

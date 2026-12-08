@@ -2,7 +2,10 @@ import RecordButton from '../features/record/RecordButton.jsx';
 import RecordBackground from '../features/record/RecordBackground.jsx';
 import TranscriptView from '../features/record/TranscriptView.jsx';
 import { useRecordFlow } from '../features/record/useRecordFlow.js';
-import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
+import AccountMenu from '../components/layout/AccountMenu.jsx';
+import { journalReturn, resolveJournalOrigin } from '../features/journal/journalNavigation.js';
 import { useJournalNavigationGuard } from '../features/journal/useJournalNavigationGuard.js';
 import { useAuth } from '../auth/Auth.jsx';
 import RecordedJournalReview from '../features/record/RecordedJournalReview.jsx';
@@ -25,10 +28,21 @@ function JournalMascot() {
 function RecordContent({ userId, backgroundImage, backgroundStatus = 'ready', onOpenSidebar, services }) {
   const model = useRecordFlow(services);
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const back = resolveJournalOrigin(location.state?.journalOrigin, userId)
+    ? journalReturn(location.state, userId) : { to: '/', state: null, label: 'Back to Today' };
   const requestedDraft = params.get('draft');
   const recovered = !model.takeId && isRecordingDraftId(requestedDraft);
   const draftId = recovered ? requestedDraft : model.takeId ? recordingDraftId(model.takeId) : null;
   const reviewing = recovered || Boolean(model.draftClaimed || (model.phase === 'review' && !model.reviewPending));
+  // Review text is recoverable; expose its existing identity for same-account
+  // session recovery. Changing search must never remount the capture owner.
+  useLayoutEffect(() => {
+    if (reviewing && draftId && requestedDraft !== draftId) {
+      const next = new URLSearchParams(params); next.set('draft', draftId);
+      setParams(next, { replace: true, state: location.state });
+    }
+  }, [reviewing, draftId, requestedDraft]);
   const shell = useOutletContext();
   const openSidebar = onOpenSidebar || shell?.openSidebar;
   function confirmDiscard() {
@@ -46,7 +60,7 @@ function RecordContent({ userId, backgroundImage, backgroundStatus = 'ready', on
   }
   function resetReview() {
     model.flow.reset();
-    setParams({}, { replace: true });
+    setParams({}, { replace: true, state: location.state });
   }
   if (reviewing) return <RecordedJournalReview key={draftId} userId={userId} draftId={draftId} model={model}
     recovered={recovered} onReset={resetReview} openSidebar={openSidebar} sidebarOpen={shell?.sidebarOpen} />;
@@ -62,6 +76,7 @@ function RecordContent({ userId, backgroundImage, backgroundStatus = 'ready', on
         <div className="record-brand">
           <h1>{'✦  AuraJournal'}</h1>
         </div>
+        <AccountMenu />
       </header>
 
       <div className="record-content">
@@ -72,7 +87,7 @@ function RecordContent({ userId, backgroundImage, backgroundStatus = 'ready', on
 
       <JournalMascot />
 
-      <Link className="record-back" to="/">{'←  Back to Main'}</Link>
+      <Link className="record-back" to={back.to} state={back.state}>← {back.label}</Link>
     </main>
   );
 }

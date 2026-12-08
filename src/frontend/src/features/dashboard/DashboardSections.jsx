@@ -1,3 +1,4 @@
+import JournalLink from '../journal/JournalLink.jsx';
 import { Link } from 'react-router-dom';
 import JournalCompanion from '../../components/ui/JournalCompanion.jsx';
 import { journalPresentation } from '../journal/entryText.js';
@@ -5,6 +6,7 @@ import { weekLabel } from '../reflection/week.js';
 import { parseDateKey } from '../../lib/localDate.js';
 import { journalDayKey, reflectionScope } from './dashboardModel.js';
 import { useDashboardReflection } from './useDashboardReflection.js';
+import NewJournalButton from '../journal/NewJournalButton.jsx';
 
 function PendingSection({ status }) {
   return <p className="dashboard-muted" role="status">{status === 'loading'
@@ -60,8 +62,8 @@ export function ReflectionBody({ state, generate, reload }) {
     <span className="aj-kicker">AI-generated · {state.data.entry_count} {state.data.entry_count === 1 ? 'entry' : 'entries'} dated this week</span>
     <p>{state.data.summary}</p>
     <ul>{state.data.highlights.map((highlight, index) => <li key={index}>{highlight.text}
-      <span className="dashboard-highlight-sources">{highlight.entry_ids.map((id, source) => <Link key={id} to={`/journal/${encodeURIComponent(id)}`}>
-        View entry{highlight.entry_ids.length > 1 ? ` ${source + 1}` : ''}</Link>)}</span>
+      <span className="dashboard-highlight-sources">{highlight.entry_ids.map((id, source) => <JournalLink key={id} to={`/journal/${encodeURIComponent(id)}`}>
+        View entry{highlight.entry_ids.length > 1 ? ` ${source + 1}` : ''}</JournalLink>)}</span>
     </li>)}</ul>
     <button type="button" className="aj-btn aj-btn-outline" onClick={generate}>Regenerate recap</button>
   </div> : <p className="dashboard-muted">No entries remain in this week. <button className="aj-btn aj-btn-quiet" type="button" onClick={reload}>Refresh entries</button></p>;
@@ -110,19 +112,19 @@ export function RecentEntries({ entries, status }) {
       ? <p className="dashboard-muted">No journals yet.</p>
       : <ul className="dashboard-recent-list">{entries.slice(0, 3).map(entry => {
         const key = journalDayKey(entry);
-        return <li key={entry.id}><Link to={`/journal/${encodeURIComponent(entry.id)}`}>
+        return <li key={entry.id}><JournalLink to={`/journal/${encodeURIComponent(entry.id)}`}>
           {key ? <time className="aj-kicker" dateTime={key}>{parseDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time>
             : <span className="aj-kicker">Date unavailable</span>}
           <h3>{journalPresentation(entry).title}</h3>
           {journalPresentation(entry).preview && <p>{journalPresentation(entry).preview}</p>}
           <span className="dashboard-recent-open">Open entry ↗</span>
-        </Link></li>;
+        </JournalLink></li>;
       })}</ul>}
   </section>;
 }
 
 export function DashboardCompanion({ activity, week, status }) {
   return <JournalCompanion>
-    <Link to="/">Write</Link>
+    <NewJournalButton className="aj-btn aj-btn-quiet" />
   </JournalCompanion>;
 }

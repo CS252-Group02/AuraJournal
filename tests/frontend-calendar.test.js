@@ -284,7 +284,7 @@ async function calendarInteraction(query, entries = []) {
   const result = await build({ entryPoints: [fileURLToPath(new URL('../src/frontend/src/features/calendar/Calendar.jsx', import.meta.url))],
     bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic' });
   const module = { exports: {} }, require = createRequire(import.meta.url);
-  new Function('require', 'module', 'exports', result.outputFiles[0].text)(name => name === 'react' ? hooks : require(name), module, module.exports);
+  new Function('require', 'module', 'exports', result.outputFiles[0].text)(name => name === 'react' ? hooks : name === 'react-router-dom' ? { ...require(name), useLocation: () => ({ pathname: '/dashboard', search: '?' + params }) } : require(name), module, module.exports);
   const Component = module.exports.default;
   function nodes(value) {
     if (Array.isArray(value)) return value.flatMap(child => nodes(child));

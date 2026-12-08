@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import JournalLink from '../journal/JournalLink.jsx';
 import { parseDateKey, toDateKey } from '../../lib/localDate.js';
 import { calendarKeyboardDate, HEATMAP, heatLevel, monthCells, monthKey, parseMonthKey, shiftMonth } from './calendarModel.js';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export default function Calendar({ month, todayKey, selectedKey, byDay, status, onMonthChange, onToday, onSelectDate, children }) {
+  const location = useLocation();
   const displayedMonth = monthKey(month);
   const cells = useMemo(() => monthCells(month), [displayedMonth]);
   const monthLabel = month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -92,10 +94,13 @@ export default function Calendar({ month, todayKey, selectedKey, byDay, status, 
             return (
               <td key={key} role="gridcell" aria-selected={key === selectedKey}>
                 {count === 1
-                  ? <Link {...properties} to={`/journal/${encodeURIComponent(entries[0].id)}`}
+                  ? <JournalLink {...properties} originTo={(() => {
+                    const params = new URLSearchParams(location.search); params.set('month', displayedMonth); params.set('date', key);
+                    return `/dashboard?${params}`;
+                  })()} to={`/journal/${encodeURIComponent(entries[0].id)}`}
                     onClick={event => {
                       if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onSelectDate(key);
-                    }}>{content}</Link>
+                    }}>{content}</JournalLink>
                   : <button {...properties} type="button" disabled={!ready} onClick={() => onSelectDate(key)}>{content}</button>}
               </td>
             );

@@ -1,5 +1,6 @@
+import NewJournalButton from '../features/journal/NewJournalButton.jsx';
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../auth/Auth.jsx';
 import PageHeader from '../components/layout/PageHeader.jsx';
@@ -62,7 +63,10 @@ export default function ReflectionPage() {
 
   function move(days) {
     const next = addDays(start, days);
-    setParams(toDateKey(next) === toDateKey(thisWeek) ? {} : { week: toDateKey(next) });
+    const nextParams = new URLSearchParams(params);
+    if (toDateKey(next) === toDateKey(thisWeek)) nextParams.delete('week');
+    else nextParams.set('week', toDateKey(next));
+    setParams(nextParams);
   }
 
   let content;
@@ -79,7 +83,7 @@ export default function ReflectionPage() {
     content = (
       <StatePanel icon="✦" title={isCurrentWeek ? 'Nothing to recap yet' : 'A quiet week'}
         action={isCurrentWeek
-          ? <Link className="aj-btn" to="/">Write today’s entry</Link>
+          ? <NewJournalButton />
           : <button type="button" className="aj-btn aj-btn-outline" onClick={() => move(-7)}>See the week before</button>}>
         {isCurrentWeek ? null : `You didn’t write any entries ${weekLabel(start)}.`}
       </StatePanel>

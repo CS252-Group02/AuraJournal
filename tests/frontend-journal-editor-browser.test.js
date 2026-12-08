@@ -231,7 +231,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await navigate('/journal/new'); await fill('#journal-content', 'An expired session draft.');
     await evaluate("__editor.next='401'"); await submit(); await wait("location.pathname==='/login'");
     await fill('#email', 'writer-a@example.test'); await fill('#password', 'a fixture password'); await click('.login-button');
-    await wait("document.querySelector('.home-page')"); await start();
+    await wait("document.querySelector('.journal-editor')");
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'An expired session draft.');
     await discard();
   });
@@ -243,7 +243,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     assert.equal(await posts(), 0);
     await evaluate("localStorage.setItem('editor-test-user','writer-a')");
     await fill('#email', 'writer-a@example.test'); await fill('#password', 'a fixture password'); await click('.login-button');
-    await wait("document.querySelector('.home-page')"); await start();
+    await wait("document.querySelector('.journal-editor')");
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Private to writer A.');
     assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').disabled"), false);
     await discard();

@@ -111,7 +111,7 @@ test('Home welcomes the real account, links to existing routes, and shows three 
   const { Home } = await components;
   setup([entry('newest', 16), entry('second', 15), entry('third', 14), entry('fourth', 13)]);
   const html = render(Home);
-  for (const route of ['/record', '/dashboard', '/history', '/reflection', '/journal/newest', '/journal/second', '/journal/third']) {
+  for (const route of ['/record', '/dashboard', '/history', '/journal/newest', '/journal/second', '/journal/third']) {
     assert.ok(html.includes(`href="${route}"`), route);
   }
   assert.doesNotMatch(html.slice(html.indexOf('class="home-recent"')), /href="\/journal\/fourth"/);

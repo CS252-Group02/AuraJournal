@@ -14,6 +14,7 @@ import { entryPath, readJournal, verifyJournalSession } from '../features/journa
 import { journalChanged } from '../features/journal/journalChanges.js';
 import SavedJournalEditor from '../features/journal/SavedJournalEditor.jsx';
 import { categoryLabel, hasJournalChanges } from '../features/journal/journalValidation.js';
+import { journalReturn } from '../features/journal/journalNavigation.js';
 
 function summaryError(error) {
   if (error.status === 503) return 'The AI is resting right now. Try again in a little while.';
@@ -101,7 +102,8 @@ function SavedEntry({ entry, userId, source }) {
       forgetLastOpened(userId, entry.id);
       createJournalDraftStore({ userId, draftId: `edit:${entry.id}` }).clear();
       dialog.current?.close(); journalChanged();
-      navigate('/history', { replace: true, state: { notice: 'Entry deleted.' } });
+      const back = journalReturn(location.state, userId);
+      navigate(back.to, { replace: true, state: { ...back.state, notice: 'Entry deleted.' } });
     } catch (error) {
       if (active.current && token === generation.current && epoch === getAuthEpoch()) {
         dialog.current?.close(); setFailure(error.message || 'Could not confirm deletion. Reload this journal before trying again.'); setBusy(false);
@@ -141,12 +143,13 @@ function SavedEntry({ entry, userId, source }) {
 }
 function EntryContent({ id, userId }) {
   const source = useJournalEntry(id);
+  const location = useLocation(), back = journalReturn(location.state, userId);
   return <main className="aj-page entry-page"><div className="aj-inner">
-    <PageHeader /><Link to="/history" className="aj-back">← All journal entries</Link>
+    <PageHeader /><Link to={back.to} state={back.state} className="aj-back">← {back.label}</Link>
     {source.entry && source.status === 'error' && <p className="aj-error" role="alert">Could not refresh this journal. Your current view and draft are kept. <button className="aj-btn aj-btn-quiet" type="button" onClick={source.reload}>Retry refresh</button></p>}
     {source.entry ? <SavedEntry key={source.entry.id} entry={source.entry} userId={userId} source={source} />
       : source.status === 'loading' ? <Skeleton count={2} className="entry-skeleton" />
-        : source.status === 'missing' ? <StatePanel title="Entry not found" action={<Link className="aj-btn" to="/history">See all entries</Link>} />
+        : source.status === 'missing' ? <StatePanel title="Entry not found" />
           : <StatePanel title="Couldn’t load this entry" tone="error" role="alert" action={<button className="aj-btn" type="button" onClick={source.reload}>Try again</button>}>{source.error}</StatePanel>}
   </div></main>;
 }

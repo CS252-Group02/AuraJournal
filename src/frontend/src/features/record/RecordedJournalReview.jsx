@@ -1,11 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import AccountMenu from '../../components/layout/AccountMenu.jsx';
 import JournalEditor from '../journal/JournalEditor.jsx';
 import { useJournalEditor } from '../journal/useJournalEditor.js';
 import AudioPlayback from './AudioPlayback.jsx';
+import { journalReturn, resolveJournalOrigin } from '../journal/journalNavigation.js';
 
 export default function RecordedJournalReview({ model, userId, draftId, recovered, onReset, openSidebar, sidebarOpen }) {
+  const location = useLocation();
+  const back = resolveJournalOrigin(location.state?.journalOrigin, userId)
+    ? journalReturn(location.state, userId) : { to: '/', state: null, label: 'Back to Today' };
   const page = useRef(null);
   const [keepError, setKeepError] = useState('');
   const workspace = useJournalEditor({ userId, draftId, persistEmpty: !recovered, initialValue: { content: recovered ? '' : model.reviewText },
@@ -36,7 +40,7 @@ export default function RecordedJournalReview({ model, userId, draftId, recovere
           onClick={openSidebar} disabled={!openSidebar} aria-expanded={sidebarOpen} aria-controls="app-navigation-drawer">☰</button>
         <AccountMenu />
       </div>
-      <Link className="aj-back" to="/">← Back to Main</Link>
+      <Link className="aj-back" to={back.to} state={back.state}>← {back.label}</Link>
       <header className="aj-title"><h1>Review your journal</h1></header>
       <section className="record-review-tools" aria-label="Recording review tools">
         {!recovered && <p className="journal-editor-note">Recorded duration {String(Math.floor(model.elapsedSeconds / 60)).padStart(2, '0')}:{String(model.elapsedSeconds % 60).padStart(2, '0')}</p>}

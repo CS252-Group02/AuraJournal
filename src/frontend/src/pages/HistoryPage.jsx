@@ -1,5 +1,6 @@
+import JournalLink from '../features/journal/JournalLink.jsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
 import PageHeader from '../components/layout/PageHeader.jsx';
 import { Skeleton, StatePanel } from '../components/ui/StatePanel.jsx';
@@ -17,13 +18,13 @@ function RecentlyOpened({ entry, openedAt }) {
   const view = journalPresentation(entry);
   return <section className="history-recent" aria-labelledby="recent-heading">
     <div className="aj-section-head"><h2 id="recent-heading">Recently opened</h2></div>
-    <Link to={`/journal/${entry.id}`} className="recent-card">
+    <JournalLink to={`/journal/${entry.id}`} className="recent-card">
       <div className="recent-body"><span className="aj-kicker">Last opened · {entryTimestamp(openedAt)}</span>
         <h3>{view.title}</h3>{view.preview && <p>{view.preview}</p>}
         <div className="recent-meta"><time dateTime={journalDateKey(entry)}>{journalDateLabel(entry)}</time>
           <span>{view.minutes} min read</span><span className="recent-open">Open entry ↗</span></div>
       </div>
-    </Link>
+    </JournalLink>
   </section>;
 }
 function HistoryContent({ userId }) {
@@ -96,7 +97,7 @@ function HistoryContent({ userId }) {
       </section>}
   </>;
   return <main className="aj-page history-page"><div className="aj-inner"><PageHeader />
-    <header className="aj-title"><h1>Your journal history</h1></header>
+    <header className="aj-title"><h1>Your journal</h1></header>
     {location.state?.notice && <p className="aj-notice" role="status">{location.state.notice}</p>}
     <div className="history-toolbar">
       <label className="aj-search"><span className="visually-hidden">Search your journals</span><span aria-hidden="true">⌕</span>

@@ -245,7 +245,7 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     await browser.call('Input.insertText', { text: 'second@example.com' });
     await evaluate("document.querySelector('input[type=password]').focus()");
     await browser.call('Input.insertText', { text: 'test-password-long' });
-    await click('button[type=submit]'); await browser.waitFor("location.pathname==='/' && document.querySelector('.sidebar-link[href=\"/reflection\"]')");
+    await click('button[type=submit]'); await browser.waitFor("location.pathname==='/reflection' && document.querySelector('.sidebar-link[href=\"/reflection\"]')");
     await navigate(weekPath, '.reflection-page .pixel-memory-days');
     await browser.waitFor("document.querySelector('.pixel-memory-art img')?.complete");
     assert.ok(await evaluate("document.querySelector('.pixel-memory-caption').getAttribute('href').endsWith('000000000020')"));

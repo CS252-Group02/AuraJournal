@@ -1,3 +1,4 @@
+import JournalLink from '../journal/JournalLink.jsx';
 import { Link } from 'react-router-dom';
 import { parseDateKey, toDateKey } from '../../lib/localDate.js';
 import { monthCells } from './calendarModel.js';
@@ -12,7 +13,7 @@ export default function CalendarPreview({ todayKey, byDay, status }) {
     <section className="home-calendar" aria-labelledby="home-calendar-heading" aria-busy={status === 'loading'}>
       <div className="home-section-head">
         <h2 id="home-calendar-heading">{today.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
-        <Link to="/dashboard">Open Dashboard <span aria-hidden="true">↗</span></Link>
+        <Link to="/dashboard">Open Journey <span aria-hidden="true">↗</span></Link>
       </div>
       <table aria-labelledby="home-calendar-heading">
         <thead><tr>{WEEKDAYS.map(day => <th key={day} scope="col"><abbr title={day}>{day.slice(0, 1)}</abbr></th>)}</tr></thead>
@@ -25,8 +26,8 @@ export default function CalendarPreview({ todayKey, byDay, status }) {
             const props = { className: `home-calendar-day${key === todayKey ? ' is-today' : ''}${entries.length ? ' has-entries' : ''}`,
               'aria-current': key === todayKey ? 'date' : undefined, 'aria-label': label };
             const content = <>{date.getDate()}{entries.length > 0 && <span className="home-activity-dot" aria-hidden="true" />}</>;
-            return <td key={key}>{entries.length ? <Link {...props} to={entries.length === 1
-              ? `/journal/${encodeURIComponent(entries[0].id)}` : `/dashboard?month=${key.slice(0, 7)}&date=${key}`}>{content}</Link>
+            return <td key={key}>{entries.length ? <JournalLink {...props} to={entries.length === 1
+              ? `/journal/${encodeURIComponent(entries[0].id)}` : `/dashboard?month=${key.slice(0, 7)}&date=${key}`}>{content}</JournalLink>
               : <span {...props}>{content}</span>}</td>;
           })}
         </tr>)}</tbody>

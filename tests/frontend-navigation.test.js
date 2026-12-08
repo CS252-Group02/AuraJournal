@@ -13,11 +13,11 @@ const click = (changes = {}) => ({ button: 0, defaultPrevented: false, ...change
 const anchor = (href, target = '', download = false) => ({ href, target, hasAttribute: name => name === 'download' && download });
 
 test('floating record visibility is limited to the content routes', () => {
-  for (const path of ['/dashboard', '/history', '/reflection', '/journal/entry-id', '/dashboard/']) {
+  for (const path of ['/dashboard', '/history', '/reflection', '/memories', '/dashboard/']) {
     assert.equal(navigationMode(path).floatingRecord, true, path);
     assert.equal(navigationMode(path).record, false, path);
   }
-  for (const path of ['/', '/memories', '/record', '/record/', '/login', '/register', '/missing', '/journal', '/journal/new', '/journal/new/']) {
+  for (const path of ['/', '/journal/entry-id', '/settings', '/reflection-chat', '/record', '/record/', '/login', '/register', '/missing', '/journal', '/journal/new', '/journal/new/']) {
     assert.equal(navigationMode(path).floatingRecord, false, path);
   }
   assert.equal(navigationMode('/record/').record, true);
@@ -55,19 +55,22 @@ test('desktop sidebar starts collapsed with working links, accessible names, and
   const html = render(Sidebar);
   assert.match(html, /data-expanded="false"/);
   assert.match(html, /aria-label="Main navigation"/);
-  for (const [label, path] of [['Today', '/'], ['Dashboard', '/dashboard'], ['History', '/history'], ['Weekly recap', '/reflection'], ['Reflection Chat', '/reflection-chat']]) {
+  for (const [label, path] of [['Today', '/'], ['Journey', '/dashboard'], ['Journal', '/history'], ['Weekly recap', '/reflection'], ['Reflection Chat', '/reflection-chat']]) {
     assert.match(html, new RegExp(`aria-label="${label}"`));
     assert.ok(html.includes(`href="${path}"`));
   }
-  assert.doesNotMatch(html, /Moments in Pixels|href="\/memories"/);
-  assert.match(html, /aria-label="Keep navigation expanded" aria-pressed="false"/);
+  assert.match(html, /Moments in Pixels/);
+  assert.match(html, /aria-label="Journey"/);
+  assert.match(html, /aria-label="Reflect"/);
+  assert.match(html, /sidebar-create/);
+  assert.match(html, /aria-label="Expand navigation" aria-pressed="false"/);
   assert.doesNotMatch(html, /soon|aria-disabled="true"|tabindex="-1"/);
 });
 
-test('sidebar highlights exactly one route, including History for a journal detail', async () => {
+test('sidebar highlights exactly one route, including Journal for a journal detail', async () => {
   const { Sidebar } = await components;
-  for (const [path, label] of [['/', 'Today'], ['/dashboard', 'Dashboard'], ['/history', 'History'],
-    ['/journal/id', 'History'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Weekly recap'], ['/reflection-chat/abc', 'Reflection Chat']]) {
+  for (const [path, label] of [['/', 'Today'], ['/dashboard', 'Journey'], ['/history', 'Journal'],
+    ['/journal/id', 'Journal'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Weekly recap'], ['/reflection-chat/abc', 'Reflection Chat'], ['/reflection?section=pixels', 'Moments in Pixels'], ['/settings', 'Settings']]) {
     const html = render(Sidebar, {}, path);
     assert.equal((html.match(/aria-current="page"/g) || []).length, 1, path);
     const active = html.match(/<(?:a|button)[^>]*aria-current="page"[^>]*>/)?.[0];
@@ -80,7 +83,7 @@ test('drawer has readable labels and a keyboard-accessible close control', async
   const html = render(Sidebar, { drawer: true });
   assert.match(html, /data-expanded="true"/);
   assert.match(html, /aria-label="Close navigation"/);
-  assert.doesNotMatch(html, /Keep navigation expanded/);
+  assert.doesNotMatch(html, /Expand navigation/);
 });
 
 test('floating control opens the shared journal method chooser without starting a microphone', async () => {
