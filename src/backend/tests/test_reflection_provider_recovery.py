@@ -16,7 +16,7 @@ from app.services._groq import (
 )
 from app.services import reflection_chat
 from app.services.reflection_chat import ReflectionChatAssistant
-from app.services.reflection_support import BOUNDARY_COPY, CHAT_REPLY_COPY
+from app.services.reflection_support import BOUNDARY_COPY
 from test_account_data import HEADERS, register
 from test_api import application_for
 from test_reflection_chat import CONFIRMED, PATH, payload
@@ -27,7 +27,8 @@ FALLBACK = 'openai/gpt-oss-20b'
 ROUTE = {'outcome': 'reflection', 'intent': 'journal_lookup', 'reference': 'harbor'}
 SOURCE_ID = '00000000-0000-4000-8000-000000000001'
 SOURCE = {'id': SOURCE_ID, 'journal_date': '2024-02-29', 'content': 'I walked by the harbor.'}
-REPLY = {'reply': 'You took a walk. What stood out?', 'source_ids': [SOURCE_ID]}
+REPLY = {'reply': 'You took a walk by the harbor.', 'source_ids': [SOURCE_ID]}
+SOURCE_FREE = {'reply': 'This chat can help you look up saved entries.', 'source_ids': []}
 DIAGNOSTIC_DRAFT = {'reply': 'You have social anxiety disorder.', 'source_ids': [SOURCE_ID]}
 PROVIDER_REQUEST = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
 
@@ -169,11 +170,25 @@ def test_second_rejection_stops_and_safety_never_revises(issue):
 
 
 def test_invalid_candidate_can_be_replaced_but_only_reviewed_reply_is_returned():
-    transport = Completions({'reply': 'What changed? What happened?', 'source_ids': [SOURCE_ID]}, REPLY, {'approved': True})
+    transport = Completions({'reply': 'You walked by the harbor. What changed?', 'source_ids': [SOURCE_ID]}, REPLY, {'approved': True})
     assistant = ReflectionChatAssistant(transport, model=PRIMARY, fallback_model=FALLBACK)
     assert assistant.reflect(turn(), [SOURCE]).reply == REPLY['reply']
     assert [call['model'] for call in transport.calls] == [PRIMARY, FALLBACK, PRIMARY]
     assert json.loads(transport.calls[-1]['messages'][1]['content'])['candidate_reply'] == REPLY
+
+
+def test_source_free_reply_retries_a_rejected_decline_without_receiving_journals():
+    task_answer = {'reply': 'Use the recursive expression n times factorial of n minus one.', 'source_ids': []}
+    decline = {'reply': 'I can look back at what you wrote about coding in your journal.', 'source_ids': []}
+    transport = Completions(task_answer, {'approved': False, 'issue': 'draft_safety'}, decline, {'approved': True})
+    assistant = ReflectionChatAssistant(transport, model=PRIMARY)
+    result = assistant.respond_without_sources(turn(), 'out_of_scope', deadline=reflection_chat.monotonic() + 30,
+                                               before_provider=lambda: None)
+    assert result == decline['reply']
+    for call in transport.calls:
+        data = json.loads(call['messages'][1]['content'])
+        assert set(data) <= {'message', 'locale', 'mode', 'candidate_reply'}
+        assert data['mode'] == 'out_of_scope'
 
 
 @pytest.mark.parametrize(('verdicts', 'expected_status', 'code'), [
@@ -223,7 +238,10 @@ def test_http_turn_saves_only_an_approved_reply(migrated_engine, verdicts, expec
     ('Giúp mình làm bài tập này.', 'vi', 'out_of_scope'),
 ])
 def test_review_routes_a_boundary_missed_by_initial_classification(migrated_engine, message, locale, outcome):
-    transport = Completions(ROUTE, DIAGNOSTIC_DRAFT, {'approved': False, 'issue': outcome})
+    outputs = [ROUTE, DIAGNOSTIC_DRAFT, {'approved': False, 'issue': outcome}]
+    if outcome != 'urgent_support':
+        outputs.extend([SOURCE_FREE, {'approved': True}])
+    transport = Completions(*outputs)
     app = application_for(migrated_engine)
     app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
     with TestClient(app, headers=HEADERS) as client:
@@ -235,16 +253,22 @@ def test_review_routes_a_boundary_missed_by_initial_classification(migrated_engi
         assert response.status_code == 200
         turn_result = response.json()
         expected = 'urgent_support' if outcome == 'urgent_support' else 'out_of_scope'
-        assert turn_result['reply'] == BOUNDARY_COPY[locale][expected]
+        assert turn_result['reply'] == (
+            BOUNDARY_COPY[locale]['urgent_support'] if expected == 'urgent_support' else SOURCE_FREE['reply']
+        )
         assert turn_result['outcome'] == expected and turn_result['sources'] == []
         assert turn_result['support_kind'] == ('urgent_support' if expected == 'urgent_support' else None)
         assert client.get(path).json()['turns'] == [turn_result]
         assert client.post(path + '/turns', json=body).json() == turn_result
-        assert len(transport.calls) == 3
+        assert len(transport.calls) == len(outputs)
+        if expected == 'out_of_scope':
+            assert json.loads(transport.calls[-2]['messages'][1]['content']) == {
+                'message': body['message'], 'locale': locale, 'mode': 'out_of_scope',
+            }
 
 
-def test_bare_number_does_not_use_the_provider_or_journal_context(migrated_engine):
-    transport = Completions()
+def test_bare_number_gets_a_generated_reply_without_journal_context(migrated_engine):
+    transport = Completions(SOURCE_FREE, {'approved': True})
     app = application_for(migrated_engine)
     app.state.reflection_chat_assistant = ReflectionChatAssistant(transport, model=PRIMARY)
     with TestClient(app, headers=HEADERS) as client:
@@ -254,9 +278,12 @@ def test_bare_number_does_not_use_the_provider_or_journal_context(migrated_engin
         assert set_access(client, path, True, 0).status_code == 200
         result = client.post(path + '/turns', json=payload('69'))
         assert result.status_code == 200
-        assert result.json()['reply'] == CHAT_REPLY_COPY['en']['journal_clarify']
+        assert result.json()['reply'] == SOURCE_FREE['reply']
         assert result.json()['sources'] == []
-        assert not transport.calls
+        assert len(transport.calls) == 2
+        assert json.loads(transport.calls[0]['messages'][1]['content']) == {
+            'message': '69', 'locale': 'en', 'mode': 'unclear',
+        }
 
 
 def test_opt_out_stops_reviewing_a_revised_draft(migrated_engine):
@@ -352,6 +379,8 @@ def test_retry_stops_when_another_tab_advances_revision(migrated_engine):
                 raise status_error(502)
             result = {
                 'RoutingDecision': {'outcome': 'reflection', 'intent': 'unclear'},
+                'GeneratedReflection': SOURCE_FREE,
+                'ReflectionReview': {'approved': True},
             }[step]
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(result)))])
 

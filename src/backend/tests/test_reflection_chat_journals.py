@@ -34,6 +34,9 @@ class JournalAssistant:
         return RoutingDecision(outcome=self.outcome, intent='journal_lookup', reference=reference,
                                search_context=self.search_context)
 
+    def respond_without_sources(self, request, mode, **kwargs):
+        return 'A reply about the result of this journal request.'
+
     def reflect(self, request, sources, **_):
         self.generated.append(sources)
         return GeneratedReflection(reply=REPLY, source_ids=[UUID(sources[0]['id'])] if sources else [])
