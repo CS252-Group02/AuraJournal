@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/layout/PageHeader.jsx';
+import NavigationIcon from '../components/layout/NavigationIcon.jsx';
 import { StatePanel } from '../components/ui/StatePanel.jsx';
 import { useAuth } from '../auth/Auth.jsx';
 import { subscribeAuthChanges } from '../lib/api.js';
@@ -11,6 +12,10 @@ import ChatComposer from '../features/reflection-chat/ChatComposer.jsx';
 import { createChatWorkspace } from '../features/reflection-chat/chatWorkspace.js';
 
 const journalNotice = 'AuraJournal sends selected excerpts from your saved journals to Groq to answer your questions.';
+const starters = [
+  'What did I write about last week?',
+  'Find a journal entry I can revisit.',
+];
 
 export default function ReflectionChatPage() {
   const { user } = useAuth();
@@ -23,9 +28,21 @@ function ChatWorkspace() {
   const [workspace] = useState(() => createChatWorkspace());
   const state = useSyncExternalStore(workspace.subscribe, workspace.getSnapshot);
   const drawer = useRef(null), historyButton = useRef(null), deleteDialog = useRef(null), menuButton = useRef(null), menu = useRef(null);
+  const page = useRef(null), input = useRef(null), focusDraft = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { workspace.list(); return () => workspace.cancelAll(); }, [workspace]);
   useEffect(() => subscribeAuthChanges(() => workspace.clear()), [workspace]);
+  useEffect(() => {
+    const viewport = window.visualViewport, element = page.current;
+    if (!viewport || !element) return;
+    function fitViewport() {
+      if (viewport.scale === 1) element.style.setProperty('--chat-viewport', `${viewport.height}px`);
+      else element.style.removeProperty('--chat-viewport');
+    }
+    fitViewport();
+    viewport.addEventListener('resize', fitViewport);
+    return () => viewport.removeEventListener('resize', fitViewport);
+  }, []);
   useEffect(() => {
     workspace.open(chatId); drawer.current?.close(); deleteDialog.current?.close(); setMenuOpen(false);
     const draft = location.state?.draft;
@@ -35,12 +52,30 @@ function ChatWorkspace() {
     }
   }, [workspace, chatId]);
   useEffect(() => {
+    if (focusDraft.current && !chatId && state.chatId === null && input.current) {
+      focusDraft.current = false;
+      input.current.focus({ preventScroll: true });
+    }
+  }, [chatId, state.chatId]);
+  useEffect(() => {
     if (!menuOpen) return;
     function outside(event) { if (!menu.current?.contains(event.target)) setMenuOpen(false); }
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [menuOpen]);
-  async function newChat() { const id = await workspace.create(); if (id) navigate(`/reflection-chat/${id}`); }
+  function newChat() {
+    drawer.current?.close();
+    if (!chatId) {
+      input.current?.focus({ preventScroll: true });
+      return;
+    }
+    focusDraft.current = true;
+    navigate('/reflection-chat');
+  }
+  function send(replyLocale) {
+    if (chatId) workspace.send(replyLocale);
+    else workspace.start(replyLocale, id => navigate(`/reflection-chat/${id}`, { replace: true }));
+  }
   async function deleteChat() {
     if (await workspace.remove()) { deleteDialog.current?.close(); navigate('/reflection-chat'); }
   }
@@ -48,42 +83,44 @@ function ChatWorkspace() {
   function openDelete() { setMenuOpen(false); deleteDialog.current?.showModal(); }
   function closeMenu() { setMenuOpen(false); menuButton.current?.focus(); }
   function closeHistory() { drawer.current?.close(); historyButton.current?.focus(); }
+  const detail = state.chatId === chatId ? state.detail : null;
+  const start = !chatId && state.chatId === null;
+  const canCompose = start || detail?.chat.use_journals;
+  const newChatButton = <button type="button" className="aj-btn aj-btn-outline chat-new" onClick={newChat}>
+    <NavigationIcon name="new" /> New chat
+  </button>;
   const history = <>
-    <h2 className="aj-kicker">Saved chats</h2>
+    <h2>Saved chats</h2>
     {state.listStatus === 'loading' && <p role="status">Loading chats…</p>}
-    {state.listError && <div role="alert"><p>{state.listError}</p><button onClick={() => workspace.list()}>Retry history</button></div>}
+    {state.listError && <div role="alert"><p>{state.listError}</p><button className="aj-btn aj-btn-quiet" onClick={() => workspace.list()}>Retry history</button></div>}
+    {state.listStatus === 'ready' && state.chats.length === 0 && <p>No saved chats yet.</p>}
     <ul className="chat-history-list">{state.chats.map(chat => <li key={chat.id}>
-      <Link to={`/reflection-chat/${chat.id}`} aria-current={chat.id === chatId ? 'page' : undefined}>{chat.title}</Link>
+      <Link to={`/reflection-chat/${chat.id}`} onClick={() => drawer.current?.close()} aria-current={chat.id === chatId ? 'page' : undefined}><NavigationIcon name="chat" /><span>{chat.title}</span></Link>
     </li>)}</ul>
-    {state.cursor && <button type="button" onClick={() => workspace.list(true)} disabled={state.listStatus === 'loading'}>Load more chats</button>}
+    {state.cursor && <button className="aj-btn aj-btn-quiet" type="button" onClick={() => workspace.list(true)} disabled={state.listStatus === 'loading'}>Load more chats</button>}
   </>;
-  if (state.listStatus === 'disabled') return <main className="aj-page chat-page">
+  if (state.listStatus === 'disabled') return <main className="aj-page chat-page chat-page-disabled">
     <PageHeader />
     <header className="chat-header"><h1>Reflection Chat</h1></header>
     <StatePanel title="Reflection Chat is turned off" action={<Link className="aj-btn aj-btn-outline" to="/reflection">Open weekly recap</Link>}>
       It isn’t available on this server right now. Your journals and weekly recap still work.
     </StatePanel>
   </main>;
-  return <main className="aj-page chat-page">
-    <PageHeader />
+  return <main ref={page} className="aj-page chat-page">
     <header className="chat-header"><h1>Reflection Chat</h1>
       <div className="chat-header-actions">
-        <button ref={historyButton} type="button" className="aj-btn aj-btn-quiet chat-history-toggle" onClick={() => drawer.current?.showModal()}>Saved chats</button>
-        <button type="button" className="aj-btn chat-new" onClick={newChat} disabled={state.creating}>
-          {state.creating ? 'Creating…' : <><span aria-hidden="true">+</span> New journal chat</>}
-        </button>
+        <button ref={historyButton} type="button" className="aj-btn aj-btn-quiet chat-history-toggle" aria-haspopup="dialog" aria-controls="chat-history-dialog" onClick={() => drawer.current?.showModal()}>Saved chats</button>
+        {newChatButton}
+        <PageHeader />
       </div>
     </header>
     <div className="chat-workspace">
-      <aside className="chat-history" aria-label="Saved conversations">{history}</aside>
-      <dialog ref={drawer} className="chat-history-dialog" aria-label="Saved conversations" onCancel={event => { event.preventDefault(); closeHistory(); }}>
+      <aside className="chat-history" aria-label="Saved conversations">{newChatButton}{history}</aside>
+      <dialog ref={drawer} id="chat-history-dialog" className="chat-history-dialog" aria-label="Saved conversations" onCancel={event => { event.preventDefault(); closeHistory(); }}>
         <button type="button" className="aj-btn aj-btn-quiet chat-history-close" onClick={closeHistory}>Close history</button>{history}
       </dialog>
       <section className="chat-conversation" aria-label="Reflection conversation" aria-busy={state.status === 'loading'}>
-        {!chatId && <div className="chat-empty" aria-hidden="true">✦</div>}
-        {state.status === 'loading' && <p role="status">Loading conversation…</p>}
-        {state.error && <div role="alert"><p>{state.error}</p><button onClick={() => workspace.refresh()}>Reload conversation</button> <Link to="/reflection-chat">Back to chats</Link></div>}
-        {state.chatId === chatId && state.detail && <><div className="chat-conversation-header"><h2>{state.detail.chat.title}</h2>
+        {detail && <div className="chat-conversation-header"><h2>{detail.chat.title}</h2>
           <div className="chat-more" ref={menu} onKeyDown={event => { if (event.key === 'Escape' && menuOpen) { event.preventDefault(); closeMenu(); } }}>
             <button ref={menuButton} type="button" className="aj-btn aj-btn-quiet chat-more-toggle" aria-label="Chat options"
               aria-haspopup="true" aria-expanded={menuOpen} aria-controls="chat-more-menu" onClick={() => setMenuOpen(open => !open)}>
@@ -91,18 +128,25 @@ function ChatWorkspace() {
             {menuOpen && <div id="chat-more-menu" className="chat-more-menu">
               <button type="button" className="chat-more-delete" onClick={openDelete}>Delete chat</button>
             </div>}
-          </div></div>
-          {!state.detail.chat.use_journals && <section className="chat-journal-access" aria-label="Journal access">
+          </div></div>}
+        {chatId && !detail && state.status !== 'error' && <p className="chat-status" role="status">Loading conversation…</p>}
+        {chatId && !canCompose && state.error && <div className="chat-status" role="alert"><p>{state.error}</p><button className="aj-btn aj-btn-outline" disabled={state.refreshing} onClick={() => workspace.refresh()}>Reload conversation</button> <Link to="/reflection-chat">Back to chats</Link></div>}
+        {detail && !detail.chat.use_journals && <section className="chat-journal-access" aria-label="Journal access">
             <p>{journalNotice}</p>
             <button type="button" className="aj-btn" disabled={state.accessPending || state.refreshing || state.deleting || state.needsRefresh}
               onClick={workspace.confirmJournalAccess}>{state.accessPending ? 'Confirming…' : 'Continue with journals'}</button>
-          </section>}
-          <ChatMessages key={chatId} state={state} onOlder={() => workspace.older()} renderSources={turn => <ChatSources sources={turn.sources} />} renderSupport={turn => turn.support_kind && <SupportOptions key={`${turn.turn_id}:${locale}`} kind={turn.support_kind} locale={locale} />} />
-          {state.detail.chat.use_journals && <>
-            <ChatComposer state={state} locale={locale} onLocale={setLocale} onDraft={workspace.setDraft} onSend={workspace.send} />
-            <p className="chat-journal-note">{journalNotice}</p>
-          </>}
-        </>}
+        </section>}
+        {detail && <ChatMessages key={chatId} state={state} onOlder={workspace.older} renderSources={turn => <ChatSources sources={turn.sources} />} renderSupport={turn => turn.support_kind && <SupportOptions key={`${turn.turn_id}:${locale}`} kind={turn.support_kind} locale={locale} />} />}
+        {start && <div className="chat-empty"><div className="chat-welcome">
+          <span className="chat-avatar"><NavigationIcon name="reflection" /></span>
+          <h2>What would you like to revisit?</h2>
+          <div className="chat-starters">{starters.map(prompt => <button key={prompt} type="button" className="aj-btn aj-btn-outline" disabled={state.creating}
+            onClick={() => { workspace.setDraft(prompt); input.current?.focus({ preventScroll: true }); }}>{prompt}</button>)}</div>
+        </div></div>}
+        {canCompose && <div className="chat-footer">
+          <ChatComposer state={state} locale={locale} onLocale={setLocale} onDraft={workspace.setDraft} onSend={send} onReload={workspace.refresh} inputRef={input} />
+          <p className="chat-journal-note" id="chat-journal-note">{journalNotice}</p>
+        </div>}
       </section>
       <dialog ref={deleteDialog} className="aj-dialog" aria-labelledby="chat-delete-title" aria-describedby="chat-delete-description"
         onCancel={event => { event.preventDefault(); if (!state.deleting) closeDelete(); }}>

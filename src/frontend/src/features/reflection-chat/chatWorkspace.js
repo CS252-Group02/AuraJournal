@@ -33,10 +33,12 @@ export function createChatWorkspace(api = chatApi) {
     } catch (error) { if (task.current()) update(error.status === 404 ? { listStatus: 'disabled', listError: '' } : { listStatus: 'error', listError: error.message }); }
   }
   async function open(id) {
-    if (state.chatId) drafts.set(state.chatId, { draft: state.draft, retry: state.retry || state.pending, retryAt: state.retryAt });
+    // The first send has already initialized this conversation from POST.
+    if (id && id === state.chatId && state.detail) return;
+    drafts.set(state.chatId, { draft: state.draft, retry: state.retry || state.pending, retryAt: state.retryAt });
     cancel('detail'); cancel('turn'); cancel('older'); cancel('create'); cancel('delete'); cancel('access');
     update({ chatId: id || null, detail: null, status: id ? 'loading' : 'idle', error: '',
-      draft: drafts.get(id)?.draft || '', retry: drafts.get(id)?.retry || null, retryAt: drafts.get(id)?.retryAt || 0,
+      draft: drafts.get(id || null)?.draft || '', retry: drafts.get(id)?.retry || null, retryAt: drafts.get(id)?.retryAt || 0,
       sending: false, pending: null, refreshing: false, loadingOlder: false, creating: false, deleting: false, deleteError: '', accessPending: false, needsRefresh: false });
     if (!id) return;
     const task = job('detail');
@@ -49,15 +51,24 @@ export function createChatWorkspace(api = chatApi) {
       }
     } catch (error) { if (task.current()) update({ status: 'error', error: error.message }); }
   }
-  async function create() {
-    if (state.creating) return null;
-    const task = job('create'); update({ creating: true, listError: '' });
+  async function start(locale, onCreated) {
+    const message = state.draft.trim();
+    if (state.chatId || state.creating || state.listStatus === 'disabled' || !message || state.draft.length > 2000) return;
+    const task = job('create'); update({ creating: true, error: '' });
+    let chat;
     try {
-      const data = await api.create(task.signal);
-      if (!task.current()) return null;
-      update({ chats: [data, ...state.chats], creating: false }); return data.id;
-    } catch (error) { if (task.current()) update(error.status === 404 ? { creating: false, listStatus: 'disabled', listError: '' } : { creating: false, listError: error.message }); }
-    return null;
+      chat = await api.create(task.signal);
+    } catch (error) {
+      if (task.current()) update(error.status === 404 ? { creating: false, listStatus: 'disabled' } : { creating: false, error: error.message });
+      return;
+    }
+    if (!task.current()) return;
+    drafts.delete(null);
+    update({ chatId: chat.id, detail: { chat, turns: [], next_before_revision: null },
+      status: 'ready', creating: false, chats: [chat, ...state.chats.filter(item => item.id !== chat.id)] });
+    if (state.listStatus === 'loading') list();
+    onCreated(chat.id);
+    if (task.current()) await send(locale);
   }
   async function older() {
     if (!state.detail?.next_before_revision || state.loadingOlder) return;
@@ -154,7 +165,7 @@ export function createChatWorkspace(api = chatApi) {
     }
   }
   return { subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }, getSnapshot: () => state,
-    list, open, create, older, send, refresh, remove, confirmJournalAccess, cancelAll,
+    list, open, start, older, send, refresh, remove, confirmJournalAccess, cancelAll,
     setDraft: draft => update({ draft, retry: draft.trim() === state.retry?.message ? state.retry : null }),
     clear() { cancelAll(); drafts.clear(); update({ chats: [], detail: null, draft: '', chatId: null, sending: false, pending: null, retry: null, retryAt: 0, creating: false, loadingOlder: false, refreshing: false, accessPending: false, needsRefresh: false, error: '' }); },
   };
