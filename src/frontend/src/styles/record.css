@@ -211,6 +211,7 @@ html:has(.record-page) { scrollbar-gutter: stable; }
   overflow-wrap: anywhere;
 }
 .record-page .record-error { color: #a33b32; }
+.record-page .record-privacy-link { margin: -4px 0 8px; color: #356b51; font-size: 13px; text-underline-offset: 3px; }
 .record-playback { width: 100%; text-align: center; }
 .record-playback audio { display: block; width: 100%; margin: 8px 0; }
 .record-page .record-action {

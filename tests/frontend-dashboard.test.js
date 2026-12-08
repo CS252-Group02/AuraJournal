@@ -10,7 +10,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { activitySummary, companionMessage, dashboardPreview, indexJournalDays, journalDayKey,
-  monthlyActivity, moodAnalytics, reflectionScope, weeklyActivity } from '../src/frontend/src/features/dashboard/dashboardModel.js';
+  monthlyActivity, reflectionScope, weeklyActivity } from '../src/frontend/src/features/dashboard/dashboardModel.js';
 import { groupEntriesByDay } from '../src/frontend/src/features/calendar/calendarModel.js';
 
 const row = (id, day, extra = {}) => ({ id, journal_date: day, created_at: `${day}T12:00:00Z`, content: `Memory ${id}. A small moment.`, ...extra });
@@ -152,25 +152,6 @@ test('reflection scope invalidates account, timezone, date, source edits and sam
   }
 });
 
-test('mood statistics require explicit categories and track missing data and tied modes without scores', () => {
-  const entries = [row('a', '2026-11-17'), row('b', '2026-11-17'), row('unknown', '2026-11-16'), row('c', '2026-11-15'),
-    row('older', '2026-10-20'), row('future', '2026-11-18')];
-  const byDay = indexJournalDays(entries).byDay;
-  const unavailable = moodAnalytics(byDay, '2026-11-17', 7);
-  assert.equal(unavailable.classified, 0);
-  assert.equal(unavailable.missing, 4);
-  assert.deepEqual(unavailable.distribution, []);
-  const moods = new Map([['a', 'calm'], ['b', 'happy'], ['c', 'happy'], ['unknown', 'toString']]);
-  const result = moodAnalytics(byDay, '2026-11-17', 7, moods);
-  assert.equal(result.total, 4);
-  assert.equal(result.classified, 3);
-  assert.equal(result.missing, 1);
-  assert.deepEqual(result.mostFrequent, ['Happy']);
-  assert.deepEqual(result.timeline.at(-1).moods, ['calm', 'happy']);
-  assert.equal(moodAnalytics(byDay, '2026-11-17', 30).total, 5);
-  assert.deepEqual(moodAnalytics(indexJournalDays(entries.slice(0, 2)).byDay, '2026-11-17', 7, moods).mostFrequent, ['Calm', 'Happy']);
-});
-
 test('Dashboard previews handle missing content, whitespace and Unicode without exposing a full journal', () => {
   assert.equal(dashboardPreview(null), '');
   assert.equal(dashboardPreview('  A\n small   memory  '), 'A small memory');
@@ -253,9 +234,13 @@ test('Dashboard shares real journal data and never generates a reflection during
   globalThis.__dashboardApi = () => { throw new Error('Automatic AI generation'); };
   globalThis.__dashboardEntries = { entries: [row('one', '2026-11-16'), row('two', '2026-11-16')], status: 'ready', reload() {} };
   const html = render(DashboardPage, {}, '/dashboard?month=2026-11&date=2026-11-16');
-  for (const text of ['Current streak', 'Longest streak', 'Journal entries', 'This week', 'Moments in Pixels', 'Moods', 'Recent memories', 'Your journal companion']) assert.ok(html.includes(text), text);
+  for (const text of ['Current streak', 'Longest streak', 'Journal entries', 'This week', 'Weekly recap', 'Recent memories', 'Your journal companion', 'Refresh entries']) assert.ok(html.includes(text), text);
+  for (const text of ['Moods', 'Mood', 'Back to Main', 'All journal entries']) assert.doesNotMatch(html, new RegExp(`>${text}<`), text);
+  assert.doesNotMatch(html, /Mood unavailable|mood/i);
+  assert.equal((html.match(/<h2/g) || []).length, 4);
   assert.equal((html.match(/data-memory-date=/g) || []).length, 0);
-  assert.match(html, /href="\/memories"/);
+  assert.match(html, /href="\/reflection"/);
+  assert.doesNotMatch(html, /href="\/memories"/);
   assert.match(html, /2 journals/);
   assert.match(html, /href="\/journal\/one"/);
   assert.doesNotMatch(html, /Most recorded:/);
@@ -267,24 +252,14 @@ test('Dashboard shares real journal data and never generates a reflection during
   }
 });
 
-test('categorical mood fixtures render counts and colors without numeric emotional trends', async () => {
-  const { MoodAnalytics } = await components;
-  const byDay = indexJournalDays([row('one', '2026-11-17'), row('two', '2026-11-17')]).byDay;
-  const html = render(MoodAnalytics, { byDay, todayKey: '2026-11-17', status: 'ready', moodsByEntry: new Map([['one', 'calm']]) });
-  assert.match(html, /Most recorded:/);
-  assert.match(html, /Calm/);
-  assert.match(html, /1 classified · 1 without a mood/);
-  assert.match(html, /#ddeadc/);
-  assert.match(html, /Daily mood history/);
-});
-
 test('monthly overview renders real totals, comparison bounds, tied dates and transparent future activity', async () => {
   const { MonthlyOverview } = await components;
   const byDay = indexJournalDays([row('a', '2026-11-01'), row('b', '2026-11-01'), row('c', '2026-11-12'),
     row('d', '2026-11-12'), row('future', '2026-11-30'), row('previous', '2026-10-01')]).byDay;
   const props = { month: new Date(2026, 10, 1), summary: monthlyActivity(byDay, '2026-11', '2026-11-19'), status: 'ready' };
   const html = render(MonthlyOverview, props);
-  assert.match(html, /November 2026<\/h2>/);
+  assert.match(html, /aria-label="November 2026 summary"/);
+  assert.doesNotMatch(html, /<h2/);
   assert.match(html, /<strong>5<\/strong> entries across <strong>3<\/strong> journal days/);
   assert.match(html, /2 dates tied; earliest shown/);
   assert.match(html, /3 entries more.*October 2026/);
@@ -311,8 +286,7 @@ test('overview statistics separate all-time days, monthly activity and factual t
   assert.match(html, /· UTC/);
   assert.match(html, /October 2026<\/h2>/);
   assert.match(html, /<strong>1<\/strong> entry across <strong>1<\/strong> journal day/);
-  assert.match(html, /Mood unavailable/);
-  assert.doesNotMatch(html, /Most recorded:/);
+  assert.doesNotMatch(html, /Mood unavailable|Most recorded:/);
 });
 
 test('stale data stays hidden during reload/errors and another account cannot inherit highlights or links', async () => {
@@ -332,15 +306,4 @@ test('stale data stays hidden during reload/errors and another account cannot in
     assert.match(other, /No journals on this date/);
     assert.doesNotMatch(other, /private-draft|Most entries on|Generate weekly recap/);
   } finally { delete globalThis.__dashboardUser; }
-});
-
-test('missing mood scores never acquire categories in analytics or recent entries', async () => {
-  const { MoodAnalytics, RecentEntries } = await components;
-  const entries = [row('numeric', '2026-11-19', { valence: 0.9, arousal: 0.1, mood_record: { valence: 0.9, arousal: 0.1 } })];
-  const moods = render(MoodAnalytics, { byDay: indexJournalDays(entries).byDay, todayKey: '2026-11-19', status: 'ready' });
-  assert.match(moods, /Mood data isn’t available/);
-  assert.doesNotMatch(moods, /Most recorded:|Daily mood history/);
-  const recent = render(RecentEntries, { entries, status: 'ready' });
-  assert.match(recent, /Mood unavailable/);
-  assert.doesNotMatch(recent, />Calm<|>Happy<|>Blue<|0\.9/);
 });

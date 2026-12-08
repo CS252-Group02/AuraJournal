@@ -213,9 +213,11 @@ async function loadButton() {
 test('record controls retain visible Start/Stop labels and disclose HTTP processing with a cancel action', async () => {
   const Button = await loadButton();
   const model = { capture: { status: 'ready' }, capabilities: { uploadAvailable: true }, elapsedSeconds: 0, flow: {} };
-  const render = updates => renderToStaticMarkup(React.createElement(Button, { model: { ...model, ...updates } }));
+  const render = updates => renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(Button, { model: { ...model, ...updates } })));
   assert.match(render({ phase: 'ready' }), /record-trigger/);
-  assert.match(render({ phase: 'ready' }), /Audio is uploaded for transcription after Stop/);
+  assert.match(render({ phase: 'ready' }), /sent to Deepgram for transcription after Stop/);
+  assert.match(render({ phase: 'ready' }), /href="\/settings#ai-privacy"/);
+  assert.doesNotMatch(render({ phase: 'recording', capture: { status: 'recording' } }), /ai-privacy/);
   const recording = render({ phase: 'recording', capture: { status: 'recording' }, elapsedSeconds: 12 });
   assert.match(recording, /aria-label="Stop recording"/);
   assert.match(recording, /is-recording/);

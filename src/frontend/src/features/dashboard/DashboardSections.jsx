@@ -1,12 +1,9 @@
-import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import JournalCompanion from '../../components/ui/JournalCompanion.jsx';
-import SlidingPill from '../../components/ui/SlidingPill.jsx';
-import { moodPresentation, MOODS } from '../calendar/calendarModel.js';
 import { journalPresentation } from '../journal/entryText.js';
 import { weekLabel } from '../reflection/week.js';
 import { parseDateKey } from '../../lib/localDate.js';
-import { journalDayKey, moodAnalytics, reflectionScope } from './dashboardModel.js';
+import { journalDayKey, reflectionScope } from './dashboardModel.js';
 import { useDashboardReflection } from './useDashboardReflection.js';
 
 function PendingSection({ status }) {
@@ -34,8 +31,7 @@ export function MonthlyOverview({ summary, month, status, onSelectDate }) {
   const label = month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const comparison = summary.comparison;
   const previousLabel = comparison && parseDateKey(`${comparison.previousMonth}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  return <section className="dashboard-month" aria-labelledby="dashboard-month-heading" aria-busy={status === 'loading'}>
-    <h2 id="dashboard-month-heading">{label}</h2>
+  return <section className="dashboard-month" aria-label={`${label} summary`} aria-busy={status === 'loading'}>
     {status !== 'ready' ? <PendingSection status={status} /> : <>
       <p className="dashboard-month-counts"><strong>{summary.count}</strong> {summary.count === 1 ? 'entry' : 'entries'} across{' '}
         <strong>{summary.activeDays}</strong> {summary.activeDays === 1 ? 'journal day' : 'journal days'}.</p>
@@ -85,7 +81,7 @@ export function WeeklyRecap({ week, status, userId, timezone, reload, onSelectDa
   const delta = week.count - week.previous.count;
   const comparison = delta === 0 ? 'The same number of entries' : `${Math.abs(delta)} ${Math.abs(delta) === 1 ? 'entry' : 'entries'} ${delta > 0 ? 'more' : 'fewer'}`;
   return <section className="dashboard-week" aria-labelledby="dashboard-week-heading" aria-busy={status === 'loading'}>
-    <h2 id="dashboard-week-heading">This week</h2>
+    <div className="dashboard-section-heading"><h2 id="dashboard-week-heading">This week</h2><Link to="/reflection">Weekly recap ↗</Link></div>
     {status !== 'ready' ? <PendingSection status={status} /> : <>
       <p className="dashboard-fine">{weekLabel(parseDateKey(week.startKey))}</p>
       <p className="dashboard-week-story">{week.count
@@ -107,50 +103,19 @@ export function WeeklyRecap({ week, status, userId, timezone, reload, onSelectDa
   </section>;
 }
 
-export function MoodAnalytics({ byDay, todayKey, status, timezone, moodsByEntry }) {
-  const [period, setPeriod] = useState(7);
-  const analytics = useMemo(() => moodAnalytics(byDay, todayKey, period, moodsByEntry), [byDay, todayKey, period, moodsByEntry, timezone]);
-  return <section className="dashboard-moods" aria-labelledby="dashboard-moods-heading" aria-busy={status === 'loading'}>
-    <div className="dashboard-section-heading"><h2 id="dashboard-moods-heading">Moods</h2>
-      <div className="dashboard-period has-pill" role="group" aria-label="Mood analytics period"><SlidingPill active={period} />{[7, 30].map(days => <button type="button" key={days}
-        aria-pressed={period === days} disabled={status !== 'ready'} onClick={() => setPeriod(days)}>{days} days</button>)}</div>
-    </div>
-    {status !== 'ready' ? <PendingSection status={status} /> : <>
-      {analytics.classified === 0 ? <div className="dashboard-mood-unavailable">
-        <div className="dashboard-mood-palette" aria-hidden="true">{Object.entries(MOODS).map(([key, mood]) => <span key={key} style={{ background: mood.color }} />)}</div>
-        <p>{analytics.total ? 'Mood data isn’t available for these entries yet.' : 'No journals in this period yet.'}</p>
-      </div> : <>
-        <p>Most recorded: <strong>{analytics.mostFrequent.join(' / ')}</strong>{analytics.mostFrequent.length > 1 ? ' (tied)' : ''}.</p>
-        <ul className="dashboard-mood-distribution">{analytics.distribution.map(item => <li key={item.key}>
-          <span>{item.label}</span><span className="dashboard-mood-track" aria-hidden="true"><span style={{ width: `${100 * item.count / analytics.classified}%`, background: item.color }} /></span>
-          <span>{item.count}</span>
-        </li>)}</ul>
-        <p className="dashboard-fine">{analytics.classified} classified · {analytics.missing} without a mood</p>
-        <ol className="dashboard-mood-timeline" aria-label="Daily mood history">{analytics.timeline.map(day => <li key={day.key}
-          aria-label={`${day.key}: ${day.moods.length ? day.moods.map(key => MOODS[key].label).join(', ') : day.count ? 'mood unavailable' : 'no entries'}`}>
-          {day.moods.length ? day.moods.map(key => <span key={key} style={{ background: MOODS[key].color }} aria-hidden="true" />) : <span className="dashboard-mood-gap" aria-hidden="true" />}
-          <time dateTime={day.key}>{parseDateKey(day.key).getDate()}</time>
-        </li>)}</ol>
-      </>}
-    </>}
-  </section>;
-}
-
-export function RecentEntries({ entries, status, moodsByEntry = new Map() }) {
+export function RecentEntries({ entries, status }) {
   return <section className="dashboard-recent" aria-labelledby="dashboard-recent-heading" aria-busy={status === 'loading'}>
     <div className="dashboard-section-heading"><h2 id="dashboard-recent-heading">Recent memories</h2><Link to="/history">All entries ↗</Link></div>
     {status !== 'ready' ? <PendingSection status={status} /> : entries.length === 0
       ? <p className="dashboard-muted">No journals yet.</p>
       : <ul className="dashboard-recent-list">{entries.slice(0, 3).map(entry => {
-        const key = journalDayKey(entry), mood = moodPresentation(moodsByEntry.get(entry.id));
+        const key = journalDayKey(entry);
         return <li key={entry.id}><Link to={`/journal/${encodeURIComponent(entry.id)}`}>
           {key ? <time className="aj-kicker" dateTime={key}>{parseDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time>
             : <span className="aj-kicker">Date unavailable</span>}
           <h3>{journalPresentation(entry).title}</h3>
           {journalPresentation(entry).preview && <p>{journalPresentation(entry).preview}</p>}
-          <span className="dashboard-recent-open">Open entry ↗{mood
-            ? <span style={{ background: mood.color }}>{mood.label}</span>
-            : <span className="dashboard-mood-missing">Mood unavailable</span>}</span>
+          <span className="dashboard-recent-open">Open entry ↗</span>
         </Link></li>;
       })}</ul>}
   </section>;

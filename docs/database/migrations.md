@@ -2,7 +2,7 @@
 
 AuraJournal uses PostgreSQL 14+ and Alembic. For local development, create `.venv` and install `src/backend/requirements.txt` manually before running `npm start`; the launcher checks the environment and applies migrations before starting the app. Alembic reads the repository-root `.env`; an exported `DATABASE_URL` takes precedence. Manual Alembic commands below run from `src/backend` with `.venv`'s Python.
 
-The current head is **0012**. The history below lists the schema changes. See [authentication](../authentication.md) for account setup and the [Week 9 recovery procedure](week-09-data-security.md#d08-migration-seed-va-khoi-phuc) for an empty-target recovery drill.
+The current head is **0013**. The history below lists the schema changes. See [authentication](../authentication.md) for account setup and the [Week 9 recovery procedure](week-09-data-security.md#d08-migration-seed-va-khoi-phuc) for an empty-target recovery drill.
 
 ## Fresh database
 
@@ -18,7 +18,7 @@ The current revision should be marked `(head)`. Return to the repository root an
 ## Version history
 
 ```text
-<base> → 0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 (head)
+<base> → 0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → 0013 (head)
 ```
 
 - `0001_legacy_entries.py`: the initial journal table with integer IDs, content, and creation time.
@@ -35,6 +35,38 @@ The current revision should be marked `(head)`. Return to the repository root an
 - `0012_reflection_chat_journals.py` adds journal-access consent/version fields and citation links that cascade when a source entry or message is deleted.
 
 An empty database runs the complete chain with `python -m alembic upgrade head`. To inspect it, run `python -m alembic history`.
+
+## Week 10 journal metadata (D01 and D02)
+
+Revision 0013 adds two nullable text fields to `journal_entries`. An existing row
+such as `(content="Exam tomorrow", category=NULL, title=NULL)` retains its ID,
+owner, dates and content. Display its category as **Uncategorized**. A new row
+can store `(content="Reviewed algebra", category="study", title="Exam prep")`.
+The five stored keys are `personal`, `study`, `work`, `habits` and `other`;
+display them as Personal, Study, Work, Habits and Other. Clearing a category
+stores NULL. The optional title is user-written. Downgrading to 0012 drops
+both fields and their values while retaining the original entries.
+
+Backend integration (B01/B02) should take the owner from the authenticated
+session. Omit the category filter to include all entries. Use the filter key
+`uncategorized` to select only NULL entries. Invalid keys raise ValueError.
+Keyword matching retains literal case-insensitive content search. Dates are
+inclusive. Counts include all six buckets (zero for missing categories) and
+cover the full filtered result before pagination.
+
+```python
+filters = dict(category="study", keyword="algebra", start=date(2026, 12, 1))
+page = search_entries(session, user.id, **filters, limit=20, offset=0)
+counts = category_counts(session, user.id, **filters)
+```
+
+For sidebar totals across categories, omit `category` in the counts call.
+Counts use one owner-scoped GROUP BY without loading journal bodies into
+Python. The owner/date index can narrow the candidates; category and substring
+matches can still require scanning that owner's entries. No new index in 0013.
+
+From `src/backend` with the project's disposable `TEST_DATABASE_URL` set,
+run `python -m pytest -q tests/test_journal_metadata.py tests/test_category_queries.py tests/test_database.py`.
 
 ## Existing database
 

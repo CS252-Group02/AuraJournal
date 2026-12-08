@@ -51,6 +51,13 @@
 .chat-journal-access { border: 1px solid var(--aj-line); background: var(--aj-bg); border-radius: 8px; padding: 14px; margin: 12px 0 20px; }
 .chat-journal-access p { color: var(--aj-muted); font-size: .85rem; line-height: 1.6; margin: 0; }
 .chat-journal-access button { margin-top: 10px; }
+.chat-journal-note { margin: 10px 0 0; color: var(--aj-muted); font-size: .8rem; line-height: 1.5; }
+.chat-more { position: relative; }
+.chat-more-toggle { min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 1.2rem; line-height: 1; }
+.chat-more-menu { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; min-width: 180px; padding: 6px; border: 1px solid var(--aj-line); border-radius: 8px; background: var(--aj-surface); box-shadow: 0 12px 28px rgb(36 52 46 / 14%); }
+.chat-more-delete { display: block; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--aj-danger); font: inherit; text-align: left; }
+.chat-more-delete:hover { background: var(--aj-danger-soft, #fbefed); }
+.chat-more :is(button):focus-visible { outline: 2px solid var(--aj-focus); outline-offset: 2px; }
 .chat-sources { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; font-size: .85rem; }
 .chat-sources span { color: var(--aj-muted); }
 .chat-sources a { color: var(--aj-green-dark); padding: 6px 10px; border: 1px solid var(--aj-line); border-radius: 6px; text-decoration: none; }

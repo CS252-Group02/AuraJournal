@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 export default function RecordButton({ model, onReset }) {
   const { phase, capture, error, warning, flow, capabilities, elapsedSeconds } = model;
   const captureLayout = ['ready', 'connecting', 'recording', 'error'].includes(phase);
@@ -8,8 +10,8 @@ export default function RecordButton({ model, onReset }) {
   const label = recording ? 'Stop' : capture.status === 'requesting_permission' ? 'Allow microphone'
     : phase === 'connecting' ? 'Connecting…' : phase === 'finalizing' ? 'Finalizing…' : 'Record';
   const message = {
-    ready: capabilities.transcriptionAvailable ? 'Audio is sent for live transcription. Up to five minutes.'
-      : capabilities.uploadAvailable ? 'Audio is uploaded for transcription after Stop.' : '',
+    ready: capabilities.transcriptionAvailable ? 'Your voice is sent to Deepgram to turn it into text. Up to five minutes.'
+      : capabilities.uploadAvailable ? 'Your recording is sent to Deepgram for transcription after Stop.' : '',
     connecting: 'Connecting…',
     recording: 'Recording…',
     finalizing: 'Finishing…',
@@ -32,6 +34,7 @@ export default function RecordButton({ model, onReset }) {
       <p id="record-feedback" className={`record-feedback${error ? ' record-error' : ''}`} role={error ? 'alert' : 'status'}>
         {error || (capture.status === 'requesting_permission' ? 'Allow microphone access in your browser, or select Cancel.' : message)}
       </p>
+      {phase === 'ready' && !error && message && <Link className="record-privacy-link" to="/settings#ai-privacy">How AI uses your journals</Link>}
       {warning && <p className="record-feedback" role="status">{warning}</p>}
       {phase === 'transcribing' && <button className="record-action" type="button" onClick={flow.cancelUpload}>Cancel transcription</button>}
       {phase === 'error' && capabilities.transcriptionAvailable && !capture.blob && (

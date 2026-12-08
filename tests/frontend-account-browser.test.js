@@ -133,7 +133,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
 
   await context.test('all content pages share email, Settings, and the same account controls', async () => {
     for (const [path, ready] of [['/', '.home-page'], ['/dashboard', '.calendar'], ['/history', '.history-grid'],
-      ['/journal/11111111-1111-4111-8111-111111111111', '.entry-paper'], ['/reflection', '.reflection-page'], ['/memories', '.pixel-memories-page']]) {
+      ['/journal/11111111-1111-4111-8111-111111111111', '.entry-paper'], ['/reflection', '.reflection-page']]) {
       await navigate(path, ready);
       assert.equal(await theme(), 'light');
       assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
@@ -235,7 +235,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await navigate('/', '.home-page');
     await openMenu(); await clickText('Dark'); await key('Escape');
     assert.equal(await theme(), 'dark');
-    await navigate('/memories', '.pixel-memories-page');
+    await navigate('/reflection', '.reflection-page');
     await browser.waitFor("document.querySelector('.pixel-memory-art img')?.complete");
     assert.equal(await theme(), 'dark');
     assert.equal(await logoutCalls(), 0);
@@ -250,7 +250,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
     assert.equal(await theme(), 'light');
     assert.ok(await evaluate("!!document.querySelector('.account-panel')"));
     await clickText('Dark'); await key('Escape');
-    await reload('.pixel-memories-page');
+    await reload('.reflection-page');
     assert.equal(await theme(), 'dark');
     assert.equal(await evaluate("localStorage.getItem('aurajournal-theme')"), 'dark');
   });
@@ -265,7 +265,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
       const cell=getComputedStyle(document.querySelector('.calendar-day'));
       const surface=getComputedStyle(document.querySelector('.calendar'));
       const muted=getComputedStyle(document.querySelector('.calendar-navigation p'));
-      const button=getComputedStyle(document.querySelector('.dashboard-links button'));
+      const button=getComputedStyle(document.querySelector('.dashboard-title button'));
       return {text:ratio(page.color,page.backgroundColor),muted:ratio(muted.color,surface.backgroundColor),data:ratio(cell.color,cell.backgroundColor),button:ratio(button.color,surface.backgroundColor)};
     })()`);
     for (const [name, ratio] of Object.entries(contrast)) assert.ok(ratio >= 4.5, `${name}: ${ratio}`);

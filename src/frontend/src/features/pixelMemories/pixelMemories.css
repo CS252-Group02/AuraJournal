@@ -1,14 +1,9 @@
-.pixel-memories-page .aj-inner { width: min(100%, 1680px); }
 .pixel-memories { min-width: 0; color: var(--aj-ink); }
-.pixel-memories .pixel-memories-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
-.pixel-memories-heading h1 { font-size: clamp(2rem, 5vw, 3rem); font-family: var(--aj-sans); letter-spacing: -.02em; }
-.pixel-memory-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
-.pixel-memory-controls label { display: grid; gap: 6px; font-size: .8rem; color: var(--aj-muted); }
-.pixel-memory-controls input { min-height: 44px; min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--aj-line); border-radius: 8px; background: var(--aj-surface); color: var(--aj-ink); font: inherit; }
+.week-pixels-head { margin-top: 0; }
 .pixel-memory-status { color: var(--aj-muted); font-size: .85rem; }
 .pixel-memory-status p { margin: 0 0 16px; }
 .pixel-memory-status:empty { display: none; }
-.pixel-memories .pixel-memory-days { display: grid; grid-template-columns: repeat(7, minmax(168px, 1fr)); gap: 18px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; padding: 4px 4px 20px; margin: 0 -4px; scroll-snap-type: x proximity; }
+.pixel-memories .pixel-memory-days { display: grid; grid-template-columns: repeat(7, minmax(160px, 1fr)); gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; padding: 4px 4px 20px; margin: 0 -4px; scroll-snap-type: x proximity; }
 .pixel-memory-day { min-width: 0; scroll-snap-align: start; }
 .pixel-memory-day > time { display: block; margin-bottom: 12px; color: var(--aj-muted); font-size: .85rem; font-weight: 600; }
 .pixel-memory-art { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; border: 1px solid var(--aj-line); border-radius: 6px; background: var(--aj-soft); text-decoration: none; overflow: hidden; }
@@ -39,7 +34,4 @@
 }
 @media (max-width: 599px) {
   .pixel-memories .pixel-memory-days { grid-template-columns: repeat(7, minmax(232px, 1fr)); gap: 16px; }
-  .pixel-memory-controls { gap: 10px; width: 100%; }
-  .pixel-memory-controls label { width: 100%; }
-  .pixel-memory-controls input { width: 100%; }
 }

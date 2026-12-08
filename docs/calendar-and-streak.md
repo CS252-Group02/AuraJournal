@@ -22,7 +22,7 @@ Date edits and deletions affect subsequent queries immediately after commit.
 
 The Dashboard reuses its existing authenticated `GET /api/entries` request. One
 memoized day index feeds Calendar, streaks, monthly activity, selected-day
-previews, weekly activity, mood analytics and recent entries. Month, mode and date
+previews, weekly activity and recent entries. Month and date
 changes are local URL transitions; they do not fetch the same entries again.
 **Refresh entries** rebuilds the derived activity after edits or deletions.
 Account-keyed page mounting and the existing API auth-epoch checks prevent a
@@ -43,7 +43,7 @@ through recent-entry/History links. Nothing rewrites stored dates.
 
 Stored `journal_date` is a date, not a timestamp: its value is independent of
 browser timezone. The Dashboard uses the shared browser-local day clock for
-today, current/longest streaks, weekly activity and mood periods. The clock
+today, current/longest streaks and weekly activity. The clock
 updates at midnight and when the tab regains focus/visibility. This policy
 matches the existing frontend and is disclosed beside the overview statistics.
 
@@ -86,10 +86,10 @@ author-selected dates. See [API parameters and examples](calendar-api.md).
 
 ### Calendar selection and accessibility
 
-URL parameters remain the owner of month, date and mode. A valid date-only URL
+URL parameters remain the owner of month and date. A valid date-only URL
 opens its month. When an explicit valid month conflicts with a date, the month
-wins and no date is selected. Invalid parameters are ignored. Heatmap is the
-default; an explicit `mode=mood` continues to work.
+wins and no date is selected. Invalid parameters are ignored. The calendar always
+shows the journal-count heatmap; a leftover `mode` parameter is ignored.
 
 Month arrows and the month/year picker carry a selected day number into the new
 month and clamp it at month end (January 31 → February 28 → March 28 in a
@@ -122,11 +122,9 @@ documentation explicitly states that numeric ranges are not assumed. Live
 database mood rows were not inspected; an optional numeric row would still not
 establish a categorical label.
 
-No classifier, thresholds, API change or migration is added. Calendar Mood mode
-explains the absence and links back to Heatmap, analytics reports missing saved
-classifications, and recent entries show **Mood unavailable**. Existing explicit
-category inputs remain supported for future integration and tests. Decorative
-card tones and numeric scores are never interpreted as moods.
+Because no mood data can be shown, the Dashboard has no mood chart, mood calendar
+mode or mood labels. Decorative card tones and numeric scores are never
+interpreted as moods.
 
 ### Verification
 
@@ -141,10 +139,12 @@ Extended Calendar/Dashboard tests cover authoritative/legacy dates, malformed
 dates, leap years and year boundaries, heatmap buckets, distinct-day streaks,
 equal-period comparisons, refresh after date edits/deletion, URL transitions,
 rapid actions, keyboard component handlers/focus refs, bounded previews, loading
-and stale-data masking, account changes, mood absence and unchanged recap
+and stale-data masking, account changes and unchanged recap
 behavior. Child-process timezone cases exercise UTC, Ho Chi Minh City and New
 York/DST. No real AI calls are made. Component interaction tests use controlled
-React hooks/ref handles, not a full browser DOM.
+React hooks/ref handles. `tests/frontend-dashboard-browser.test.js` checks
+populated and empty accounts, a 390px screen and date selection by click,
+keyboard, date field and shared link in a real browser.
 
 U05/U06 verification on November 19, 2026: **163 frontend tests passed** and the
 Vite production build passed. The full suite ran outside the filesystem sandbox
