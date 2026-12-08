@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import JournalLink from '../journal/JournalLink.jsx';
 import { parseDateKey } from '../../lib/localDate.js';
 import { entryTitle } from '../journal/entryText.js';
 import { createMemoriesLoader, createMemoryImageLoader } from './pixelMemoriesApi.js';
@@ -19,17 +20,23 @@ export function MemoryImage({ memory, label }) {
     return () => loader.cancel();
   }, [loader, memory.image.content_url, memory.image.id, attempt]);
   return <>
-    <Link className="pixel-memory-art" to={journalUrl(memory)} aria-label={`${label}: ${titleOf(memory)}, open journal`}>
+    <MemoryJournalLink className="pixel-memory-art" to={journalUrl(memory)} aria-label={`${label}: ${titleOf(memory)}, open journal`}>
       {state.status === 'ready'
         ? <img src={state.url} width={128} height={128} alt={`Pixel illustration for ${titleOf(memory)}`}
           onError={() => loader.unavailable(state.url)} />
         : <span role="status">{state.status === 'loading' ? 'Loading image…' : state.status === 'expired' ? 'Sign in to view' : 'Image unavailable'}</span>}
-    </Link>
+    </MemoryJournalLink>
     {state.status === 'error' && <div className="pixel-memory-failure">
       <p>{state.error}</p>
       <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry image<span className="visually-hidden"> for {label}</span></button>
     </div>}
   </>;
+}
+
+function MemoryJournalLink(props) {
+  const location = useLocation(), params = new URLSearchParams(location.search);
+  params.set('section', 'pixels');
+  return <JournalLink {...props} originTo={`/reflection?${params}#pixel-memories-heading`} />;
 }
 
 function RetryArtwork({ item, onRetry }) {
@@ -96,13 +103,13 @@ export function MemoryDay({ day, status, onRetry }) {
       <button type="button" aria-label={`Next artwork for ${label}`} aria-describedby={positionId}
         disabled={index === day.images.length - 1} onClick={() => move(1)}><span aria-hidden="true">→</span></button>
     </div>}
-    {primary && <Link className="pixel-memory-caption" to={journalUrl(primary)}>{titleOf(primary)}</Link>}
+    {primary && <MemoryJournalLink className="pixel-memory-caption" to={journalUrl(primary)}>{titleOf(primary)}</MemoryJournalLink>}
     {primary && day.entries.length === 1 && <RetryArtwork item={primary} onRetry={onRetry} />}
     {memory && preparing > 0 && <p className="pixel-memory-note">{preparing} {preparing === 1 ? 'artwork' : 'artworks'} preparing</p>}
     {day.entries.length > 1 && <details className="pixel-memory-more">
       <summary>{day.entries.length} journals</summary>
       <ul>{day.entries.map(item => <li key={item.entry_id}>
-        <Link to={journalUrl(item)}>{titleOf(item)}</Link>
+        <MemoryJournalLink to={journalUrl(item)}>{titleOf(item)}</MemoryJournalLink>
         <span data-generation-status={item.generation.status}>{generationLabel(item.generation)}</span>
         <RetryArtwork item={item} onRetry={onRetry} />
       </li>)}</ul>

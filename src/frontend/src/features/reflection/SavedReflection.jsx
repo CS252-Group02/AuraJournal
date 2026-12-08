@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import JournalLink from '../journal/JournalLink.jsx';
 
 import { generateSavedReflection, readSavedReflection } from './reflectionApi.js';
 import { addDays, parseDateKey, toDateKey } from './week.js';
@@ -54,9 +54,9 @@ export default function SavedReflection({ periodStart }) {
   const { data, loading, error, errorCode } = state;
   const periodEnd = data?.period_end || toDateKey(addDays(parseDateKey(periodStart), 6));
   const entriesLink = errorCode === 413
-    ? <Link className="aj-btn aj-btn-outline" to={`/history?start=${periodStart}&end=${periodEnd}`}>
+    ? <JournalLink className="aj-btn aj-btn-outline" to={`/history?start=${periodStart}&end=${periodEnd}`}>
       View this week’s entries
-    </Link>
+    </JournalLink>
     : null;
   const range = `${shortDate(periodStart)} – ${shortDate(periodEnd)}`;
 
@@ -112,7 +112,7 @@ export default function SavedReflection({ periodStart }) {
           <div className="saved-reflection-sources">
             <span>From</span>
             {data.source_dates.map((day) => (
-              <Link key={day} to={`/history?start=${day}&end=${day}`}>{shortDate(day)}</Link>
+              <JournalLink key={day} to={`/history?start=${day}&end=${day}`}>{shortDate(day)}</JournalLink>
             ))}
           </div>
         ) : <span />}

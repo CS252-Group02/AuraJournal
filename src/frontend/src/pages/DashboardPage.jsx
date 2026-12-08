@@ -1,3 +1,4 @@
+import NewJournalButton from '../features/journal/NewJournalButton.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
@@ -57,9 +58,9 @@ function DashboardContent({ user }) {
           action={<button type="button" className="aj-btn" onClick={reload}>Try again</button>}>{error}</StatePanel>}
         <Activity activity={activity} status={status} todayKey={view.todayKey} timezone={view.timezone} />
         {ready && invalidCount > 0 && <p className="dashboard-status" role="status">
-          {invalidCount} {invalidCount === 1 ? 'entry could' : 'entries could'} not be placed on the calendar because the date is unavailable. <Link to="/history">View them in History.</Link>
+          {invalidCount} {invalidCount === 1 ? 'entry could' : 'entries could'} not be placed on the calendar because the date is unavailable. <Link to="/history">View them in Journal.</Link>
         </p>}
-        {ready && entries.length === 0 && <StatePanel title="No journals yet" action={<Link className="aj-btn" to="/">Write your first entry</Link>} />}
+        {ready && entries.length === 0 && <StatePanel title="No journals yet" action={<NewJournalButton />} />}
         <div className="dashboard-primary">
           <div className="dashboard-calendar-column">
             <Calendar month={view.month} todayKey={view.todayKey} selectedKey={view.selectedKey}

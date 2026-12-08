@@ -1,12 +1,16 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
 import PageHeader from '../components/layout/PageHeader.jsx';
 import JournalEditor from '../features/journal/JournalEditor.jsx';
 import { useJournalEditor } from '../features/journal/useJournalEditor.js';
+import { journalReturn, resolveJournalOrigin } from '../features/journal/journalNavigation.js';
 
 function EditorContent({ userId, draftId, initialValue }) {
   const { draft, save, discard, change, message } = useJournalEditor({ userId, draftId, initialValue });
+  const location = useLocation();
+  const back = resolveJournalOrigin(location.state?.journalOrigin, userId)
+    ? journalReturn(location.state, userId) : { to: '/', label: 'Back to Today', state: null };
   const page = useRef(null);
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -14,7 +18,7 @@ function EditorContent({ userId, draftId, initialValue }) {
   }, []);
   return <main ref={page} className="aj-page journal-editor-page"><div className="aj-inner">
     <PageHeader />
-    <Link className="aj-back" to="/">← Today</Link>
+    <Link className="aj-back" to={back.to} state={back.state}>← {back.label}</Link>
     <header className="aj-title"><h1>A page of your own</h1></header>
     <JournalEditor value={draft.draft} onChange={change} onSubmit={save.save} onDiscard={discard}
       status={save.status === 'idle' && draft.hasWork ? 'dirty' : save.status} errors={save.errors}

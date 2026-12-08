@@ -60,7 +60,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
     }
   }
   function acknowledgeUncertain() {
-    if (!window.confirm('Only save again if this journal is missing from History. Another save could create a duplicate.')) return;
+    if (!window.confirm('Only save again if this journal is missing from Journal. Another save could create a duplicate.')) return;
     uncertain.current = false;
     draft.persist(draft.valueRef.current, 'idle');
     setStatus('idle'); setMessage('');

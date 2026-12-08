@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { journalReturn, resolveJournalOrigin } from './journalNavigation.js';
 import { useJournalDraft } from './useJournalDraft.js';
 import { useJournalSave } from './useJournalSave.js';
 import { useJournalNavigationGuard } from './useJournalNavigationGuard.js';
@@ -7,7 +8,8 @@ import { useJournalNavigationGuard } from './useJournalNavigationGuard.js';
 export function useJournalEditor({ userId, draftId, initialValue, additionalWork = false,
   onSaved, onDiscard, leaveMessage, canSave, persistEmpty,
   discardMessage = 'Discard this unfinished journal? Your writing will be removed from this tab.' }) {
-  const navigate = useNavigate();
+  const navigate = useNavigate(), location = useLocation();
+  const origin = resolveJournalOrigin(location.state?.journalOrigin, userId);
   const draft = useJournalDraft({ userId, draftId, initialValue, persistEmpty });
   const leaving = useRef(false);
   const [discardError, setDiscardError] = useState('');
@@ -16,7 +18,7 @@ export function useJournalEditor({ userId, draftId, initialValue, additionalWork
     onSaved?.(entry);
     // The detail and subsequent lists read fresh server data on mount. Replace
     // the completed editor so browser Back cannot reopen a saved submission.
-    navigate(`/journal/${entry.id}`, { replace: true, state: { journalNotice: draftCleared
+    navigate(`/journal/${entry.id}`, { replace: true, state: { journalOrigin: origin, journalNotice: draftCleared
       ? 'Your journal is saved.'
       : 'Your journal is saved. The device draft could not be cleared. Reopen New Journal and discard the retained copy.' } });
   } });
@@ -32,12 +34,15 @@ export function useJournalEditor({ userId, draftId, initialValue, additionalWork
   function discard() {
     if (save.locked.current) return;
     if ((additionalWork || draft.hasWork || save.status === 'uncertain') && !window.confirm(save.status === 'uncertain'
-      ? 'Discard this draft? It may already be saved on the server. Check History before creating another journal.'
+      ? 'Discard this draft? It may already be saved on the server. Check Journal before creating another journal.'
       : discardMessage)) return;
     if (!draft.clear()) { setDiscardError('Could not remove the device draft. Check browser storage settings and try again.'); return; }
     leaving.current = true;
     if (onDiscard) onDiscard();
-    else navigate('/', { replace: true });
+    else {
+      const back = origin ? journalReturn({ journalOrigin: origin }, userId) : { to: '/', state: null };
+      navigate(back.to, { replace: true, state: back.state });
+    }
   }
   function change(field, value) {
     if (save.locked.current) return;

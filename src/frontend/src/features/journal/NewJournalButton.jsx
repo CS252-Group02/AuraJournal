@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import JournalLink from './JournalLink.jsx';
 import { usePreferences } from '../settings/usePreferences.js';
 
 export default function NewJournalButton({ className = 'aj-btn', children = 'New Journal', onNavigate, ...props }) {
@@ -32,11 +32,11 @@ export default function NewJournalButton({ className = 'aj-btn', children = 'New
       onCancel={event => { event.stopPropagation(); setOpen(false); }}
       onClick={event => { if (event.target === event.currentTarget) setOpen(false); }}>
       <h2 id={heading}>New Journal</h2>
-      <div className="journal-methods">{methods.map((item, index) => <Link key={item.method} to={item.to}
+      <div className="journal-methods">{methods.map((item, index) => <JournalLink key={item.method} to={item.to}
         className={`aj-btn${index ? ' aj-btn-outline' : ''}`} onClick={event => {
           if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           setOpen(false); onNavigate?.();
-        }}>{item.label}{index === 0 && <span className="journal-method-default">Preferred</span>}</Link>)}</div>
+        }}>{item.label}{index === 0 && <span className="journal-method-default">Preferred</span>}</JournalLink>)}</div>
       <button className="aj-btn aj-btn-quiet" type="button" onClick={() => setOpen(false)}>Cancel</button>
     </dialog>
   </>;

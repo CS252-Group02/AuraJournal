@@ -5,12 +5,17 @@ import FloatingRecordButton from './FloatingRecordButton.jsx';
 import NavigationIcon from './NavigationIcon.jsx';
 import { navigationMode, shouldGuardLink } from './navigation.js';
 import { usePageDirection } from '../../lib/motion.js';
+import { useAuth } from '../../auth/AuthContext.js';
+import { useNavigationScroll } from './useNavigationScroll.js';
 
 export default function AppShell() {
+  const auth = useAuth();
+  useNavigationScroll(auth?.user?.id);
   const location = useLocation(), mode = navigationMode(location.pathname);
   const direction = usePageDirection(location.pathname);
   const [mobile, setMobile] = useState(() => Boolean(globalThis.matchMedia?.('(max-width: 767px)').matches));
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const dialog = useRef(null), opener = useRef(null), guard = useRef(null), restoreFocus = useRef(true);
   const drawerMode = mode.record || mobile;
   const registerNavigationGuard = useCallback(callback => {
@@ -34,6 +39,7 @@ export default function AppShell() {
     if (!element) return;
     if (open && drawerMode) {
       if (!element.open) element.showModal();
+      element.querySelector('.sidebar-close')?.focus({ preventScroll: true });
       const overflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       return () => {
@@ -47,10 +53,10 @@ export default function AppShell() {
     const link = event.target.closest?.('a[href]');
     if (shouldGuardLink(event, link, window.location) && !confirmNavigation()) event.preventDefault();
   }
-  return <div className={`app-shell${mode.record ? ' app-shell-record' : ''}${mode.floatingRecord ? ' has-floating-record' : ''}`}
+  return <div className={`app-shell${mode.record ? ' app-shell-record' : ''}${mode.floatingRecord ? ' has-floating-record' : ''}${expanded && !drawerMode ? ' navigation-expanded' : ''}`}
     onClickCapture={protectNavigation}>
     <a className="shell-skip" href="#app-content">Skip to content</a>
-    {!drawerMode && <Sidebar />}
+    {!drawerMode && <Sidebar expanded={expanded} onExpandedChange={setExpanded} />}
     {mobile && !mode.record && <button className="shell-mobile-toggle" type="button" onClick={openSidebar}
       aria-label="Open navigation" aria-expanded={open} aria-controls="app-navigation-drawer"><NavigationIcon name="menu" /></button>}
     {drawerMode && <dialog ref={dialog} id="app-navigation-drawer" className="shell-navigation-dialog" aria-label="Journal navigation"
@@ -58,7 +64,8 @@ export default function AppShell() {
       onKeyDown={event => {
         if (event.key === 'Escape') { event.preventDefault(); closeSidebar(); return; }
         if (event.key !== 'Tab') return;
-        const controls = [...event.currentTarget.querySelectorAll('a[href], button:not(:disabled)')];
+        const controls = [...event.currentTarget.querySelectorAll('a[href], button:not(:disabled)')]
+          .filter(control => control.getClientRects().length > 0);
         const first = controls[0], last = controls.at(-1);
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }

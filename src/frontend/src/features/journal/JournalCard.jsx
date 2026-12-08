@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import JournalLink from './JournalLink.jsx';
 
 import { journalPresentation, entryTone } from './entryText.js';
 import { journalDateKey, journalDateLabel } from './formatEntryDate.js';
@@ -7,7 +7,7 @@ export default function JournalCard({ entry, previewText, dateLabel, dateTime = 
   const presentation = journalPresentation(entry);
   const preview = previewText ?? presentation.preview;
   return (
-    <Link to={`/journal/${entry.id}`} className={`journal-card tone-${entryTone(entry.id)}`}>
+    <JournalLink to={`/journal/${entry.id}`} className={`journal-card tone-${entryTone(entry.id)}`}>
       <div className="journal-card-top">
         <h3>{presentation.title}</h3>
       </div>
@@ -19,6 +19,6 @@ export default function JournalCard({ entry, previewText, dateLabel, dateTime = 
           {presentation.hasReflection && <span className="aj-ai-badge">✦ AI reflection</span>}
         </div>
       </div>
-    </Link>
+    </JournalLink>
   );
 }
