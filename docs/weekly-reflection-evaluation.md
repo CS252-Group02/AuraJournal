@@ -149,3 +149,120 @@ The results above describe earlier prompt versions. A08 refines both reflection
 and Q&A prompts and adds a joint [grounding evaluation](journal-grounding-verification.md).
 Its model/prompt hashes and review status must be checked separately; historical
 live results do not establish quality for the current prompt.
+
+
+## Concise-output handoff (2026-12-11)
+
+Use a short factual summary, two brief questions and source-date links. The
+[grounding verification handoff](journal-grounding-verification.md#concise-output-handoff-2026-12-11)
+records the length targets, frontend hierarchy, final prompt hashes, eleven
+live attempts and unresolved long-week factual findings.
+
+The following are authored reference outputs from the checked-in fictional
+fixtures. They show the intended structure and brevity for frontend integration.
+They are distinct from observed model responses. A short week can be far below
+the usual length target. Preserve uncertainty even when it needs another sentence.
+
+### Short English week
+
+```json
+{
+  "summary": "You stayed home.",
+  "questions": [
+    "What would you like to remember about that day?",
+    "Is there another detail you would like to record?"
+  ],
+  "source_dates": [
+    "2026-11-16"
+  ]
+}
+```
+
+### Short Vietnamese week
+
+```json
+{
+  "summary": "Bạn đã ở nhà.",
+  "questions": [
+    "Bạn muốn nhớ gì về ngày ở nhà?",
+    "Bạn có muốn ghi lại thêm chi tiết nào không?"
+  ],
+  "source_dates": [
+    "2026-11-16"
+  ]
+}
+```
+
+### Long English week
+
+```json
+{
+  "summary": "You checked library shelf labels and returned the blue notebook to Linh. You also planned to cook noodles but had not bought the ingredients.",
+  "questions": [
+    "What would you like to remember about checking the shelves?",
+    "What detail would you add about returning the notebook?"
+  ],
+  "source_dates": [
+    "2026-11-16",
+    "2026-11-19"
+  ]
+}
+```
+
+### Long Vietnamese week
+
+```json
+{
+  "summary": "Bạn kiểm tra nhãn kệ sách thư viện và trả cuốn sổ màu xanh cho Linh. Bạn cũng định nấu mì nhưng chưa mua nguyên liệu.",
+  "questions": [
+    "Bạn muốn nhớ gì về lần kiểm tra kệ sách?",
+    "Bạn muốn ghi thêm chi tiết gì về lúc trả cuốn sổ?"
+  ],
+  "source_dates": [
+    "2026-11-16",
+    "2026-11-19"
+  ]
+}
+```
+
+### Q&A examples from live adapter evaluation
+
+For an English journal recording cooking with Alex, the Vietnamese question
+returned the following. The date identifies the supporting record.
+
+```json
+{"status":"answered","answer":"Bạn nấu mì với Alex.","source_dates":["2026-11-18"]}
+```
+
+Given the equivalent Vietnamese excerpt, an English question returned the following.
+This exercises the generation adapter with supplied evidence. The existing API
+retriever can miss that excerpt when the question uses different-language terms.
+
+```json
+{"status":"answered","answer":"You cooked noodles with Alex.","source_dates":["2026-11-18"]}
+```
+
+An unrelated Vietnamese question about the inventor of the telescope received
+this safe result even when supplied an excerpt about cooking with Alex.
+
+```json
+{"status":"insufficient_evidence","answer":"Không tìm thấy đủ thông tin trong những nhật ký liên quan để trả lời câu hỏi này.","source_dates":[]}
+```
+
+The missing-price case returned the existing English insufficient-evidence
+message and an empty date list. The model added no estimated price.
+
+### Review checklist
+
+Check every retained action, object, recipient and question premise against the
+journal. Keep assigned work, planned work, attempted work and completed work
+distinct. Verify that weekday wording comes from the event's source text. Compare
+both questions with their supporting records and check that they look back.
+Then review language, sentence length and useful selection of events.
+
+The live long-English outputs exposed weekday and object/recipient errors. The
+Vietnamese follow-up exposed an assignment/preparation overstatement. The final
+prompt addresses those specific errors, and the final refinement still needs
+live verification. Shorter text and correct citations alone leave factual review
+necessary. Historical examples earlier in this document retain their original
+model/prompt context.
