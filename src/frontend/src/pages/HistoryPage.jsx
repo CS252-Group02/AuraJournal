@@ -5,6 +5,7 @@ import { useAuth } from '../auth/Auth.jsx';
 import PageHeader from '../components/layout/PageHeader.jsx';
 import { Skeleton, StatePanel } from '../components/ui/StatePanel.jsx';
 import JournalCard from '../features/journal/JournalCard.jsx';
+import JournalCardArtwork from '../features/journal/JournalCardArtwork.jsx';
 import { journalPresentation } from '../features/journal/entryText.js';
 import { entryTimestamp, groupJournalMonths, journalDateKey, journalDateLabel } from '../features/journal/formatEntryDate.js';
 import { entrySearchPath, journalSearchError, readSearchParams } from '../features/journal/journalSearch.js';
@@ -92,7 +93,8 @@ function HistoryContent({ userId }) {
           <span role="status">{visible.length} {visible.length === 1 ? 'entry' : 'entries'}</span></div>
         {groupJournalMonths(visible).map(group => <div key={group.key} className="history-month">
           <h3 className="aj-kicker history-month-label">{group.label} · {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}</h3>
-          <div className="history-grid">{group.entries.map(entry => <JournalCard key={entry.id} entry={entry} />)}</div>
+          <div className="history-grid">{group.entries.map(entry => <JournalCard key={entry.id} entry={entry}
+            artwork={<JournalCardArtwork key={`${entry.id}:${entry.updated_at}`} entryId={entry.id} />} />)}</div>
         </div>)}
       </section>}
   </>;
