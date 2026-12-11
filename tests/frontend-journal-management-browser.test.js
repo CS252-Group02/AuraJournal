@@ -3,6 +3,7 @@ import test from 'node:test';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { createServer } from 'vite';
 import { launchBrowser } from './helpers/browser.js';
 
@@ -15,6 +16,10 @@ function installFixture() {
     { id: uuid(3), content: 'Another December page. A quiet walk.', journal_date: '2026-12-01', created_at: '2026-12-03T10:00:00Z', ai_summary: null },
   ].map(entry => ({ ...entry, updated_at: entry.created_at, ai_summarized_at: entry.ai_summary ? entry.created_at : null }));
   const f = window.__manage = { identity: Math.random(), defaults, requests: [], patchMode: 'success', listFail: 0, readFail: 0, revision: 0, artworkRescheduled: 0 };
+  f.artwork = {}; f.createdImages = []; f.revokedImages = [];
+  const createImageURL = URL.createObjectURL.bind(URL), revokeImageURL = URL.revokeObjectURL.bind(URL);
+  URL.createObjectURL = blob => { const url = createImageURL(blob); f.createdImages.push(url); return url; };
+  URL.revokeObjectURL = url => { f.revokedImages.push(url); revokeImageURL(url); };
   f.rows = () => JSON.parse(localStorage.getItem('manage-test-rows') || JSON.stringify(defaults));
   f.write = rows => localStorage.setItem('manage-test-rows', JSON.stringify(rows));
   f.externalEdit = (id, changes) => f.write(f.rows().map(entry => entry.id === id ? { ...entry, ...changes, updated_at: `2026-12-07T12:00:${String(++f.revision).padStart(2,'0')}Z` } : entry));
@@ -29,6 +34,19 @@ function installFixture() {
     if (path === '/api/auth/login') { localStorage.removeItem('manage-test-out'); return json({ id: user, email: `${user}@example.test` }); }
     if (path === '/api/auth/logout') { localStorage.setItem('manage-test-out','1'); return json({}); }
     const rows = user === 'a' ? f.rows() : [];
+    const artwork = /^\/api\/entries\/([^/]+)\/pixel-art\/(status|content)$/.exec(path);
+    if (artwork) {
+      const entry = rows.find(item => item.id === artwork[1]);
+      if (!entry) return json({}, 404);
+      const mode = f.artwork[entry.id];
+      if (mode === 'error') return json({}, 503);
+      if (artwork[2] === 'status') return json({ entry_id: entry.id, image: mode === 'ready'
+        ? { content_url: `/api/entries/${entry.id}/pixel-art/content` } : null });
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
+      canvas.getContext('2d').fillRect(0, 0, 128, 128);
+      return new Response(Uint8Array.from(atob(canvas.toDataURL('image/png').split(',')[1]), char => char.charCodeAt(0)),
+        { headers: { 'Content-Type': 'image/png' } });
+    }
     if (path === '/api/entries' && method === 'GET') {
       if (f.listFail) return json({}, f.listFail);
       const { searchParams: params } = parsed;
@@ -82,6 +100,7 @@ test('saved journal editing and History work through the real application', { sk
   await browser.call('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   await browser.call('Page.addScriptToEvaluateOnNewDocument',{source:`(${installFixture.toString()})()`});
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+  const screenshotDirectory = resolve(tmpdir(), 'aurajournal-pr3-screenshots');
   const id = n => `11111111-1111-4111-8111-${String(n).padStart(12,'0')}`, path = n => '/journal/'+id(n);
   const errors=[],dialogs=[]; let accept=false;
   browser.on('Runtime.exceptionThrown',event=>errors.push(event.exceptionDetails.exception?.description||event.exceptionDetails.text));
@@ -102,7 +121,57 @@ test('saved journal editing and History work through the real application', { sk
   const pause=()=>evaluate('new Promise(resolve=>setTimeout(resolve,400))');
   await navigate(path(1));
 
+  await context.test('History card artwork and text slots align, and private image URLs are released', async () => {
+    await fresh();
+    await evaluate(`__manage.write([
+      {...__manage.defaults[0], title:'A long English title that should fill more than two lines without moving the date', journal_date:'2026-12-01'},
+      {...__manage.defaults[1], title:'Một buổi chiều ở thư viện và những ghi chép về bài thuyết trình của nhóm', journal_date:'2026-12-01'},
+      {...__manage.defaults[2], title:'', content:'Brief.', journal_date:'2026-12-01'},
+      {...__manage.defaults[2], id:${JSON.stringify(id(4))}, title:'A'.repeat(100), journal_date:'2026-12-01'}
+    ]); __manage.artwork[${JSON.stringify(id(1))}]='ready'; __manage.artwork[${JSON.stringify(id(3))}]='error'`);
+    await click('.sidebar-link[href="/history"]');
+    await wait("document.querySelector('.journal-card-artwork[data-state=ready] img')?.naturalWidth===128");
+    await wait("document.querySelector('.journal-card-artwork[data-state=error]')");
+    const slots = await evaluate(`[...document.querySelectorAll('.history-grid .journal-card')].map(card => {
+      const box = card.getBoundingClientRect();
+      const position = selector => { const item = card.querySelector(selector).getBoundingClientRect();
+        return {top:item.top-box.top,height:item.height}; };
+      return {height:box.height,date:position('time'),art:position('.journal-card-artwork'),
+        preview:position('.journal-card-body > p'),footer:position('.journal-card-meta')};
+    })`);
+    assert.equal(slots.length, 4);
+    for (const slot of slots) {
+      assert.ok(Math.abs(slot.height - slots[0].height) <= 1);
+      assert.equal(slot.art.height, 144);
+      for (const part of ['date', 'art', 'preview', 'footer']) assert.ok(Math.abs(slot[part].top - slots[0][part].top) <= 1);
+    }
+    assert.equal(await evaluate("document.querySelectorAll('.history-grid a a').length"), 0);
+    await mkdir(screenshotDirectory, { recursive: true });
+    await browser.screenshot(resolve(screenshotDirectory, 'history-artwork-desktop.png'));
+    for (const width of [390, 320]) {
+      await browser.call('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: true });
+      assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true);
+      const heights = await evaluate("[...document.querySelectorAll('.history-grid .journal-card')].map(card=>card.getBoundingClientRect().height)");
+      assert.ok(Math.max(...heights) - Math.min(...heights) <= 1);
+      await browser.screenshot(resolve(screenshotDirectory, `history-artwork-${width}.png`));
+    }
+    await browser.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await evaluate(`document.querySelector('.history-grid a[href="${path(1)}"]').focus()`);
+    assert.equal(await evaluate('document.activeElement.getAttribute("href")'), path(1));
+    const imageURL = await evaluate("document.querySelector('.journal-card-artwork img').src");
+    await click(`.history-grid a[href="${path(1)}"]`); await wait("document.querySelector('.entry-paper')");
+    assert.equal(await evaluate(`__manage.revokedImages.includes(${JSON.stringify(imageURL)})`), true);
+    await click('.sidebar-link[href="/history"]');
+    await wait("document.querySelector('.journal-card-artwork[data-state=ready] img')?.naturalWidth===128");
+    const privateURL = await evaluate("document.querySelector('.journal-card-artwork img').src");
+    await evaluate("import('/src/lib/api.js').then(api => api.changeAuthEpoch())");
+    await wait("!document.querySelector('.journal-card-artwork img')");
+    assert.equal(await evaluate(`__manage.revokedImages.includes(${JSON.stringify(privateURL)})`), true);
+    assert.equal(await evaluate("__manage.requests.some(row=>row.path.includes('/pixel-art')&&row.method!=='GET')"), false);
+  });
+
   await context.test('detail uses its endpoint, displays journal date separately, and safely switches routes',async()=>{
+    await fresh();
     assert.equal(await evaluate("__manage.requests.some(row=>row.path==='/api/entries')"),false);
     assert.equal(await evaluate("document.querySelector('.entry-title time').getAttribute('datetime')"),'2026-10-02');
     assert.match(await evaluate("document.querySelector('.entry-about').textContent"),/Created/);
@@ -290,26 +359,26 @@ test('saved journal editing and History work through the real application', { sk
   });
 
   await context.test('reading, editing and History fit desktop/mobile in both themes',async()=>{
-    await fresh();await mkdir('/tmp/aurajournal-pr3-screenshots',{recursive:true});
+    await fresh();await mkdir(screenshotDirectory,{recursive:true});
     for(const width of [1440,390,320]){
       await browser.call('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<768});
       for(const theme of ['light','dark']){
         await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)};scrollTo(0,0)`);
         assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
-        await browser.screenshot(`/tmp/aurajournal-pr3-screenshots/detail-${width}-${theme}.png`);
+        await browser.screenshot(resolve(screenshotDirectory, `detail-${width}-${theme}.png`));
       }
     }
     await edit();
     for(const theme of ['light','dark']){
       await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)};scrollTo(0,0)`);
       assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
-      await browser.screenshot(`/tmp/aurajournal-pr3-screenshots/edit-mobile-${theme}.png`);
+      await browser.screenshot(resolve(screenshotDirectory, `edit-mobile-${theme}.png`));
     }
     accept=true;await button('Cancel');accept=false;await navigate('/history','.history-grid');
     for(const theme of ['light','dark']){
       await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)};scrollTo(0,0)`);
       assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
-      await browser.screenshot(`/tmp/aurajournal-pr3-screenshots/history-mobile-${theme}.png`);
+      await browser.screenshot(resolve(screenshotDirectory, `history-mobile-${theme}.png`));
     }
   });
   assert.deepEqual(errors,[]);

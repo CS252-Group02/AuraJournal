@@ -200,6 +200,29 @@
 .journal-card-top h3 { padding: 0; border: 0; font-family: var(--aj-sans); font-size: 1.1rem; line-height: 1.5; }
 .journal-card-body { padding-top: 4px; }
 .journal-card-meta { flex-wrap: wrap; justify-content: flex-start; gap: 8px 16px; }
+
+.history-grid .journal-card { height: 100%; }
+.history-grid .journal-card-top h3 {
+  block-size: 3em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.history-grid .journal-card-body { display: flex; flex-direction: column; gap: 12px; }
+.journal-card-artwork {
+  display: grid;
+  place-items: center;
+  height: 144px;
+  flex: 0 0 144px;
+  border: 1px solid var(--aj-line);
+  border-radius: 6px;
+  background: var(--aj-soft);
+  overflow: hidden;
+}
+.journal-card-artwork img { width: 128px; height: 128px; object-fit: contain; image-rendering: pixelated; }
+.history-grid .journal-card-body > p { block-size: 4.5em; flex: 0 0 auto; }
+.history-grid .journal-card-meta { min-height: 28px; flex-wrap: nowrap; }
 .entry-title h1 { overflow-wrap: anywhere; font-family: var(--aj-sans); }
 .entry-text { overflow-wrap: anywhere; line-height: 1.85; }
 .entry-page .entry-edit { max-width: 820px; }

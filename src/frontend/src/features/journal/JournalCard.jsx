@@ -3,7 +3,7 @@ import JournalLink from './JournalLink.jsx';
 import { journalPresentation, entryTone } from './entryText.js';
 import { journalDateKey, journalDateLabel } from './formatEntryDate.js';
 
-export default function JournalCard({ entry, previewText, dateLabel, dateTime = journalDateKey(entry) }) {
+export default function JournalCard({ entry, previewText, dateLabel, dateTime = journalDateKey(entry), artwork = null }) {
   const presentation = journalPresentation(entry);
   const preview = previewText ?? presentation.preview;
   return (
@@ -13,7 +13,8 @@ export default function JournalCard({ entry, previewText, dateLabel, dateTime = 
       </div>
       <div className="journal-card-body">
         <time className="aj-kicker" dateTime={dateTime}>{dateLabel ?? journalDateLabel(entry)}</time>
-        {preview && <p>{preview}</p>}
+        {artwork}
+        {(preview || artwork) && <p>{preview}</p>}
         <div className="journal-card-meta">
           <span>{presentation.minutes} min read</span>
           {presentation.hasReflection && <span className="aj-ai-badge">✦ AI reflection</span>}
