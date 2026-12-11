@@ -1,6 +1,7 @@
 """Authenticated, transient WebM/Opus uploads using prerecorded recognition."""
 
 import asyncio
+import logging
 from email.message import Message
 from uuid import UUID
 
@@ -24,6 +25,7 @@ UPLOAD_TIMEOUT = 30
 TRANSCRIPTION_TIMEOUT = 60
 CHUNK_BYTES = 64 * 1024
 WEBM_SIGNATURE = b"\x1a\x45\xdf\xa3"
+logger = logging.getLogger(__name__)
 
 
 def upload_owner(request: Request, user: User = Depends(current_user), session: Session = Depends(get_session)) -> UUID:
@@ -68,6 +70,10 @@ async def read_audio(request: Request) -> bytearray:
 
 def provider_error(event):
     code = event.get("code")
+    safe_code = code if code in {
+        "invalid_audio", "invalid_response", "timeout", "rate_limited", "not_configured",
+    } else "unavailable"
+    logger.warning("Transcription failure transport=upload reason=%s", safe_code)
     status = {"invalid_audio": 422, "invalid_response": 502, "timeout": 504, "rate_limited": 429}.get(code, 503)
     detail = {
         422: "Audio is empty, unsupported, or could not be decoded. Please record again.",
@@ -130,4 +136,5 @@ async def upload_transcription(request: Request, owner: UUID = Depends(upload_ow
     except ClientDisconnect:
         raise HTTPException(400, "Recording upload was interrupted.") from None
     except (TimeoutError, asyncio.TimeoutError):
+        logger.warning("Transcription failure transport=upload reason=deadline")
         raise HTTPException(504, "Recording upload or transcription timed out. Please try again.") from None

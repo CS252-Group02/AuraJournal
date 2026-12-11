@@ -114,7 +114,7 @@ def test_extractor_terminal_failures_preserve_journal(pixel_app, error, expected
     pixel_app.state.pixellab_client.generate.assert_not_called()
 
 
-def test_transient_extraction_retries_once_with_backoff_then_stops(pixel_app):
+def test_transient_extraction_retries_once_with_backoff_then_stops(pixel_app, caplog):
     app = pixel_app
     entry = create(app)
     app.state.moment_extractor.extract.side_effect = AIServiceUnavailableError("secret")
@@ -127,6 +127,9 @@ def test_transient_extraction_retries_once_with_backoff_then_stops(pixel_app):
     assert job_for(app, entry).status == "failed" and job_for(app, entry).attempts == 2
     assert not run_pixel_job_once(app.state)
     app.state.pixellab_client.generate.assert_not_called()
+    assert "state=pending reason=extraction_unavailable attempt=1 retry=True" in caplog.text
+    assert "state=failed reason=generation_failed attempt=2 retry=False" in caplog.text
+    assert "secret" not in caplog.text
 
 
 @pytest.mark.parametrize("second_grounded", [False, True])
@@ -264,13 +267,16 @@ def test_queued_symbolic_attempt_is_invalidated_when_journal_changes(pixel_app, 
     (PixelArtCreditsUnavailable("secret"), "unavailable"),
     (PixelArtRateLimited("secret"), "failed"), (PixelArtInvalidResponse("secret"), "failed"),
 ])
-def test_no_image_provider_retry_even_from_legacy_post(pixel_app, error, expected):
+def test_no_image_provider_retry_even_from_legacy_post(pixel_app, error, expected, caplog):
     app = pixel_app
     entry = create(app)
     app.state.pixellab_client.generate.side_effect = error
     assert run_pixel_job_once(app.state)
     assert job_for(app, entry).status == expected
     assert "secret" not in str(status(app, entry))
+    assert f"Pixel-art job failure state={expected}" in caplog.text
+    assert "retry=False" in caplog.text
+    assert "secret" not in caplog.text
     assert call(app, "GET", "/api/entries").json() == [entry]
     for _ in range(3):
         assert not run_pixel_job_once(app.state)

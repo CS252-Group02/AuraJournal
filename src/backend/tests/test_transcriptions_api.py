@@ -178,7 +178,7 @@ def test_invalid_start_returns_safe_error_without_calling_deepgram(setup, change
     assert not connector.calls
 
 
-def test_provider_failure_and_disconnect_release_connection(setup):
+def test_provider_failure_and_disconnect_release_connection(setup, caplog):
     client, provider, _, _, _ = setup
     provider.incoming.put_nowait(json.dumps({"type": "Error", "code": "DATA-0000", "description": "private"}))
     with client.websocket_connect(PATH, headers=ORIGIN.copy()) as ws:
@@ -187,6 +187,8 @@ def test_provider_failure_and_disconnect_release_connection(setup):
         error = ws.receive_json()
         assert error["code"] == "invalid_audio" and "private" not in json.dumps(error)
     assert provider.close_calls == 1
+    assert "transport=stream reason=invalid_audio" in caplog.text
+    assert "private" not in caplog.text
 
 
 def test_browser_disconnect_cancels_provider(setup):

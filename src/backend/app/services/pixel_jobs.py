@@ -183,7 +183,10 @@ def _failure(state, attempt, error):
         else:
             job.status, job.error_code = "failed", "generation_failed"
         job.lease_expires_at = None
+        failure = (job.status, job.error_code, job.attempts, job.status == "pending")
         session.commit()
+        logger.warning("Pixel-art job failure state=%s reason=%s attempt=%d retry=%s",
+                       *failure)
 
 
 def _execute(state, attempt):

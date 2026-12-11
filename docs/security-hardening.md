@@ -17,8 +17,8 @@ below. No production deployment or live database role changes happen automatical
 | Registration | Five attempts per IP per 15-minute window, before password hashing. Invalid submissions and duplicate registrations consume budget. |
 | New passwords | 15–128 Unicode characters, a local common-password denylist, and rejection of single-character repetition. Passwords are not trimmed or transformed before hashing. |
 | Existing passwords | Login retains its existing 8–128 character contract. Successful login upgrades outdated Argon2 parameters. No forced password reset is performed. |
-| AI | Shared title/summary budgets: ten requests per account/minute, 100 per account/24-hour window, thirty per IP/minute. One active AI request per account across workers. Rejected/provider-failed requests consume budget. |
-| Provider | Explicit 20-second SDK timeout and zero automatic retries. This is an SDK I/O timeout, not a guaranteed total end-to-end wall-clock deadline. |
+| AI | Shared account/IP budgets cover titles, summaries, weekly generation, journal Q&A, reflection chat and recorded uploads. Ten attempts per account/minute, 100 per account/24-hour window, thirty per IP/minute. Title and summary additionally share a one-active-request guard. Provider failures consume budget. See the current operations checklist below for exceptions. |
+| Provider | Default Groq SDK timeout is 20 seconds with zero SDK retries. Reflection chat, audio and pixel-art operations have their own bounds, listed below. SDK I/O timeouts apply to individual I/O phases. |
 | Request bodies | Maximum 65,536 bytes before JSON parsing, including chunked bodies. Oversized requests return 413. A production proxy must additionally enforce body/read timeouts and connection limits. |
 | Proxy handling | `npm start` passes `--no-proxy-headers`, preventing a direct client from selecting its IP through forwarding headers. |
 | Responses | Existing `no-store`, plus `nosniff` and `no-referrer`; production adds HSTS. |
@@ -239,9 +239,67 @@ reviewed reconciliation or restore first.
 The role script includes weekly_reflections. WebSocket transport limits and
 authentication from main are preserved. HTTP body limits do not apply to
 WebSocket frames. New image/weekly/transcription features retain their main
-controls; the shared AI budget in this branch covers title and summary only.
-Extending shared quotas to the newer providers remains follow-up work.
+controls. Shared quota coverage has since expanded. The current operations checklist
+below describes the integrated behavior.
 
 Integrated validation: full backend suite 562 passed, one optional admin test
 skipped; separate admin/security run 19 passed; new 0007-to-0008 preservation
 test passed. Frontend 91 passed and production build passed.
+
+
+## Current AI operations checklist
+
+The following describes the integrated application. Earlier validation counts in
+this document describe their original changes.
+
+| Operation | Budget and timeout behavior |
+| --- | --- |
+| Titles and summaries | Shared AI budgets above, plus one active title/summary request per account across workers. Groq SDK timeout 20 seconds, zero SDK retries. |
+| Weekly generation and journal Q&A | Shared AI budgets when generation is needed. Cached results and requests with no usable sources can return before consuming a provider budget. Default Groq SDK timeout 20 seconds. |
+| Reflection chat | Shared AI budgets for a new turn. Provider work has a checked 30-second turn deadline and an SDK timeout of at most 10 seconds per attempt. Recoverable steps can retry once, using the configured fallback model when available. The turn deadline is checked around synchronous calls. In-flight synchronous I/O can continue until its SDK timeout completes. |
+| Recorded audio upload | Shared AI budgets before upload validation. Upload deadline 30 seconds, recognition deadline 60 seconds. Deepgram HTTP timeouts use connect 8, read 45, write 10 and pool 5 seconds. No automatic provider retry. |
+| Live audio | Existing per-connection limits apply, including five-minute recordings, 10 MiB audio, 1 MiB chunks and 64 messages/second. Shared account/day AI budgets do not cover this WebSocket route. Connection opening is bounded to 8 seconds by the app, sends to 10 seconds and finish to 12 seconds. |
+| Pixel-art jobs | Separate budgets default to ten attempts/account/minute, twenty/account/day and 200 globally/day. Daily limits are configurable. Extraction uses Groq with a 30-second SDK timeout. Unsubmitted transient extraction can retry once after 60 seconds. PixelLab uses a 120-second read timeout and checks elapsed time between response chunks. Submitted image jobs are never automatically resubmitted. |
+
+Budgets count application attempts. One chat turn can make several provider calls
+under one local budget charge. Rejected attempts increment their applicable counters. Windows begin
+on first use and survive application restarts. The title/summary concurrency guard
+does not serialize every AI feature. IP budgets use the direct peer unless the
+trusted proxy configuration described above supplies the original client address.
+Teammates behind the same observed IP share its allowance.
+
+1. Check the HTTP status and `Retry-After` first. Local quota and title/summary
+   concurrency rejections return 429. Reflection chat forwards a safe provider
+   rate-limit delay as 429. Other Groq routes retain their generic provider 503
+   response. Recorded transcription returns provider throttling as 429 with a
+   five-second retry hint. That hint does not guarantee provider recovery.
+2. Search application warnings for `Request budget rejected` or `AI concurrency
+   rejected` to distinguish local limits. `AI provider failure` supplies a fixed
+   provider, operation, category, numeric status when available and elapsed milliseconds.
+   `Reflection recovery` supplies the step, attempt and retry decision.
+3. For `configuration`, verify the deployed secret and provider account permissions
+   privately. For `rate_limited`, wait before retrying and check provider account
+   quotas. For `timeout` or `unavailable`, check provider availability and network
+   access. For `invalid_response`, inspect the affected operation and regression
+   tests using fictional inputs.
+4. Search `Transcription failure` for upload/stream transport and a fixed reason.
+   Upload/recognition outer deadlines use `deadline`. Stream authentication and
+   database failures have their own categories. Browser disconnects cancel work
+   through the existing cleanup path.
+5. Search `Pixel-art job failure` for the committed state, safe reason, attempt and
+   whether extraction is queued again. An `uncertain` state requires checking the
+   existing image/job status before any manual recovery. It can represent a
+   completed billable submission whose acknowledgement was lost.
+
+These warnings omit prompts, journal contents, transcripts, generated responses,
+credentials, account/IP identifiers, provider bodies and exception tracebacks.
+Use normal application warning collection. Keep HTTP/SDK debug body logging off
+when handling real journals. The signals describe failure categories and recovery decisions.
+
+Run focused checks from `src/backend` with `TEST_DATABASE_URL` set privately to a
+dedicated disposable PostgreSQL database. Fixtures create and remove isolated
+schemas. Provider calls are mocked and external HTTP is blocked by the test suite.
+
+```sh
+python -m pytest tests/test_ai_observability.py tests/test_ai_title_service.py tests/test_reflection_provider_recovery.py tests/test_transcription_upload.py tests/test_transcriptions_api.py tests/test_pixel_jobs.py tests/test_security.py -q
+```
