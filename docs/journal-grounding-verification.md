@@ -37,7 +37,7 @@ instruction boundaries. These are model instructions, not a semantic proof.
 
 ## Reproducible fictional cases
 
-`scripts/journal-grounding-cases.json` contains eight review cases and grounded
+`scripts/journal-grounding-cases.json` contains thirteen review cases and grounded
 example outputs. Examples serve as fixture outputs in fake-provider tests;
 they are never sent to the live provider. All identities and experiences are
 fictional. Neither the script nor the fixture accesses the application database.
@@ -66,13 +66,14 @@ separately authorized live evaluation, put `GROQ_API_KEY` in the root `.env`, th
 
 ```cmd
 if not exist external_api_tests\test-local-data\grounding mkdir external_api_tests\test-local-data\grounding
-.venv\Scripts\python.exe -B -X utf8 scripts\evaluate-journal-grounding.py --live --output external_api_tests\test-local-data\grounding\review-NEW.json
+.venv\Scripts\python.exe -B -X utf8 scripts\evaluate-journal-grounding.py --live --case sparse-vietnamese --case sparse-english --case long-vietnamese --case long-english --case dated-mixed-answer --case english-question-vietnamese-source --case missing-information --case unrelated-vietnamese --output external_api_tests\test-local-data\grounding\review-NEW.json
 ```
 
 Use a new filename each time. A run makes one helper invocation per selected
 case, up to eight real requests, with the existing 20-second Groq timeout and
 zero SDK retries. Repeating the command is a new billable run. Optional repeated
-`--case NAME` selects fewer cases. Unknown cases, a missing key, or an existing
+`--case NAME` selects cases. Live runs require selecting at most eight of the
+thirteen available cases. Unknown cases, an oversized selection, a missing key, or an existing
 report file stop before a provider call. Credentials and raw provider errors are
 never written to the report. No private journals or audio are read or sent.
 
@@ -164,3 +165,92 @@ refinement, successful long-week generation within an appropriate account limit,
 and the browser checklist above. Both approved call budgets are exhausted; no
 further provider request was made. Prior weekly-reflection evaluation used a
 different model/prompt and is historical evidence.
+
+
+## Concise output handoff (2026-12-11)
+
+The writing targets apply to saved weekly reflections and journal Q&A. Weekly
+summaries usually use two or three short sentences and aim for 300–600 characters.
+Sparse weeks can use one sentence. Each of the two distinct questions aims for
+140 characters or fewer. Q&A answers start with the requested fact, usually use
+one to three sentences and stay within 600 characters. Conflicts and uncertainty
+can need extra wording. These targets leave the existing 2,400-character summary
+and answer limits, 300-character question limit, JSON fields and token budgets intact.
+
+The weekly summary selects up to three events from a long week. Supporting dates
+cover retained facts and question premises. The prompt checks weekdays, exact
+object/recipient pairings and the difference between accepting a task and doing
+it. Shortening a result must preserve those qualifications.
+
+### Frontend presentation
+
+Use the existing SavedReflection hierarchy. Show the summary as body text, the
+two questions beneath it, and journal-date links in the quieter source footer.
+Q&A should show the answer first with supporting dates immediately beneath it.
+Keep source links readable and wrapping on narrow screens. Display full text
+without ellipsis or clipping that could hide a qualification. The current notebook
+font, spacing and muted metadata provide the hierarchy. New headings and helper
+copy are unnecessary. Existing saved output adopts the style when explicitly
+regenerated.
+
+The direct Q&A API still uses bounded lexical retrieval. An English question such
+as “Who did I cook noodles with?” can miss a Vietnamese journal before generation.
+The cross-language fixture verifies the adapter with supplied evidence, and its
+API test expects the existing safe no-match response with zero provider calls.
+The unrelated Vietnamese fixture similarly tests both supplied-but-irrelevant
+adapter evidence and the API's zero-call no-match path. Retrieval changes require
+separate work.
+
+### Observed evaluation
+
+The configured model was `openai/gpt-oss-120b`. Eight initial attempts and three
+subsequently authorized follow-up attempts used fictional sources only, with zero
+automatic retries. Nine attempts returned valid structures. Two initial attempts
+returned provider HTTP 429, for the long Vietnamese and unrelated Vietnamese cases.
+Both were subsequently checked in individually authorized follow-up calls.
+
+| Case | Observed result |
+| --- | --- |
+| Short English week | 16-character summary, two questions of 51 and 49 characters, one correct supporting date. Grounded on review. |
+| Short Vietnamese week | 10-character summary, two questions of 35 and 54 characters, one correct supporting date. Grounded on review. |
+| English-source Q&A in Vietnamese | 20-character answer naming Alex, correct supporting date. Grounded on review. |
+| Vietnamese-source Q&A in English | 29-character answer naming Alex, correct supporting date. Grounded on review with supplied excerpts. |
+| Missing price | Existing English insufficient-evidence response, empty dates and no estimated price. |
+| Unrelated Vietnamese question | Existing Vietnamese insufficient-evidence response, empty dates and no general-knowledge answer. |
+| Long English week | Initial 465-character result invented Thursday. A 463-character follow-up removed that weekday but conflated the notebook returned to Linh with the list left for the librarian. Both fail factual review. |
+| Long Vietnamese week | Follow-up summary was 295 characters with questions of 70 and 84 characters and valid dates. It retained Linh correctly but described an assigned presentation role as preparation. This remains a factual overstatement requiring review. |
+
+The final reflection prompt explicitly checks object/recipient pairings and
+assignment versus completion. Its hash is
+`f65c1170e825c8eea53733aba77655f1eb3271494b296a39c0a6a46ba1497b9a`.
+The Q&A prompt hash is
+`5d3cbf592f2d21a8e40ea48282fa1129783b601b8a9a59c839b39db32739dae9`.
+The Q&A prompt was unchanged during these eleven attempts. The final reflection
+refinement has offline regression coverage, with live re-verification pending.
+Long-week factual acceptance remains open. A schema-valid response with valid
+source dates can still misstate an event.
+
+Reports and separate semantic reviews are retained in the ignored local folder
+`external_api_tests/test-local-data/grounding/`, using the prefix
+`concise-20261211-`. Each report records its own model, prompt/fixture/input hashes,
+outputs, output character counts and attempt ledger. The separate reviews compare
+actual wording with source content. Keep historical reports intact when refining
+prompts. A new live run spends additional quota and needs its own authorized budget.
+
+Run the following from `src/backend` with a dedicated disposable
+`TEST_DATABASE_URL` configured privately. All provider completions in pytest are
+fakes, and external provider HTTP is blocked.
+
+```sh
+python -m pytest tests/test_journal_grounding_evaluation.py tests/test_journal_grounding_api.py tests/test_weekly_reflection_generator.py tests/test_weekly_reflections_api.py tests/test_weekly_reflection_provider.py tests/test_journal_qa_service.py tests/test_journal_qa_api.py -q
+```
+
+The regression cases cover exact provider input, Unicode, valid source dates,
+exactly two distinct questions, empty weeks, missing evidence, saved-result
+round trips, owner isolation and source/session races. Reference examples meet
+the shorter targets while existing longer schema-valid responses remain accepted.
+
+Focused verification completed with **196 backend tests passing** against
+disposable PostgreSQL and mocked providers. The evaluator remains offline by
+default. Whitespace checks passed. Live findings above have separate semantic
+review records and retain their stated acceptance limits.

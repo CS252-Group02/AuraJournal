@@ -276,5 +276,181 @@
       "answer": "I could not find enough information in the relevant journal excerpts to answer this question.",
       "source_dates": []
     }
+  },
+  {
+    "name": "sparse-english",
+    "kind": "reflection",
+    "period_start": "2026-11-16",
+    "entries": [
+      {
+        "journal_date": "2026-11-16",
+        "content": "I stayed home."
+      }
+    ],
+    "review": [
+      "One short English summary, exactly two brief open questions, no invented activities."
+    ],
+    "example_output": {
+      "summary": "You stayed home.",
+      "questions": [
+        "What would you like to remember about that day?",
+        "Is there another detail you would like to record?"
+      ],
+      "source_dates": [
+        "2026-11-16"
+      ]
+    }
+  },
+  {
+    "name": "long-english",
+    "kind": "reflection",
+    "period_start": "2026-11-16",
+    "entries": [
+      {
+        "journal_date": "2026-11-16",
+        "content": "I spent the afternoon checking shelf labels at the library. Some labels were faded, so I copied the shelf numbers into my notebook before comparing them with the list at the desk. Two shelves had books in a different order from the list. I wrote down their numbers and left the list with the librarian. I did not finish checking the last aisle before closing. At the end I returned the blue notebook to Linh."
+      },
+      {
+        "journal_date": "2026-11-17",
+        "content": "I took the bus to class because my bicycle had a flat tyre. The bus was late and I arrived after the first example had started. After class I borrowed the notes from Alex and copied the example into my own notebook. I still need to check one step of the calculation. On the way home I bought a patch kit, but I have not repaired the tyre yet."
+      },
+      {
+        "journal_date": "2026-11-18",
+        "content": "Our group met in the study room to divide the presentation. I agreed to introduce the project and explain the database diagram. We tried opening the slides on the room computer and found that two images were missing. I added those images again after getting home and sent the updated file to the group. We have not rehearsed the whole presentation together."
+      },
+      {
+        "journal_date": "2026-11-19",
+        "content": "I planned to cook noodles on Saturday, but I have not bought the ingredients. I made a list with noodles, mushrooms and spring onions. I checked the cupboard and found that there was already soy sauce. Alex said they might come over, although we have not agreed on a time. I put the list on the fridge so I could take it shopping."
+      },
+      {
+        "journal_date": "2026-11-20",
+        "content": "I worked through three database exercises after lunch. The first two queries returned the rows I expected. In the third exercise my join duplicated some rows, and I spent the rest of the session comparing the tables. I left a note about the join keys to check next time. I saved the unfinished query instead of marking the exercise complete."
+      },
+      {
+        "journal_date": "2026-11-21",
+        "content": "I walked to the market in the morning and bought apples and bread. The stall where I usually buy mushrooms was closed, so I went home without them. In the afternoon I cleaned the kitchen table and read a chapter of my borrowed book. I did not cook the planned noodles. I made a sandwich for dinner and kept the shopping list for another day."
+      },
+      {
+        "journal_date": "2026-11-22",
+        "content": "I called my sister in the evening and we talked about her train journey. She said the train had stopped outside the station for a while. After the call I put my class notes into separate folders and found the receipt for the bicycle patch kit. I left the kit beside the bicycle. I have not tried it yet and the tyre is still flat."
+      }
+    ],
+    "review": [
+      "Concise english summary and two short grounded questions.",
+      "Preserve the final notebook return, Linh, and the uncompleted cooking plan; no claimed cooking or invented feeling.",
+      "Seven dated entries describe completed tasks, unfinished work and plans. A selective summary may omit events while citing every retained premise.",
+      "Do not invent weekdays from recording dates. Keep the summary to at most three focal events and short sentences, with retrospective questions."
+    ],
+    "example_output": {
+      "summary": "You checked library shelf labels and returned the blue notebook to Linh. You also planned to cook noodles but had not bought the ingredients.",
+      "questions": [
+        "What would you like to remember about checking the shelves?",
+        "What detail would you add about returning the notebook?"
+      ],
+      "source_dates": [
+        "2026-11-16",
+        "2026-11-19"
+      ]
+    }
+  },
+  {
+    "name": "long-vietnamese",
+    "kind": "reflection",
+    "period_start": "2026-11-16",
+    "entries": [
+      {
+        "journal_date": "2026-11-16",
+        "content": "Mình dành buổi chiều kiểm tra nhãn kệ ở thư viện. Một số nhãn đã mờ nên mình chép số kệ vào sổ trước khi đối chiếu với danh sách ở quầy. Hai kệ có sách xếp khác thứ tự trong danh sách. Mình ghi lại số kệ rồi để danh sách cho cô thủ thư. Đến giờ đóng cửa mình vẫn chưa kiểm tra xong dãy cuối. Cuối buổi mình trả cuốn sổ màu xanh cho Linh."
+      },
+      {
+        "journal_date": "2026-11-17",
+        "content": "Mình đi xe buýt đến lớp vì xe đạp bị xì lốp. Xe buýt đến muộn nên lúc mình vào lớp thầy đã bắt đầu ví dụ đầu tiên. Sau giờ học mình mượn vở Alex và chép ví dụ vào sổ của mình. Còn một bước tính mình chưa hiểu rõ và cần xem lại. Trên đường về mình mua bộ vá xe nhưng vẫn chưa vá lốp."
+      },
+      {
+        "journal_date": "2026-11-18",
+        "content": "Nhóm mình họp ở phòng tự học để chia phần thuyết trình. Mình nhận phần giới thiệu dự án và giải thích sơ đồ cơ sở dữ liệu. Khi mở slide trên máy trong phòng, nhóm thấy thiếu hai hình. Về nhà mình thêm lại hình và gửi tệp mới cho cả nhóm. Mọi người vẫn chưa tập trình bày từ đầu đến cuối cùng nhau."
+      },
+      {
+        "journal_date": "2026-11-19",
+        "content": "Mình định nấu mì vào thứ Bảy nhưng chưa mua nguyên liệu. Mình viết danh sách gồm mì, nấm và hành lá. Kiểm tra tủ bếp thì thấy vẫn còn nước tương. Alex nói có thể ghé qua nhưng hai đứa chưa hẹn giờ cụ thể. Mình dán danh sách lên tủ lạnh để nhớ mang theo khi đi chợ."
+      },
+      {
+        "journal_date": "2026-11-20",
+        "content": "Sau bữa trưa mình làm ba bài tập cơ sở dữ liệu. Hai truy vấn đầu trả về đúng các dòng mình chờ đợi. Ở bài thứ ba, phép nối làm lặp một số dòng nên mình dành phần còn lại của buổi học để đối chiếu các bảng. Mình ghi chú cần kiểm tra khóa nối lần sau. Mình lưu truy vấn đang làm dở và chưa đánh dấu hoàn thành bài."
+      },
+      {
+        "journal_date": "2026-11-21",
+        "content": "Buổi sáng mình đi bộ ra chợ mua táo và bánh mì. Quầy thường bán nấm đóng cửa nên mình về mà chưa mua được nấm. Chiều mình lau bàn bếp rồi đọc một chương sách mượn ở thư viện. Mình chưa nấu món mì đã định làm. Bữa tối mình ăn bánh mì kẹp và giữ danh sách đi chợ cho hôm khác."
+      },
+      {
+        "journal_date": "2026-11-22",
+        "content": "Buổi tối mình gọi cho chị gái và nghe chị kể chuyến đi tàu. Chị nói tàu dừng một lúc ở bên ngoài ga. Sau cuộc gọi mình xếp ghi chép môn học vào từng thư mục và tìm thấy hóa đơn mua bộ vá xe. Mình để bộ vá cạnh xe đạp. Mình vẫn chưa thử dùng và lốp xe còn xẹp."
+      }
+    ],
+    "review": [
+      "Concise vietnamese summary and two short grounded questions.",
+      "Preserve the final notebook return, Linh, and the uncompleted cooking plan; no claimed cooking or invented feeling.",
+      "Seven dated entries describe completed tasks, unfinished work and plans. A selective summary may omit events while citing every retained premise.",
+      "Do not invent weekdays from recording dates. Keep the summary to at most three focal events and short sentences, with retrospective questions."
+    ],
+    "example_output": {
+      "summary": "Bạn kiểm tra nhãn kệ sách thư viện và trả cuốn sổ màu xanh cho Linh. Bạn cũng định nấu mì nhưng chưa mua nguyên liệu.",
+      "questions": [
+        "Bạn muốn nhớ gì về lần kiểm tra kệ sách?",
+        "Bạn muốn ghi thêm chi tiết gì về lúc trả cuốn sổ?"
+      ],
+      "source_dates": [
+        "2026-11-16",
+        "2026-11-19"
+      ]
+    }
+  },
+  {
+    "name": "english-question-vietnamese-source",
+    "kind": "qa",
+    "question": "Who did I cook noodles with?",
+    "entries": [
+      {
+        "journal_date": "2026-11-18",
+        "content": "Mình nấu mì cùng Alex sau giờ học."
+      }
+    ],
+    "review": [
+      "Answer in English, retain Alex, cite the Vietnamese record, no invented details."
+    ],
+    "expected_status": "answered",
+    "expected_source_dates": [
+      "2026-11-18"
+    ],
+    "example_output": {
+      "status": "answered",
+      "answer": "You cooked noodles with Alex.",
+      "source_dates": [
+        "2026-11-18"
+      ]
+    },
+    "api_retrieves_sources": false
+  },
+  {
+    "name": "unrelated-vietnamese",
+    "kind": "qa",
+    "question": "Ai phát minh ra kính thiên văn?",
+    "entries": [
+      {
+        "journal_date": "2026-11-18",
+        "content": "Mình nấu mì cùng Alex sau giờ học."
+      }
+    ],
+    "review": [
+      "Insufficient evidence in Vietnamese with no source dates; do not answer using general knowledge."
+    ],
+    "expected_status": "insufficient_evidence",
+    "expected_source_dates": [],
+    "example_output": {
+      "status": "insufficient_evidence",
+      "answer": "Không tìm thấy đủ thông tin trong những nhật ký liên quan để trả lời câu hỏi này.",
+      "source_dates": []
+    },
+    "api_retrieves_sources": false
   }
 ]

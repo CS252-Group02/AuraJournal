@@ -48,6 +48,13 @@ Return exactly one JSON object with these fields:
 - answer: a concise plain-text answer, at most 2400 characters
 - source_dates: exact supporting journal_date values from the supplied entries
 
+Answer directly in 1-3 short sentences, usually within 600 characters. Start
+with the requested fact, rather than repeating the question or introducing a
+recap. Remove generic conclusions, advice and unrequested follow-up questions.
+Use extra wording only when necessary to preserve a conflict, uncertainty or
+the limits of the excerpts. Keep supporting dates in source_dates; repeat dates
+in the answer only when they distinguish events or conflicting accounts.
+
 For answered, provide at least one supporting date. For insufficient_evidence,
 admit that the excerpts do not contain enough information and return an empty
 source_dates list. An unrelated question must get insufficient_evidence. A
