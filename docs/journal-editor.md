@@ -187,8 +187,8 @@ History always sends an explicit `sort=newest|oldest`, including unfiltered read
 because the bare collection endpoint defaults to creation-time ordering. It uses
 one collection query with literal content search and inclusive date boundaries;
 the existing AI-reflection selector is a local predicate over those server
-results. Category filtering and title suggestions still need frontend
-integration. Query text is debounced; URL navigation
+results. Category filtering remains a frontend follow-up. New-entry automatic
+titles use the save flow described below. Query text is debounced; URL navigation
 cancels old debounce work, and consecutive filter actions compose against the
 current URL. Invalid ranges/dates/search lengths do not issue a collection read.
 
@@ -210,3 +210,36 @@ stored fields and category constraint.
 Verification uses `npm run test:frontend`, `npm run test:frontend:browser` and
 `npm run build`. Browser tests run only against fictional local HTTP fixtures;
 real microphone/provider quality and cross-browser release checks remain separate.
+
+## Automatic titles for new journals
+
+Write a title yourself or leave the field blank when saving a new written journal
+or reviewed voice transcript. A blank or whitespace-only title sends the draft
+text to the existing authenticated `POST /api/ai/suggest-title` endpoint. Groq
+suggests a brief title in the journal's language, normally 3–8 words and at most
+100 characters, using the recorded content as evidence.
+
+The editor shows “Generating title…” while locked. A successful title is validated,
+displayed in the draft and kept in device recovery before the journal submission.
+The account is checked again before submission. The interface then shows
+“Saving journal…” and creates the entry with its title through the existing
+`POST /api/entries` contract. The journal submission receives its own 30-second
+timeout window after the generation/preflight window.
+
+If title generation fails, the journal remains an editable draft. Save again to
+retry, or enter a title yourself and save. Generated titles retained after a
+failed submission are reused. A submission whose result is uncertain keeps the
+existing reconciliation marker, including its generated title. Generation uses
+the current shared AI quotas, and each deliberate retry consumes another attempt.
+
+Saved-entry edits continue to accept an explicitly cleared title. The backend
+title field remains optional for existing API clients. Draft text, audio and
+generated title output are kept within their existing account/recovery boundaries.
+
+Title-flow verification passed 287 frontend unit tests, 28 focused written/voice
+browser checks and the production build. Provider responses were mocked. Account
+and saved-entry editing browser regressions also passed. The broader navigation
+suite still fails its previous-week pixel-memory return-link assertion. The same
+failure reproduced in a detached checkout of baseline `cc7c959`, before these
+title changes. Browser execution required running outside the local sandbox after
+Chrome/Edge debugger commands timed out within it.
