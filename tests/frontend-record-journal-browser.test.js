@@ -3,6 +3,7 @@ import test from 'node:test';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { createServer } from 'vite';
 import { launchBrowser } from './helpers/browser.js';
 
@@ -27,6 +28,10 @@ function installFixture() {
     if (path === '/api/auth/me') return localStorage.getItem('record-test-out') ? json({}, 401) : json(user);
     if (path === '/api/auth/login') { localStorage.removeItem('record-test-out'); return json(user); }
     if (path === '/api/auth/logout') { localStorage.setItem('record-test-out', '1'); return json({}); }
+    if (path === '/api/ai/suggest-title') {
+      if (f.titleMode === '503') return json({}, 503);
+      return json({ suggested_title: 'A recorded afternoon' });
+    }
     if (path === '/api/test/proofread') {
       if (f.proofread === 'hold') await new Promise(resolve => { f.releaseProofread = resolve; });
       return f.proofread === 'fail' ? json({}, 503) : json({ proofread_content: 'Proofread live journal.' });
@@ -84,6 +89,7 @@ function installFixture() {
   window.WebSocket = Socket;
 }
 
+const screenshotDirectory = resolve(tmpdir(), 'aurajournal-pr2-screenshots');
 const binary = process.env.BROWSER_BIN || ['/usr/bin/chromium', '/usr/bin/google-chrome', '/opt/brave.com/brave/brave'].find(existsSync);
 test('recording uses shared journal ownership, recovery and saving in Chromium', { skip: !binary && 'Set BROWSER_BIN', timeout: 180000 }, async context => {
   const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'), logLevel: 'error',
@@ -143,6 +149,20 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'My edited recording.');
     accept=true; await clickText('Replace draft with original transcript'); accept=false;
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Original live journal.');
+  });
+
+  await context.test('voice title failures retain audio and writing until retry saves the generated title', async () => {
+    await fresh({ titleMode: '503' }); await start(); await stop(); await review();
+    const audio = await evaluate("document.querySelector('audio').src");
+    await submit(); await wait("document.querySelector('.journal-editor .aj-error[role=alert]')");
+    assert.equal((await posts()).length, 0);
+    assert.equal(await evaluate("document.querySelector('audio').src"), audio);
+    assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Proofread live journal.');
+    await evaluate("__record.titleMode='success'"); await submit();
+    await wait("document.querySelector('.entry-paper')");
+    assert.equal((await posts()).length, 1);
+    assert.equal((await posts())[0].body.title, 'A recorded afternoon');
+    assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'A recorded afternoon');
   });
 
   await context.test('failed, disabled or skipped proofreading keeps original; late AI cannot replace edits', async () => {
@@ -302,13 +322,13 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     await evaluate("Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError')}"); await fill('Still safe in memory.');
     assert.match(await evaluate("document.querySelector('.journal-editor').textContent"), /recovery cannot be guaranteed/);
     assert.ok(await evaluate("Boolean(document.querySelector('audio'))"));
-    await mkdir('/tmp/aurajournal-pr2-screenshots', { recursive: true });
+    await mkdir(screenshotDirectory, { recursive: true });
     for (const width of [1440, 390, 320]) {
       await browser.call('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 768 });
       for (const theme of ['light', 'dark']) {
         await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)};scrollTo(0,0)`);
         assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true);
-        await browser.screenshot(`/tmp/aurajournal-pr2-screenshots/review-${width}-${theme}.png`);
+        await browser.screenshot(resolve(screenshotDirectory, `review-${width}-${theme}.png`));
       }
     }
   });

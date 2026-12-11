@@ -1,5 +1,15 @@
 import { api } from '../../lib/api.js';
-import { journalPayload, matchesJournalFields, validJournalDate } from './journalValidation.js';
+import { journalPayload, matchesJournalFields, validJournalDate, validateJournalDraft, journalFields } from './journalValidation.js';
+
+export async function generateJournalTitle(draft, { signal } = {}) {
+  const result = await api('/api/ai/suggest-title', { method: 'POST', body: { content: draft.content }, signal });
+  if (typeof result?.suggested_title !== 'string') throw new Error('The AI returned an invalid title. Try again.');
+  const titled = { ...draft, title: result.suggested_title };
+  if (validateJournalDraft(titled).title || !journalFields(titled).title) {
+    throw new Error('The AI returned an invalid title. Try again.');
+  }
+  return journalFields(titled).title;
+}
 
 export async function verifyJournalSession(userId, { signal } = {}) {
   try {

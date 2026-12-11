@@ -5,15 +5,19 @@ import { JOURNAL_CATEGORIES, journalLength, MAX_JOURNAL_LENGTH } from './journal
 // Controlled presentation: recorded review and saved-entry editing can reuse the
 // fields without inheriting creation, storage, navigation or API ownership.
 export default function JournalEditor({ value, onChange, onSubmit, onDiscard, status = 'idle', errors = {},
-  message = '', storageStatus = 'empty', recovery, onAcknowledgeUncertain, saveDisabled = false, discardLabel = 'Discard draft', submitLabel = 'Save journal', readOnly = false, uncertainFeedback, showArtDisclosure = true }) {
+  message = '', storageStatus = 'empty', recovery, onAcknowledgeUncertain, saveDisabled = false, discardLabel = 'Discard draft', submitLabel = 'Save journal', readOnly = false, uncertainFeedback, showArtDisclosure = true,
+  automaticTitle = false, progressMessage = 'Saving…' }) {
   const busy = status === 'saving' || status === 'checking';
   const count = journalLength(value.content);
   return <form className="journal-editor" onSubmit={onSubmit} noValidate aria-label="Journal editor" aria-busy={busy}>
     <div className="journal-editor-metadata">
       <div><label htmlFor="journal-title">Title</label>
         <input id="journal-title" value={value.title} readOnly={busy || readOnly}
+          placeholder={automaticTitle ? 'Leave blank for an AI title' : undefined}
           onChange={event => onChange('title', event.target.value)}
-          aria-invalid={Boolean(errors.title)} aria-describedby={errors.title ? 'journal-title-error' : undefined} />
+          aria-invalid={Boolean(errors.title)}
+          aria-describedby={[automaticTitle && 'journal-title-hint', errors.title && 'journal-title-error'].filter(Boolean).join(' ') || undefined} />
+        {automaticTitle && <p id="journal-title-hint" className="journal-editor-note">For automatic titles, your journal text is sent to Groq when you save.</p>}
         {errors.title && <p id="journal-title-error" className="aj-error" role="alert">{errors.title}</p>}</div>
       <div><label htmlFor="journal-category">Category</label>
         <select id="journal-category" value={value.category} disabled={busy || readOnly}
@@ -39,7 +43,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
     {errors.content && <p id="journal-content-error" className="aj-error" role="alert">{errors.content}</p>}
     <div className="journal-editor-progress"><span id="journal-content-count" className={count > MAX_JOURNAL_LENGTH ? 'aj-error' : ''}>
       {count.toLocaleString()}/{MAX_JOURNAL_LENGTH.toLocaleString()}</span>
-      <span role="status">{status === 'checking' ? 'Checking…' : busy ? 'Saving…' : status === 'saved' ? 'Saved' : storageStatus === 'unavailable' ? 'Device recovery unavailable' :
+      <span role="status">{status === 'checking' ? 'Checking…' : busy ? progressMessage : status === 'saved' ? 'Saved' : storageStatus === 'unavailable' ? 'Device recovery unavailable' :
         storageStatus === 'stored' || storageStatus === 'restored' ? 'Draft kept in this tab' : 'New draft'}</span></div>
     <p id="journal-draft-privacy" className="journal-editor-note">Your draft stays in this tab on this device for up to 24 hours, even after you log out. Discard deletes it.</p>
     {recovery === 'restored' && <p className="journal-editor-note" role="status">Your unfinished journal was restored.</p>}
@@ -55,7 +59,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
     {message && <p className="aj-error" role="alert">{message} Your draft is still here.</p>}
     <div className="journal-editor-actions">
       <button type="button" className="aj-btn aj-btn-quiet" onClick={onDiscard} disabled={busy}>{discardLabel}</button>
-      <button type="submit" className="aj-btn" disabled={busy || saveDisabled || status === 'uncertain'}>{status === 'checking' ? 'Checking…' : busy ? 'Saving…' : submitLabel}</button>
+      <button type="submit" className="aj-btn" disabled={busy || saveDisabled || status === 'uncertain'}>{status === 'checking' ? 'Checking…' : busy ? progressMessage : submitLabel}</button>
     </div>
   </form>;
 }
