@@ -107,6 +107,12 @@ in `api.env`.
 
 ## Verify the release
 
+Run `bash deploy/staging/test-compose.sh` on a disposable Linux Docker runner
+with ports 80 and 443 available and the backend's `httpx` dependency installed.
+The CI job uses this command to restore a pre-upgrade backup into a scratch
+database, apply migration `0013`, verify disabled providers and HTTPS, and
+recreate the services on the same data. Run it in isolation from shared staging.
+
 In the HTTPS browser, ask Reflection Chat about a fictional journal and open
 the cited entry. On Record, start a separate fictional take and confirm that
 text appears before Stop. Verify a finalized transcript after Stop.
@@ -121,8 +127,23 @@ python scripts/smoke-api.py --api-url "https://YOUR_STAGING_HOST" \
   --origin "https://YOUR_STAGING_HOST" --audio fictional-speech.webm
 ```
 
+The smoke runner checks that the edited title and category persist, that a
+keyword and category can be combined in History, and that the transcript can be
+saved and exported with the text journal. The export check uses the existing
+JSON title format derived from the journal text.
+
+On an isolated deployment, leave `GROQ_API_KEY` and `DEEPGRAM_API_KEY` empty,
+set `REFLECTION_CHAT_ENABLED=false` in `api.env`, and build the web image with
+`VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED=false`. Recreate both services and run
+the same smoke command with `--scenario providers-disabled`. Use
+`--ca-file /path/to/rehearsal-ca.crt` if the isolated HTTPS setup uses a private
+CA. Confirm Record can capture and replay audio locally and that the unavailable
+transcription message still lets you type and save a journal. The backend CI
+suite uses a controlled provider failure to test model fallback.
+
 From a browser on another machine, create a disposable account, log out and back
-in, create a journal, and generate a weekly reflection. Refresh the page.
+in, create a titled journal with a category, find it by keyword and category in
+History, open it from the calendar, and generate a weekly reflection. Refresh the page.
 Restart the API with `stage restart api`, wait for `stage up -d --no-build --wait api web`,
 then log in again and confirm both records survived. Create a different journal
 in a second disposable account. In each account, check that History and the JSON
@@ -138,7 +159,10 @@ verification. Record the browser results separately from the automated checks.
    For a database-only staging backup on this host, run the following.
 
    ```sh
+   stage images api web
+   stage exec -T -u postgres db psql -X -d aurajournal -c 'SELECT version_num FROM alembic_version'
    umask 077
+   stage stop api
    stage exec -T -u postgres db pg_dump -Fc -d aurajournal > /path/to/protected/backup.dump
    stage exec -T -u postgres db pg_restore --list < /path/to/protected/backup.dump
    ```
@@ -153,11 +177,27 @@ verification. Record the browser results separately from the automated checks.
    ```
 
    Clean up the scratch database after verification.
-2. Check out the desired commit, update `RELEASE_SHA`, validate and build both
-   images, and keep the previous tags. Stop the API before a schema upgrade.
-   Run the migration and check its revision. Apply explicit runtime grants
-   for any new tables introduced by that release. Start the new images with
-   `stage up -d --no-build --wait api web` and repeat verification.
+2. Check out the candidate commit in a clean checkout. Set `RELEASE_SHA` to
+   that exact SHA, keep the previous tags and host configuration, and build
+   both images. Builds and Caddy validation can run before the maintenance
+   window. Keep the API stopped during the backup and migration.
+
+   ```sh
+   stage --profile ops config --quiet
+   stage build api web
+   stage run --rm --no-deps web caddy validate --config /etc/caddy/Caddyfile
+   stage run --rm migrate
+   stage run --rm migrate python -m alembic current
+   stage exec -T -u postgres db psql -X -d aurajournal -f - < scripts/database-runtime-role.sql
+   stage up -d --no-build --wait api web
+   bash deploy/staging/check-https.sh "https://YOUR_STAGING_HOST"
+   ```
+
+   Check that Alembic reports the candidate's head (`0013` for this release).
+   From the host, confirm the runtime and migration URLs specify
+   `sslmode=verify-full`, use different roles, and point at the staged
+   database. Check secret-file permissions and key presence without printing the
+   env files or resolved Compose config. Verify the keys with the live smoke run.
 3. For rollback with a compatible schema, use the previous checkout and SHA,
    then start the previous tags with `stage up -d --no-build --wait api web`.
    If the schema is incompatible, stop serving traffic, preserve a new backup
@@ -169,6 +209,32 @@ verification. Record the browser results separately from the automated checks.
    the runtime grants from the previous checkout. This loses access in the
    restored release to writes made since the backup. Test the restored release
    before reopening it.
+
+Rehearse the previous images on scratch data before relying on a compatible
+rollback. Migration `0013` added title and category columns. Downgrading it
+would drop those values. If the old images require `0012`, restore the verified
+pre-upgrade backup and matching image files on scratch infrastructure first.
+After rehearsing rollback, redeploy the candidate and repeat the smoke checks.
+
+### Release record
+
+Enter the candidate SHA, shared HTTPS origin, previous image tags, previous and
+current Alembic revisions, UTC time, and operator. Record separate results for
+backup restore, clean redeploy, HTTPS and origin checks, browser flows, live
+providers, and provider-disabled cases. Record toggle states and pass/fail
+results only, with secrets kept on the host.
+
+The shared staging URL and SSH access are pending. Shared deployment, live
+provider checks, and the rollback rehearsal against the deployed images are
+pending that access.
+
+Local verification on 2026-12-11 passed 42 focused backend checks, including
+migration, smoke runner, and provider fallback, and 279 frontend tests. The
+build with live transcription disabled also passed. A separate loopback HTTPS
+run verified Secure cookies, denied foreign-origin preflight, and the disabled
+provider smoke before and after restarting FastAPI. A fictional journal seeded
+at revision `0012` survived migration `0013` and that restart. This workstation
+has no Compose provider, so the full Caddy and Compose rehearsal remains pending.
 
 ## Troubleshooting
 

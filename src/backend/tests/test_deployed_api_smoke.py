@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.models import JournalEntry, User, WeeklyReflection
 from app.services.deepgram import DeepgramStreamingClient
+from app.services.deepgram_recorded import DeepgramRecordedClient
 from test_api import application_for
 from test_deepgram_service import FakeConnector, FakeSocket
 from test_transcription import result
@@ -26,8 +27,10 @@ class ReflectionGenerator:
         }
 
 
-@pytest.mark.parametrize("scenario", ["normal", "reflection-unavailable", "unexpected-provider-failure"])
-def test_smoke_runner_against_real_routes_and_database(migrated_engine, scenario):
+@pytest.mark.parametrize("scenario", ["normal", "reflection-unavailable", "providers-disabled", "unexpected-provider-failure"])
+def test_smoke_runner_against_real_routes_and_database(migrated_engine, monkeypatch, scenario):
+    if scenario == "providers-disabled":
+        monkeypatch.setenv("REFLECTION_CHAT_ENABLED", "false")
     app = application_for(migrated_engine)
     if scenario == "normal":
         socket = FakeSocket(final_events=[result("I took a walk.", final=True), {"type": "Metadata"}])
@@ -35,6 +38,7 @@ def test_smoke_runner_against_real_routes_and_database(migrated_engine, scenario
         app.state.weekly_reflection_generator = ReflectionGenerator()
     else:
         app.state.weekly_reflection_generator = None
+        app.state.deepgram_recording_client = DeepgramRecordedClient(api_key="")
     with TestClient(app, headers={"Origin": "http://localhost:5173", "X-AuraJournal-CSRF": "1"}) as client:
         if scenario == "unexpected-provider-failure":
             app.state.weekly_reflection_generator = ReflectionGenerator()
