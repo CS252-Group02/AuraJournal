@@ -3,6 +3,7 @@
 import asyncio
 from contextlib import aclosing, suppress
 import json
+import logging
 from time import monotonic
 from uuid import uuid4
 
@@ -17,6 +18,7 @@ from app.services import DeepgramError, DeepgramInvalidAudioError, DeepgramTimeo
 from app.services.deepgram import SUPPORTED_MIME_TYPES
 
 router = APIRouter(prefix="/api/transcriptions", tags=["transcription"])
+logger = logging.getLogger(__name__)
 START_TIMEOUT = 60  # Allow time for the browser's microphone permission prompt.
 MAX_RECORDING_SECONDS = 300
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
@@ -27,6 +29,14 @@ AUTH_RECHECK_SECONDS = 30
 SEND_TIMEOUT = 5
 CLOSE_TIMEOUT = 2
 WEBM_SIGNATURE = b"\x1a\x45\xdf\xa3"
+
+
+def _log_failure(code):
+    safe_code = code if code in {
+        "invalid_request", "invalid_audio", "limit_exceeded", "auth_expired",
+        "timeout", "rate_limited", "invalid_response", "not_configured",
+    } else "unavailable"
+    logger.warning("Transcription failure transport=stream reason=%s", safe_code)
 
 
 class ProtocolError(DeepgramError):
@@ -178,6 +188,8 @@ async def _record(websocket, session_id, owner, token):
             async for event in events:
                 if event["type"] == "complete":
                     await _verify_owner(websocket, token, owner)
+                if event["type"] == "error":
+                    _log_failure(event["code"])
                 await _send(websocket, event)
                 if event["type"] == "error":
                     return _close_code(event["code"])
@@ -255,10 +267,12 @@ async def live_transcription(websocket: WebSocket):
     except WebSocketDisconnect:
         pass
     except DeepgramError as error:
+        _log_failure(error.code)
         code = _close_code(error.code)
         error_event = error.to_event(session_id)
     except SQLAlchemyError:
         code = 1011
+        logger.warning("Transcription failure transport=stream reason=database_unavailable")
         error_event = {"type": "error", "session_id": session_id,
                        "code": "database_unavailable", "message": "Session verification is unavailable."}
     finally:

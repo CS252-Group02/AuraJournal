@@ -98,12 +98,14 @@ def test_revisions_and_real_repetition_are_not_duplicated_or_lost(setup):
 @pytest.mark.parametrize("error,status", [(DeepgramConfigurationError, 503), (DeepgramUnavailableError, 503),
     (DeepgramInvalidAudioError, 422), (DeepgramInvalidResponseError, 502),
     (DeepgramTimeoutError, 504), (DeepgramRateLimitedError, 429)])
-def test_provider_errors_are_safe_and_never_retried(setup, error, status):
+def test_provider_errors_are_safe_and_never_retried(setup, error, status, caplog):
     setup.connector.error = error("secret-key private provider message")
     response = setup.client.post(PATH, content=AUDIO, headers=HEADERS)
     assert response.status_code == status
     assert "secret" not in response.text and "private provider" not in response.text
     assert len(setup.connector.calls) == 1
+    assert "Transcription failure transport=upload" in caplog.text
+    assert "secret-key" not in caplog.text and "private provider" not in caplog.text
 
 
 def test_byte_limit_is_checked_without_content_length_and_preserves_chunk_order(setup, monkeypatch):

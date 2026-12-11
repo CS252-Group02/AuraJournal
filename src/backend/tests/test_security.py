@@ -129,7 +129,7 @@ def test_ai_daily_quota_shared_by_endpoints_and_does_not_call_provider(applicati
             assert c.post(path, json=body).status_code == 429
 
 
-def test_ai_concurrency_guard_releases_after_request(application):
+def test_ai_concurrency_guard_releases_after_request(application, caplog):
     from sqlalchemy import text
     with client(application) as c:
         uid = register(c).json()["id"]
@@ -141,6 +141,8 @@ def test_ai_concurrency_guard_releases_after_request(application):
             assert c.post("/api/ai/suggest-title", json={"content": "test"}).status_code == 429
             held.rollback()
         assert c.post("/api/ai/suggest-title", json={"content": "test"}).status_code == 200
+        assert "AI concurrency rejected retry_after=5" in caplog.text
+        assert uid not in caplog.text
 
 
 def test_request_size_cap_including_streamed_body(application):

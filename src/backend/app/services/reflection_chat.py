@@ -328,16 +328,16 @@ class ReflectionChatAssistant:
             except (AIInvalidResponseError, AIServiceUnavailableError, AIServiceNotConfiguredError) as error:
                 cause = error.__cause__
                 status = getattr(cause, 'status_code', None)
-                logger.warning('Reflection provider failure step=%s model=%s status=%s reason=%s elapsed_ms=%d',
-                               step, model, status, type(error).__name__, (monotonic() - started) * 1000)
                 body = getattr(cause, 'body', None)
                 if isinstance(body, dict) and isinstance(body.get('error'), dict):
                     body = body['error']
                 invalid_json = status == 400 and isinstance(body, dict) and body.get('code') == 'json_validate_failed'
                 recoverable = (isinstance(error, AIInvalidResponseError) or isinstance(cause, APIConnectionError)
                                or invalid_json or isinstance(status, int) and 500 <= status <= 599)
-                if (isinstance(error, (AIRateLimitError, AIServiceNotConfiguredError))
-                        or not recoverable or attempt or not allow_retry):
+                will_retry = (recoverable and not attempt and allow_retry
+                              and not isinstance(error, (AIRateLimitError, AIServiceNotConfiguredError)))
+                logger.warning('Reflection recovery step=%s attempt=%d retry=%s', step, attempt + 1, will_retry)
+                if not will_retry:
                     if invalid_json:
                         raise AIInvalidResponseError('AI service returned invalid reflection JSON.') from None
                     raise

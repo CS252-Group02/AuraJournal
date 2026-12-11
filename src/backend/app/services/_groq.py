@@ -1,10 +1,13 @@
 from collections.abc import Sequence
+import logging
+from time import monotonic
 from typing import Literal, Protocol, TypedDict, TypeVar
 
 from groq import (
     APIConnectionError,
     APIResponseValidationError,
     APIStatusError,
+    APITimeoutError,
     AuthenticationError,
     Groq,
     PermissionDeniedError,
@@ -17,6 +20,7 @@ from app.schemas.ai import JournalTitleRequest
 
 
 ResponseModel = TypeVar("ResponseModel", bound=BaseModel)
+logger = logging.getLogger(__name__)
 
 
 class ChatHistoryMessage(TypedDict):
@@ -80,6 +84,32 @@ class _GroqJSONClient:
         self._model = model or groq_model()
 
     def generate(
+        self, text: str, *, system_prompt: str, response_model: type[ResponseModel],
+        max_completion_tokens: int = 300, json_schema: dict | None = None, timeout: float | None = None,
+        history: Sequence[ChatHistoryMessage] = (),
+    ) -> ResponseModel:
+        started = monotonic()
+        try:
+            return self._generate(text, system_prompt=system_prompt, response_model=response_model,
+                                  max_completion_tokens=max_completion_tokens, json_schema=json_schema,
+                                  timeout=timeout, history=history)
+        except (AIServiceNotConfiguredError, AIServiceUnavailableError, AIInvalidResponseError) as error:
+            reason = "unavailable"
+            if isinstance(error, AIServiceNotConfiguredError):
+                reason = "configuration"
+            elif isinstance(error, AIRateLimitError):
+                reason = "rate_limited"
+            elif isinstance(error, AIInvalidResponseError):
+                reason = "invalid_response"
+            elif isinstance(error.__cause__, APITimeoutError):
+                reason = "timeout"
+            status = getattr(error.__cause__, "status_code", None)
+            logger.warning("AI provider failure provider=groq operation=%s reason=%s status=%s elapsed_ms=%d",
+                           response_model.__name__, reason, status if isinstance(status, int) else None,
+                           (monotonic() - started) * 1000)
+            raise
+
+    def _generate(
         self, text: str, *, system_prompt: str, response_model: type[ResponseModel],
         max_completion_tokens: int = 300, json_schema: dict | None = None, timeout: float | None = None,
         history: Sequence[ChatHistoryMessage] = (),
