@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import JournalLink from '../journal/JournalLink.jsx';
 import { parseDateKey } from '../../lib/localDate.js';
-import { entryTitle } from '../journal/entryText.js';
+import { journalPresentation } from '../journal/entryText.js';
 import { createMemoriesLoader, createMemoryImageLoader } from './pixelMemoriesApi.js';
 import { generationLabel, mapPixelMemories, selectedMemory, weekDates, weekMemoryEnd } from './pixelMemoriesModel.js';
 import { api } from '../../lib/api.js';
 
-const titleOf = memory => entryTitle(memory.entry.content);
+const titleOf = memory => journalPresentation(memory.entry).title;
 const journalUrl = memory => `/journal/${memory.entry_id}`;
 const dateLabel = key => parseDateKey(key).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
