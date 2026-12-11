@@ -32,3 +32,12 @@ prevents cleanup, discard the disposable staging data after restoring service.
 Keep the exit status and step results for both runs with the deployed commit,
 environment, and timestamp. The runner prints step names and HTTP statuses. Both
 runs must exit zero to complete deployed verification.
+
+For the full disabled-provider rehearsal, also leave `DEEPGRAM_API_KEY` empty
+and set `REFLECTION_CHAT_ENABLED=false`. Run with
+`--scenario providers-disabled --audio /path/to/fictional-speech.webm`.
+Use `--ca-file` to trust the CA of an isolated HTTPS rehearsal. This scenario
+checks that the disabled chat and unavailable transcription return their
+expected errors while journal creation, search, calendar, export and deletion
+continue to work. See [shared staging](staging.md#verify-the-release) for the
+browser checks.

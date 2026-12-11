@@ -3,15 +3,17 @@
 set -euo pipefail
 export STAGING_CONFIG_DIR
 STAGING_CONFIG_DIR=$(mktemp -d)
-export RELEASE_SHA STAGING_HOST=localhost
+export RELEASE_SHA STAGING_HOST=localhost VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED=false
 RELEASE_SHA=$(git rev-parse HEAD)
-compose() { docker compose -f deploy/staging/compose.yaml "$@"; }
+compose() { docker compose -p "aurajournal-staging-ci-$$" -f deploy/staging/compose.yaml "$@"; }
 cleanup() {
   local status=$?
   if (( status != 0 )); then
     compose logs --no-color --tail=80 db api web || true
   fi
-  compose down --volumes
+  compose down --volumes || true
+  rm -rf -- "$STAGING_CONFIG_DIR"
+  return "$status"
 }
 trap cleanup EXIT
 
@@ -29,6 +31,7 @@ cd - >/dev/null
 
 printf '%s\n' 'ci-only-bootstrap-password' > "$STAGING_CONFIG_DIR/postgres-admin"
 printf '%s\n' 'DATABASE_URL=postgresql+psycopg://aurajournal_runtime:ci-only-runtime-password@db:5432/aurajournal?sslmode=verify-full&sslrootcert=/db-ca/ca.crt' > "$STAGING_CONFIG_DIR/api.env"
+printf '%s\n' 'REFLECTION_CHAT_ENABLED=false' 'GROQ_API_KEY=' 'DEEPGRAM_API_KEY=' >> "$STAGING_CONFIG_DIR/api.env"
 printf '%s\n' 'MIGRATION_DATABASE_URL=postgresql+psycopg://aurajournal_owner:ci-only-owner-password@db:5432/aurajournal?sslmode=verify-full&sslrootcert=/db-ca/ca.crt' > "$STAGING_CONFIG_DIR/migrate.env"
 chmod 600 "$STAGING_CONFIG_DIR/"{postgres-admin,api.env,migrate.env}
 
@@ -40,7 +43,25 @@ compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -d aurajournal <<'SQL'
 ALTER ROLE aurajournal_owner PASSWORD 'ci-only-owner-password';
 ALTER ROLE aurajournal_runtime PASSWORD 'ci-only-runtime-password';
 SQL
+compose run --rm migrate python -m alembic upgrade 0012
+compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -d aurajournal <<'SQL'
+INSERT INTO journal_entries (id, user_id, content, journal_date)
+SELECT '00000000-0000-4000-8000-000000000012', id, 'Fictional journal from before the upgrade.', '2024-02-29'
+FROM users WHERE email = 'development@aurajournal.local';
+SQL
+compose exec -T -u postgres db pg_dump -Fc -d aurajournal > "$STAGING_CONFIG_DIR/before-upgrade.dump"
+compose exec -T -u postgres db createdb -O aurajournal_owner aurajournal_restore_check
+compose exec -T -u postgres db pg_restore --single-transaction --exit-on-error \
+  -d aurajournal_restore_check < "$STAGING_CONFIG_DIR/before-upgrade.dump"
+db_value() {
+  compose exec -T -u postgres db psql -X -At -v ON_ERROR_STOP=1 -d "$1" -c "$2"
+}
+[[ $(db_value aurajournal_restore_check 'SELECT version_num FROM alembic_version') == 0012 ]]
+legacy_content="SELECT content FROM journal_entries WHERE id='00000000-0000-4000-8000-000000000012'"
+[[ $(db_value aurajournal_restore_check "$legacy_content") == 'Fictional journal from before the upgrade.' ]]
 compose run --rm migrate
+[[ $(db_value aurajournal 'SELECT version_num FROM alembic_version') == 0013 ]]
+[[ $(db_value aurajournal "$legacy_content") == 'Fictional journal from before the upgrade.' ]]
 compose exec -T -u postgres db psql -X -d aurajournal -f - < scripts/database-runtime-role.sql
 compose up -d --no-build --wait api web
 # Compose reports Caddy running before it has finished creating the local CA.
@@ -71,3 +92,19 @@ compose up -d --no-build --wait api web
 saved=$(request -b "$cookies" "https://localhost/api/entries/$entry_id")
 [[ $entry == "$saved" ]]
 printf '%s\n' 'HTTPS login and journal persistence after API restart passed.'
+
+# The disabled provider rejects the request before decoding WebM or making any paid call.
+printf '\x1a\x45\xdf\xa3' > "$STAGING_CONFIG_DIR/disabled-speech.webm"
+python scripts/smoke-api.py --api-url https://localhost --origin https://localhost \
+  --scenario providers-disabled --audio "$STAGING_CONFIG_DIR/disabled-speech.webm" \
+  --ca-file "$STAGING_CONFIG_DIR/caddy-ca.crt"
+
+# Reapply the release to the same volumes and confirm its data and HTTPS routing.
+compose run --rm migrate
+compose up -d --force-recreate --no-build --wait api web
+curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-max-time 15 \
+  --max-time 3 --cacert "$STAGING_CONFIG_DIR/caddy-ca.crt" https://localhost/ >/dev/null
+CURL_CA_BUNDLE="$STAGING_CONFIG_DIR/caddy-ca.crt" bash deploy/staging/check-https.sh https://localhost
+[[ $(db_value aurajournal 'SELECT version_num FROM alembic_version') == 0013 ]]
+[[ $(request -b "$cookies" "https://localhost/api/entries/$entry_id") == "$entry" ]]
+printf '%s\n' 'Verified pre-upgrade backup restore, upgrade to 0013, and clean service redeploy.'
