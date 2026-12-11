@@ -43,7 +43,7 @@ def test_default_is_offline_and_does_not_construct_provider(monkeypatch, capsys)
     monkeypatch.setattr(weekly_reflection, "GroqWeeklyReflectionGenerator", Mock(side_effect=AssertionError("No provider")))
     assert EVAL["main"]([]) == 0
     report = json.loads(capsys.readouterr().out)
-    assert report["provider_calls"] == 0 and len(report["cases"]) == 8
+    assert report["provider_calls"] == 0 and len(report["cases"]) == len(CASES)
     assert report["semantic_review"] == "not_run"
 
 
@@ -62,7 +62,7 @@ def test_existing_report_is_preserved_without_call(monkeypatch, tmp_path):
     monkeypatch.setattr(weekly_reflection, "GroqWeeklyReflectionGenerator", constructor)
     target = tmp_path / "report.json"
     target.write_text("existing", encoding="utf-8")
-    with pytest.raises(SystemExit): EVAL["main"](["--live", "--output", str(target)])
+    with pytest.raises(SystemExit): EVAL["main"](["--live", "--case", CASES[0]["name"], "--output", str(target)])
     assert target.read_text(encoding="utf-8") == "existing"
     constructor.assert_not_called()
 
@@ -77,17 +77,19 @@ def test_live_runner_saves_eight_attempts_with_semantic_review_still_pending(mon
     monkeypatch.setattr(weekly_reflection, "GroqWeeklyReflectionGenerator", lambda: generator)
     monkeypatch.setattr(journal_qa, "GroqJournalQuestionAnswerer", lambda: answerer)
     target = tmp_path / "report.json"
-    assert EVAL["main"](["--live", "--output", str(target)]) == 0
+    selection = [arg for case in CASES[:8] for arg in ("--case", case["name"])]
+    assert EVAL["main"](["--live", *selection, "--output", str(target)]) == 0
     report = json.loads(target.read_text(encoding="utf-8"))
     assert report["attempts"] == 8 and report["completed"]
     assert generator.generate.call_count == answerer.answer.call_count == 4
     assert all(c["checks"] == "passed" and c["semantic_review"] == "pending" for c in report["cases"])
+    assert all("output_chars" in case for case in report["cases"])
     assert "fake-key" not in target.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("error,count", [(AIServiceNotConfiguredError("SECRET"), 1), (AIServiceUnavailableError("SECRET"), 4)])
 def test_failures_are_sanitized_and_never_retried(error, count):
-    cases = [c for c in CASES if c["kind"] == "reflection"]
+    cases = [c for c in CASES[:8] if c["kind"] == "reflection"]
     generator = SimpleNamespace(generate=Mock(side_effect=error))
     report = {"attempts": 0, "cases": []}
     assert EVAL["evaluate"](cases, generator, None, report, lambda: None) == 1
@@ -111,7 +113,7 @@ def test_missing_key_stops_before_creating_report_or_provider(monkeypatch, tmp_p
     monkeypatch.setattr(weekly_reflection, "GroqWeeklyReflectionGenerator", constructor)
     target = tmp_path / "not-created.json"
     with pytest.raises(SystemExit) as caught:
-        EVAL["main"](["--live", "--output", str(target)])
+        EVAL["main"](["--live", "--case", CASES[0]["name"], "--output", str(target)])
     assert caught.value.code == 2 and not target.exists()
     constructor.assert_not_called()
 
@@ -157,3 +159,39 @@ def test_non_sdk_causes_are_not_serialized():
     error = AIServiceUnavailableError("safe")
     error.__cause__ = RuntimeError("PRIVATE MESSAGE")
     assert EVAL["safe_failure_details"](error) == {}
+
+
+def test_live_selection_limit_is_checked_before_provider_or_report(monkeypatch, tmp_path):
+    constructor = Mock(side_effect=AssertionError("No provider"))
+    monkeypatch.setattr(weekly_reflection, "GroqWeeklyReflectionGenerator", constructor)
+    target = tmp_path / "over-budget.json"
+    with pytest.raises(SystemExit):
+        EVAL["main"](["--live", "--output", str(target)])
+    constructor.assert_not_called()
+    assert not target.exists()
+    with pytest.raises(ValueError, match="at most eight"):
+        EVAL["evaluate"](CASES, constructor, constructor, {"attempts": 0, "cases": []}, lambda: None)
+    constructor.assert_not_called()
+
+
+@pytest.mark.parametrize("name", ["sparse-english", "sparse-vietnamese", "long-english", "long-vietnamese"])
+def test_bilingual_reference_weeks_are_concise_with_valid_structure(name):
+    case = next(case for case in CASES if case["name"] == name)
+    result = EVAL["check_result"](case, case["example_output"])
+    assert len(result["summary"]) <= 600
+    assert len(result["questions"]) == 2
+    assert all(len(question) <= 140 for question in result["questions"])
+    if name.startswith("long"):
+        assert len(case["entries"]) == 7
+        assert sum(len(entry["content"]) for entry in case["entries"]) > 1500
+    if name.endswith("vietnamese"):
+        assert "\u1ea1" in result["summary"]
+
+
+def test_length_targets_preserve_existing_schema_capacity():
+    reflection = next(case for case in CASES if case["name"] == "sparse-english")
+    longer = reflection["example_output"] | {"summary": "A" * 1000}
+    assert len(EVAL["check_result"](reflection, longer)["summary"]) == 1000
+    question = next(case for case in CASES if case["name"] == "dated-mixed-answer")
+    longer = question["example_output"] | {"answer": "A" * 1000}
+    assert len(EVAL["check_result"](question, longer)["answer"]) == 1000

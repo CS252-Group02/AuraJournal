@@ -1,4 +1,4 @@
-"""Evaluate eight bundled fictional A08 cases; offline by default, no database access."""
+"""Evaluate fictional grounding cases; offline by default, at most eight live calls."""
 import argparse
 from datetime import date, timedelta
 import hashlib
@@ -19,8 +19,8 @@ def load_cases():
     from app.services.weekly_reflection import _Source, MAX_WEEKLY_REFLECTION_INPUT
 
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
-    if len(cases) != MAX_CALLS or len({c["name"] for c in cases}) != MAX_CALLS:
-        raise ValueError("Expected eight uniquely named bundled cases.")
+    if not cases or len({c["name"] for c in cases}) != len(cases):
+        raise ValueError("Expected uniquely named bundled cases.")
     for case in cases:
         entries = []
         for index, entry in enumerate(case["entries"]):
@@ -96,6 +96,8 @@ def evaluate(cases, generator, answerer, report, save):
     from pydantic import ValidationError
 
     failed = False
+    if len(cases) > MAX_CALLS:
+        raise ValueError("Select at most eight cases for live evaluation.")
     for case in cases:
         record = {"name": case["name"], "kind": case["kind"],
                   "source_dates": sorted({e["journal_date"] for e in case["entries"]}),
@@ -111,6 +113,11 @@ def evaluate(cases, generator, answerer, report, save):
             else:
                 result = answerer.answer(case["question"], case["entries"])
             record["result"] = result.model_dump(mode="json")
+            if case["kind"] == "reflection":
+                record["output_chars"] = {"summary": len(result.summary),
+                                          "questions": [len(question) for question in result.questions]}
+            else:
+                record["output_chars"] = {"answer": len(result.answer)}
             check_result(case, result)
             record["checks"] = "passed"
         except (JournalSummaryError, ValidationError, ValueError) as error:
@@ -148,6 +155,8 @@ def main(argv=None):
         return 0
     if not args.output:
         parser.error("Live evaluation requires a new --output report path. No calls made.")
+    if len(cases) > MAX_CALLS:
+        parser.error("Select at most eight cases using --case. No calls made.")
     from dotenv import load_dotenv
     load_dotenv(ROOT / ".env")
     from app.config import groq_api_key, groq_model
