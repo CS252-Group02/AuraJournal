@@ -3,6 +3,7 @@ import test from 'node:test';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { createServer } from 'vite';
 import { launchBrowser } from './helpers/browser.js';
 
@@ -20,6 +21,11 @@ function installFixture() {
     if (path === '/api/auth/me') return localStorage.getItem('editor-test-logout') ? json({}, 401) : json(user);
     if (path === '/api/auth/login') { localStorage.removeItem('editor-test-logout'); return json(user); }
     if (path === '/api/auth/logout') { localStorage.setItem('editor-test-logout', '1'); return json({}); }
+    if (path === '/api/ai/suggest-title') {
+      if (fixture.titleMode === 'hold') await new Promise(resolve => { fixture.releaseTitle = resolve; });
+      if (fixture.titleMode === '503') return json({}, 503);
+      return json({ suggested_title: fixture.suggestedTitle || 'An afternoon journal' });
+    }
     const entriesKey = 'editor-test-entries-' + userId;
     const entries = () => JSON.parse(localStorage.getItem(entriesKey) || '[]');
     if (path === '/api/entries' && method === 'GET') return json(entries());
@@ -40,6 +46,7 @@ function installFixture() {
   };
 }
 
+const screenshotDirectory = resolve(tmpdir(), 'aurajournal-editor-checks');
 const binary = process.env.BROWSER_BIN || ['/usr/bin/chromium', '/usr/bin/google-chrome', '/opt/brave.com/brave/brave'].find(existsSync);
 test('journal creation, draft protection and save recovery work in Chromium', { skip: !binary && 'Set BROWSER_BIN', timeout: 180000 }, async context => {
   const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'), logLevel: 'error',
@@ -116,6 +123,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     assert.equal(await posts(), 1);
     assert.equal(await evaluate("document.querySelector('.entry-text').textContent.length"), 5000);
     assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'A long journal');
+    assert.equal(await evaluate("__editor.requests.some(row=>row.path==='/api/ai/suggest-title')"), false);
     assert.match(await evaluate("document.querySelector('.entry-about').textContent"), /Personal/);
     assert.equal(await evaluate("Object.keys(sessionStorage).filter(key=>key.startsWith('aurajournal:journal-draft:')).length"), 0);
     await click('.sidebar-link[href="/history"]'); await wait("document.querySelector('.history-grid')");
@@ -260,8 +268,32 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await browser.call('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   });
 
+  await context.test('automatic titles keep failed drafts and save the generated title after an explicit retry', async () => {
+    await navigate('/journal/new');
+    await evaluate("sessionStorage.clear();localStorage.removeItem('editor-test-logout')");
+    await navigate('/journal/new');
+    await fill('#journal-content', 'Mình đọc sách ở thư viện sau giờ học.');
+    assert.equal(await evaluate("document.querySelector('#journal-title').placeholder"), 'Leave blank for an AI title');
+    assert.match(await evaluate("document.querySelector('#journal-title-hint').textContent"), /Groq/);
+    await evaluate("__editor.titleMode='503'"); await submit();
+    await wait("document.querySelector('.journal-editor .aj-error[role=alert]')");
+    assert.equal(await posts(), 0);
+    assert.equal(await evaluate("document.querySelector('#journal-title').readOnly"), false);
+    assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Mình đọc sách ở thư viện sau giờ học.');
+    await evaluate("__editor.titleMode='hold';__editor.suggestedTitle='Đọc sách sau giờ học'");
+    await submit(); await wait('__editor.releaseTitle');
+    assert.equal(await evaluate("document.querySelector('#journal-content').readOnly"), true);
+    assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').textContent"), 'Generating title…');
+    await evaluate("document.querySelector('.journal-editor').requestSubmit()");
+    assert.equal(await posts(), 0);
+    assert.equal(await evaluate("__editor.requests.filter(row=>row.path==='/api/ai/suggest-title').length"), 2);
+    await evaluate('__editor.releaseTitle()'); await wait("document.querySelector('.entry-paper')");
+    assert.equal(await posts(), 1);
+    assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'Đọc sách sau giờ học');
+  });
+
   await context.test('desktop and mobile layouts work in both themes with visible focus and an accessible chooser', async () => {
-    await navigate('/journal/new'); await mkdir('/tmp/aurajournal-editor-checks', { recursive: true });
+    await navigate('/journal/new'); await mkdir(screenshotDirectory, { recursive: true });
     for (const width of [1440, 390, 320]) {
       await browser.call('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 768 });
       for (const theme of ['light', 'dark']) {
@@ -270,7 +302,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
         await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', modifiers: 8 });
         assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true);
         assert.ok(await evaluate("getComputedStyle(document.querySelector('#journal-content')).outlineStyle!=='none'"));
-        await browser.screenshot(`/tmp/aurajournal-editor-checks/editor-${width}-${theme}.png`);
+        await browser.screenshot(resolve(screenshotDirectory, `editor-${width}-${theme}.png`));
       }
       if (width < 768) {
         await click('.shell-mobile-toggle'); await wait("document.querySelector('.is-drawer')");

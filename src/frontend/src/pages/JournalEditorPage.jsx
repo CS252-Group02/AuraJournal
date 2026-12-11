@@ -23,7 +23,7 @@ function EditorContent({ userId, draftId, initialValue }) {
     <JournalEditor value={draft.draft} onChange={change} onSubmit={save.save} onDiscard={discard}
       status={save.status === 'idle' && draft.hasWork ? 'dirty' : save.status} errors={save.errors}
       message={message} storageStatus={draft.storageStatus} recovery={draft.recovery}
-      onAcknowledgeUncertain={save.acknowledgeUncertain} />
+      onAcknowledgeUncertain={save.acknowledgeUncertain} automaticTitle progressMessage={save.progressMessage} />
   </div></main>;
 }
 
