@@ -114,7 +114,7 @@ test('Home welcomes the real account, links to existing routes, and shows three 
   for (const route of ['/record', '/dashboard', '/history', '/journal/newest', '/journal/second', '/journal/third']) {
     assert.ok(html.includes(`href="${route}"`), route);
   }
-  assert.doesNotMatch(html.slice(html.indexOf('class="home-recent"')), /href="\/journal\/fourth"/);
+  assert.doesNotMatch(html.slice(html.indexOf('class="home-recent"'), html.indexOf('class="home-calendar"')), /href="\/journal\/fourth"/);
   assert.match(html, /journal@example.test/);
   assert.match(html, /Your account/);
   assert.match(html, /class="account-trigger"[^>]*aria-label="Your account"/);
@@ -131,7 +131,8 @@ test('empty Home encourages a first entry without invented activity or streaks',
   setup();
   const html = render(Home);
   assert.match(html, /No journals yet/);
-  assert.match(html, /View all entries/);
+  assert.match(html, /Your story starts here/);
+  assert.doesNotMatch(html, /class="home-calendar"|class="home-recent"/);
   assert.doesNotMatch(html, /-day streak|has-entries/);
 });
 

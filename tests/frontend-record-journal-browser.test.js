@@ -270,7 +270,7 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
 
   await context.test('capture and review links, browser Back/Forward and account departures confirm once', async () => {
     await fresh({}); await navigate('/', '.home-page');
-    await click('.home-record-link'); await click('.journal-method-dialog[open] a[href="/record"]');
+    await click('.home-record-link');
     await wait("document.querySelector('.record-page')"); await start();
     let before = dialogs.length; await evaluate('history.back();new Promise(resolve=>setTimeout(resolve,100))');
     assert.equal(dialogs.length, before + 1); assert.equal(await evaluate('location.pathname'), '/record');

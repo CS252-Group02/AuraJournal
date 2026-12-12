@@ -112,9 +112,9 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     assert.equal(await evaluate("document.querySelector('.sidebar-link[aria-current=page]').getAttribute('href')"), '/reflection');
     assert.equal(await evaluate("document.querySelector('.sidebar-link[href=\"/memories\"]')"), null);
     assert.equal(await evaluate("document.querySelector('.floating-record').getAttribute('aria-label')"), 'New Journal');
-    await click('.floating-record');
-    assert.equal(await evaluate("document.querySelector('.journal-method-dialog[open] a[href=\"/record\"]').textContent").then(text=>text.includes('Record a journal')), true);
-    await click('.journal-method-dialog[open] button');
+    await click('.journal-create--floating .journal-method-toggle');
+    assert.equal(await evaluate("document.querySelector('.journal-method-popover:popover-open a[href=\"/record\"]').textContent").then(text=>text.includes('Record a journal')), true);
+    await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
     assert.equal(await evaluate("document.querySelectorAll('.pixel-memory-day').length"), 7);
     assert.equal(await evaluate("document.querySelectorAll('.pixel-generate-button').length"), 0);
     assert.ok(!await evaluate("Array.from(document.querySelectorAll('.pixel-memories button')).some(button=>/Generate|Retry generation/.test(button.textContent))"));

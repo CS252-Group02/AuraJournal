@@ -12,6 +12,9 @@ import { dailyReflection } from '../features/journal/homeContent.js';
 import AccountMenu from '../components/layout/AccountMenu.jsx';
 import NewJournalButton from '../features/journal/NewJournalButton.jsx';
 import { usePreferences } from '../features/settings/usePreferences.js';
+import NavigationIcon from '../components/layout/NavigationIcon.jsx';
+import ResumeJournalDrafts from '../features/journal/ResumeJournalDrafts.jsx';
+import { useRecoverableDrafts } from '../features/journal/useRecoverableDrafts.js';
 
 function Companion() {
   return <aside className="home-companion" aria-label="A gentle reminder">
@@ -22,6 +25,8 @@ function Companion() {
 }
 
 function HomeContent() {
+  const { user } = useAuth();
+  const drafts = useRecoverableDrafts(user.id);
   const { entries, status, error, reload } = useJournalEntries();
   const { todayKey, timezone } = useLocalDay();
   const today = parseDateKey(todayKey);
@@ -44,32 +49,37 @@ function HomeContent() {
             <span className="home-date-month">{today.toLocaleDateString(undefined, { month: 'long' })}</span>
           </time>
         </div>
-        {preferences.showQuote && <div className="home-quote"><p className="aj-kicker">Quote of the day</p><blockquote>“{dailyReflection(todayKey)}”</blockquote></div>}
+        {preferences.showQuote ? <div className="home-quote"><p className="aj-kicker">Quote of the day</p><blockquote>“{dailyReflection(todayKey)}”</blockquote></div>
+          : <p className="home-greeting">A little space for your day.</p>}
         <div className="home-start">
-          <NewJournalButton className="home-record-link">
-            <span className="home-record-halo" aria-hidden="true"><span className="home-record-circle"><span /></span></span>
+          <NewJournalButton variant="today" className="home-record-link">
+            <span className="home-record-halo" aria-hidden="true"><span className="home-record-circle"><NavigationIcon name={preferences.startWith === 'writing' ? 'history' : 'microphone'} /></span></span>
             <span className="home-record-label">New Journal</span>
           </NewJournalButton>
+          <p>{ready && (byDay.get(todayKey)?.length || 0) > 0 ? 'There’s room for another moment today.' : 'Speak freely, or start with a few words.'}</p>
         </div>
         <Companion />
       </section>
 
+      <ResumeJournalDrafts drafts={drafts} />
+
       <section className="home-journey" aria-labelledby="home-journey-heading">
-        <div className="home-journey-heading"><h2 id="home-journey-heading" className="visually-hidden">Your journals</h2>
-          {ready && preferences.showStreak && <p className="home-streak">{streak.count > 0 ? `${streak.count}-day streak` : ''}</p>}
-        </div>
+        <h2 id="home-journey-heading" className="visually-hidden">Your journals</h2>
         {status === 'error' && <StatePanel title="Your journals are taking a little longer" tone="error" role="alert"
           action={<button className="aj-btn" type="button" onClick={reload}>Try again</button>}>{error}</StatePanel>}
         {status === 'loading' && <p className="home-loading" role="status">Gathering your moments…</p>}
-        <div className="home-activity">
-          <CalendarPreview todayKey={todayKey} byDay={byDay} status={status} />
+        {ready && entries.length === 0 ? <div className="home-empty">
+          <h2>Your story starts here</h2>
+          <p>{drafts.length ? 'No saved journals yet. Continue an unfinished page, or begin a new one above.' : 'No journals yet. A thought, a small moment, a few spoken words—your first page can be simple.'}</p>
+        </div> : <div className="home-activity">
           <section className="home-recent" aria-labelledby="home-recent-heading" aria-busy={status === 'loading'}>
             <div className="home-section-head"><h2 id="home-recent-heading">Recent pages</h2><Link to="/history">View all entries <span aria-hidden="true">↗</span></Link></div>
             {ready && entries.length > 0 && <ul>{entries.slice(0, 3).map(entry => <li key={entry.id}><JournalCard entry={entry} /></li>)}</ul>}
-            {ready && entries.length === 0 && <div className="home-empty"><span aria-hidden="true">✦</span><p>No journals yet.</p><NewJournalButton className="home-text-button" /></div>}
-            {!ready && <p className="home-recent-placeholder">{status === 'loading' ? 'Loading…' : 'Could not load your journals.'}</p>}
+            {!ready && <p className="home-recent-placeholder">{status === 'loading' ? 'Your recent pages will appear here.' : 'Your saved pages will appear here when the connection returns.'}</p>}
           </section>
-        </div>
+          <CalendarPreview todayKey={todayKey} byDay={byDay} status={status} />
+        </div>}
+        {ready && preferences.showStreak && streak.count > 0 && <p className="home-streak">{streak.count}-day streak</p>}
         {ready && invalidCount > 0 && <p className="home-calendar-note">Some entry dates are unavailable. You can still find those journals in <Link to="/history">Journal</Link>.</p>}
       </section>
     </main>

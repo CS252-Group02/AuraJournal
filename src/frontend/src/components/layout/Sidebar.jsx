@@ -20,7 +20,7 @@ export default function Sidebar({ drawer = false, onClose, onNavigate, expanded:
   return <aside className={`app-sidebar${drawer ? ' is-drawer' : ''}`} data-expanded={expanded}>
     <div className="sidebar-brand"><span aria-hidden="true">✦</span><span className="sidebar-label">AuraJournal</span></div>
     {drawer && <button type="button" className="sidebar-close" onClick={onClose} aria-label="Close navigation"><NavigationIcon name="close" /></button>}
-    <NewJournalButton className={`sidebar-link sidebar-create${active === 'creation' ? ' is-active' : ''}`}
+    <NewJournalButton variant="sidebar" className={`sidebar-link sidebar-create${active === 'creation' ? ' is-active' : ''}`}
       title="New Journal" aria-current={active === 'creation' ? 'page' : undefined} onNavigate={onNavigate}>
       <NavigationIcon name="new" /><span className="sidebar-label">New Journal</span>
     </NewJournalButton>
