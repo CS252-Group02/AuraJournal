@@ -73,23 +73,23 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
   const posts = () => evaluate("__editor.requests.filter(r=>r.path==='/api/entries'&&r.method==='POST').length");
   const discard = async () => { accept = true; await click('.journal-editor-actions button[type=button]'); await wait("location.pathname==='/'"); accept = false; };
   const start = async () => {
-    await click('.home-record-link'); await wait("document.querySelector('.journal-method-dialog[open]')");
-    await click('.journal-method-dialog[open] a[href="/journal/new"]'); await wait("document.querySelector('.journal-editor')");
+    await click('.home-start .journal-method-toggle'); await wait("document.querySelector('.journal-method-popover:popover-open')");
+    await click('.journal-method-popover:popover-open a[href="/journal/new"]'); await wait("document.querySelector('.journal-editor')");
   };
 
   await context.test('Today and floating creation controls offer both methods and honor the saved preference', async () => {
-    await navigate('/', '.home-page'); await click('.home-record-link');
-    assert.equal(await evaluate("document.querySelector('.journal-method-dialog[open] a').getAttribute('href')"), '/record');
-    await click('.journal-method-dialog[open] a[href="/journal/new"]');
+    await navigate('/', '.home-page'); await click('.home-start .journal-method-toggle');
+    assert.equal(await evaluate("document.querySelector('.journal-method-popover:popover-open a').getAttribute('href')"), '/record');
+    await click('.journal-method-popover:popover-open a[href="/journal/new"]');
     await wait("document.querySelector('#journal-content')");
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), '');
     assert.equal(await evaluate("!document.querySelector('#journal-title').readOnly && !document.querySelector('#journal-category').disabled"), true);
     assert.equal(await evaluate("document.querySelector('[aria-current=page]').getAttribute('aria-label')"), 'New Journal');
     assert.equal(await evaluate("document.querySelector('.floating-record')"), null);
     await evaluate("localStorage.setItem('aurajournal-preferences',JSON.stringify({startWith:'writing'}))");
-    await navigate('/history', '.history-page'); await click('.floating-record');
-    assert.equal(await evaluate("document.querySelector('.journal-method-dialog[open] a').getAttribute('href')"), '/journal/new');
-    await click('.journal-method-dialog[open] a[href="/record"]'); await wait("document.querySelector('.record-page')");
+    await navigate('/history', '.history-page'); await click('.journal-create--floating .journal-method-toggle');
+    assert.equal(await evaluate("document.querySelector('.journal-method-popover:popover-open a').getAttribute('href')"), '/journal/new');
+    await click('.journal-method-popover:popover-open a[href="/record"]'); await wait("document.querySelector('.record-page')");
     assert.equal(await evaluate("document.querySelector('.app-shell-record')!==null"), true);
     assert.equal(await evaluate("document.querySelector('.record-page').dataset.recordPhase"), 'ready');
   });
@@ -274,12 +274,12 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
       }
       if (width < 768) {
         await click('.shell-mobile-toggle'); await wait("document.querySelector('.is-drawer')");
-        await click('.is-drawer button[aria-label="New Journal"]');
-        await wait("document.querySelector('.journal-method-dialog[open]')");
+        await click('.is-drawer .journal-method-toggle');
+        await wait("document.querySelector('.journal-method-popover:popover-open')");
         assert.equal(await evaluate("document.activeElement.textContent.includes('Write a journal')"), true);
         await browser.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-        await wait("!document.querySelector('.journal-method-dialog[open]')");
+        await wait("!document.querySelector('.journal-method-popover:popover-open')");
         await browser.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
       }

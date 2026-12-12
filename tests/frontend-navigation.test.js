@@ -86,14 +86,16 @@ test('drawer has readable labels and a keyboard-accessible close control', async
   assert.doesNotMatch(html, /Expand navigation/);
 });
 
-test('floating control opens the shared journal method chooser without starting a microphone', async () => {
+test('floating control links directly to the preferred method and exposes the shared chooser', async () => {
   const { Floating } = await components;
   const html = render(Floating);
   assert.match(html, /aria-label="New Journal"/);
   assert.match(html, /aria-haspopup="dialog"/);
   assert.match(html, /href="\/journal\/new"/);
   assert.match(html, /href="\/record"/);
-  assert.equal((html.match(/<a /g) || []).length, 2);
+  assert.equal((html.match(/<a /g) || []).length, 3);
+  assert.match(html, /class="floating-record"[^>]*href="\/record"/);
+  assert.match(html, /aria-label="Choose journaling method"/);
   assert.doesNotMatch(html, /<audio|<textarea/);
 });
 
