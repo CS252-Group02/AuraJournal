@@ -47,22 +47,26 @@ html:has(.app-shell) { scrollbar-gutter: stable; scroll-padding-bottom: 110px; }
 .app-sidebar.is-drawer .sidebar-brand .sidebar-label { font-size: 22px; }
 .app-sidebar.is-drawer nav { margin-top: 18px; }
 .shell-mobile-toggle { position: absolute; z-index: 20; top: max(12px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); width: 44px; height: 44px; padding: 10px; background: var(--aj-soft); color: var(--aj-accent); border-radius: 4px; }
-.floating-record {
+.journal-create--floating {
   position: fixed; z-index: 15; right: max(28px, env(safe-area-inset-right, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px));
-  display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%;
+  display: flex; align-items: center; gap: 8px;
+}
+.floating-record {
+  display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; text-decoration: none;
   background: var(--aj-accent); color: var(--aj-on-accent); box-shadow: 0 4px 16px color-mix(in srgb, var(--aj-shadow) 12%, transparent);
   transition: background-color 160ms ease-out, transform 160ms ease-out;
 }
 .floating-record svg { width: 26px; height: 26px; }
 .floating-record:hover { background: var(--aj-accent-strong); transform: translateY(-2px); }
 .floating-record:active { transform: translateY(0); }
-body:has(dialog[open]) .floating-record { visibility: hidden; }
+body:has(dialog[open]) .journal-create--floating { visibility: hidden; }
 .app-shell :is(.sidebar-link, .sidebar-pin, .sidebar-close, .shell-mobile-toggle, .floating-record):focus-visible { outline: 3px solid var(--aj-focus); outline-offset: 4px; }
 .floating-record:focus-visible { outline-offset: 5px; }
 @media (max-width: 767px) {
   .shell-content { padding-left: 0; padding-top: calc(64px + env(safe-area-inset-top, 0px)); }
   .app-shell-record .shell-content { padding: 0; }
-  .floating-record { width: 56px; height: 56px; right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .journal-create--floating { right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .floating-record { width: 56px; height: 56px; }
   .shell-skip { left: 72px; }
 }
 @media (max-height: 540px) {
@@ -77,19 +81,25 @@ body:has(dialog[open]) .floating-record { visibility: hidden; }
   .floating-record:hover { transform: none; }
 }
 
-/* The same journal method chooser serves Today, the rail and floating control. */
-.journal-method-dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100svh - 32px); padding: 28px; border: 1px solid var(--aj-line); border-radius: 6px; background: var(--aj-surface); color: var(--aj-ink); font-family: var(--aj-sans); box-shadow: 0 20px 50px color-mix(in srgb, var(--aj-shadow) 22%, transparent); }
-.journal-method-dialog::backdrop { background: color-mix(in srgb, var(--aj-shadow) 35%, transparent); }
-.journal-method-dialog h2 { margin: 0 0 24px; font: 600 1.5rem/1.3 var(--aj-sans); }
-.journal-methods { display: grid; gap: 12px; margin-bottom: 20px; }
-.journal-methods .aj-btn { min-height: 52px; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--aj-on-accent); }
-.journal-methods .aj-btn-outline { color: var(--aj-ink); background: var(--aj-surface); border-color: var(--aj-line); }
-.journal-method-default { font-size: .7rem; font-weight: 400; }
-.journal-method-dialog :is(a, button):focus-visible { outline: 3px solid var(--aj-focus); outline-offset: 3px; }
-.app-sidebar button.sidebar-link { width: 100%; background: transparent; font: inherit; text-align: left; }
-.app-sidebar button.sidebar-link.is-active { background: var(--aj-soft); }
-.home-page button.home-record-link { padding: 0; background: transparent; color: inherit; font: inherit; }
-
+/* One split action, adapted to each existing creation entry point. */
+.journal-create { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.journal-method-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; min-width: 44px; min-height: 44px; padding: 10px; background: var(--aj-soft); color: var(--aj-accent-strong); border-radius: 4px; font: inherit; }
+.journal-method-toggle svg { width: 18px; height: 18px; transform: rotate(90deg); }
+.journal-method-toggle:hover { background: var(--aj-hover); }
+.journal-create :is(a, button):focus-visible { outline: 2px solid var(--aj-focus); outline-offset: 3px; }
+.journal-method-popover { transition: none; position: fixed; inset: auto; margin: 0; padding: 6px; width: min(310px, calc(100vw - 16px)); max-height: calc(100svh - 16px); overflow-y: auto; border: 1px solid var(--aj-line); border-radius: 6px; background: var(--aj-surface); color: var(--aj-ink); box-shadow: 0 6px 20px color-mix(in srgb, var(--aj-shadow) 12%, transparent); font: 400 14px/1.5 var(--aj-sans); text-align: left; }
+.journal-method-popover a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px; border-radius: 3px; color: inherit; text-decoration: none; }
+.journal-method-popover a:hover { background: var(--aj-soft); }
+.journal-method-popover svg { flex: 0 0 22px; }
+.journal-method-popover small { margin-left: auto; color: var(--aj-muted); font-size: 11px; }
+.journal-create--today { flex-direction: column; gap: 8px; }
+.journal-create--today .journal-method-toggle { background: transparent; font-size: 12px; }
+.journal-create--today .journal-method-toggle:hover { background: var(--aj-soft); }
+.journal-create--floating .journal-method-toggle { border: 1px solid var(--aj-line); border-radius: 50%; width: 44px; height: 44px; background: var(--aj-surface); }
+.journal-create--sidebar { flex-shrink: 0; margin-top: 18px; flex-direction: column; align-items: stretch; }
+.journal-create--sidebar .journal-method-toggle { background: transparent; }
+.app-sidebar[data-expanded="true"] .journal-create--sidebar { flex-direction: row; gap: 4px; }
+.app-sidebar[data-expanded="true"] .sidebar-create { flex: 1; gap: 10px; padding-inline: 8px; }
 /* All destinations remain available in the rail and drawer without hover. */
 .app-sidebar nav ul ul { gap: 2px; margin: 2px 0 6px; }
 .sidebar-link.is-parent-active { color: var(--aj-accent-strong); box-shadow: inset 3px 0 var(--aj-accent); }
@@ -98,8 +108,8 @@ body:has(dialog[open]) .floating-record { visibility: hidden; }
 .app-sidebar[data-expanded="true"] .sidebar-nested .sidebar-label { font-size: 12px; }
 .sidebar-utilities { margin-top: auto; padding-top: 12px; }
 .app-sidebar .sidebar-pin { margin-top: 4px; flex-shrink: 0; }
-.app-sidebar button.sidebar-create { flex-shrink: 0; margin-top: 18px; background: var(--aj-accent); color: var(--aj-on-accent); }
-.app-sidebar button.sidebar-create .sidebar-label { color: inherit; }
-.app-sidebar button.sidebar-create:hover, .app-sidebar button.sidebar-create.is-active { background: var(--aj-accent-strong); }
+.app-sidebar .sidebar-create { flex-shrink: 0; background: var(--aj-accent); color: var(--aj-on-accent); }
+.app-sidebar .sidebar-create .sidebar-label { color: inherit; }
+.app-sidebar .sidebar-create:hover, .app-sidebar .sidebar-create.is-active { background: var(--aj-accent-strong); }
 .record-header > .account-menu { margin-left: auto; }
 .home-page .home-header { display: flex; justify-content: flex-end; }
