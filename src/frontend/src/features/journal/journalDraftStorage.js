@@ -3,6 +3,14 @@ import { createJournalDraft, journalSnapshot } from './journalValidation.js';
 export const JOURNAL_DRAFT_PREFIX = 'aurajournal:journal-draft:v1:';
 export const JOURNAL_DRAFT_RETENTION = 24 * 60 * 60 * 1000;
 
+// Invalidation only: draft content stays in the existing tab-scoped store.
+const listeners = new Set();
+export function subscribeJournalDraftChanges(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function changed(userId) { listeners.forEach(listener => listener(userId)); }
+
 // sessionStorage is private to a tab. Other tabs cannot overwrite this draft.
 // Keep an expired-session/logout draft for the SAME user to recover in this tab;
 // expire it after 24 hours without an edit, or when the browser closes the tab.
@@ -29,11 +37,12 @@ export function createJournalDraftStore({ userId, draftId = 'new', storage = () 
     write(draft, attempt = 'idle', base) {
       try {
         storage().setItem(key, JSON.stringify({ version: 1, updatedAt: now(), draft: createJournalDraft(draft), attempt, ...(journalSnapshot(base) ? { base: journalSnapshot(base) } : {}) }));
+        changed(userId);
         return true;
       } catch { return false; }
     },
     clear() {
-      try { storage().removeItem(key); return true; }
+      try { storage().removeItem(key); changed(userId); return true; }
       catch { return false; }
     },
   };
