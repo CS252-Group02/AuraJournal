@@ -9,7 +9,7 @@ const now = Date.now(), userId = 'fictional-writer';
 const origin = (to, extra = {}) => ({ to, userId, at: now, scroll: 560, ...extra });
 
 test('continuations accept known internal routes and reject URL normalization, redirects and auth loops', () => {
-  for (const path of ['/', '/history?q=coffee&sort=oldest&filter=ai', '/dashboard?month=2026-10&date=2026-10-12',
+  for (const path of ['/', '/history?q=coffee&sort=oldest&filter=ai&category=study', '/dashboard?month=2026-10&date=2026-10-12',
     '/reflection?week=2026-10-12&section=pixels#pixel-memories-heading', '/journal/entry-1', '/record?draft=record%3Atake-1',
     '/reflection-chat/chat-1', '/journal/new', '/settings']) assert.equal(internalDestination(path), path);
   for (const path of ['https://evil.test', '//evil.test', '/\\evil.test', '/login', '/register?next=/record',
@@ -21,7 +21,7 @@ test('continuations accept known internal routes and reject URL normalization, r
 });
 
 test('journal returns retain URL-backed browsing state and use destination-specific labels', () => {
-  for (const [to, label] of [['/', 'Today'], ['/history?q=coffee&sort=oldest&start=2026-01-01&filter=ai', 'Journal'],
+  for (const [to, label] of [['/', 'Today'], ['/history?q=coffee&sort=oldest&start=2026-01-01&filter=ai&category=study', 'Journal'],
     ['/dashboard?month=2026-10&date=2026-10-12', 'Journey'], ['/reflection?week=2026-10-12', 'Weekly recap'],
     ['/reflection?week=2026-10-12&section=pixels#pixel-memories-heading', 'Moments in Pixels'], ['/reflection-chat/chat-1', 'Reflection Chat']]) {
     const back = journalReturn({ journalOrigin: origin(to) }, userId);

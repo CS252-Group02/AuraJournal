@@ -47,10 +47,19 @@ function installFixture() {
       return new Response(Uint8Array.from(atob(canvas.toDataURL('image/png').split(',')[1]), char => char.charCodeAt(0)),
         { headers: { 'Content-Type': 'image/png' } });
     }
+    if (path === '/api/entries/category-counts') {
+      const counts = { personal: 0, study: 0, work: 0, habits: 0, other: 0, uncategorized: 0 };
+      const p = parsed.searchParams;
+      rows.filter(entry => (!p.get('q') || entry.content.toLowerCase().includes(p.get('q').toLowerCase())) &&
+        (!p.get('start') || entry.journal_date >= p.get('start')) && (!p.get('end') || entry.journal_date <= p.get('end')))
+        .forEach(entry => counts[entry.category || 'uncategorized']++);
+      return json(counts);
+    }
     if (path === '/api/entries' && method === 'GET') {
       if (f.listFail) return json({}, f.listFail);
       const { searchParams: params } = parsed;
       let result = rows.filter(entry => (!params.get('q') || entry.content.toLowerCase().includes(params.get('q').toLowerCase())) &&
+        (!params.get('category') || (params.get('category') === 'uncategorized' ? !entry.category : entry.category === params.get('category'))) &&
         (!params.get('start') || entry.journal_date >= params.get('start')) && (!params.get('end') || entry.journal_date <= params.get('end')));
       const direction = params.get('sort') === 'oldest' ? 1 : -1;
       result.sort((a,b) => direction * ((params.has('sort') ? a.journal_date.localeCompare(b.journal_date) : 0) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)));
@@ -330,6 +339,26 @@ test('saved journal editing and History work through the real application', { sk
     await evaluate('history.back()');await wait("location.search===''");await pause();assert.equal(await evaluate("document.querySelector('input[type=search]').value"),'');assert.equal(await evaluate('location.search'),'');
     await fill('input[type=search]','pending');await evaluate('history.forward()');await wait("new URLSearchParams(location.search).get('q')==='book'");await pause();assert.equal(await evaluate("document.querySelector('input[type=search]').value"),'book');
     assert.equal(await evaluate("__manage.requests.some(row=>row.query.includes('q=pending'))"),false);
+  });
+
+  await context.test('category browsing restores URL context, counts and individual filters', async () => {
+    await fresh();
+    await navigate('/history', '.history-grid');
+    await evaluate("__manage.externalEdit(__manage.defaults[0].id,{category:'study'})");
+    await navigate('/history?category=study&q=book&sort=oldest', '.history-grid');
+    assert.deepEqual(await cardIds(), [id(1)]);
+    assert.match(await evaluate("document.querySelector('.history-categories [aria-pressed=true]').textContent"), /Study.*1/);
+    await click(`.history-grid a[href="${path(1)}"]`); await wait("document.querySelector('.entry-paper')");
+    assert.match(await evaluate("document.querySelector('.entry-title').textContent"), /Study/);
+    await click('.aj-back'); await wait("document.querySelector('.history-grid')");
+    assert.equal(await evaluate("new URLSearchParams(location.search).get('category')"), 'study');
+    await click('button[aria-label="Clear Study"]');
+    await wait("!new URLSearchParams(location.search).has('category')");
+    assert.equal(await evaluate("new URLSearchParams(location.search).get('q')"), 'book');
+    await evaluate('history.back()');
+    await wait("new URLSearchParams(location.search).get('category')==='study'");
+    await click('.history-active-filters button:last-child');
+    await wait("location.search===''");
   });
 
   await context.test('History exposes invalid, empty, no-match and background-error states without losing safe results',async()=>{

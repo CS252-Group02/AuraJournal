@@ -113,7 +113,7 @@ function SavedEntry({ entry, userId, source }) {
   const presentation = journalPresentation(entry);
   return <>
     <header className="aj-title entry-title"><h1>{presentation.title}</h1>
-      <p><time dateTime={journalDateKey(entry)}>{journalDateLabel(entry, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time></p></header>
+      <p><time dateTime={journalDateKey(entry)}>{journalDateLabel(entry, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time>{entry.category && <> · {categoryLabel(entry.category)}</>}</p></header>
     {(notice || failure) && <p className={failure ? 'aj-error' : 'aj-notice'} role={failure ? 'alert' : 'status'}>{failure || notice}</p>}
     {editing ? <SavedJournalEditor userId={userId} entry={entry} onServerChanged={source.replace}
       onCancel={() => setEditing(false)} onSaved={(updated, cleared) => {
@@ -122,7 +122,10 @@ function SavedEntry({ entry, userId, source }) {
       <article className="entry-paper"><div className="entry-text">{entry.content}</div>
         <Reflection entry={entry} onSummarize={summarize} state={summary} />
         <div className="entry-actions"><button className="aj-btn aj-btn-outline" type="button" onClick={startEdit} disabled={busy}>Edit</button>
-          <button className="aj-btn aj-btn-danger" type="button" disabled={busy || summary.busy} onClick={() => dialog.current?.showModal()}>Delete</button></div>
+          <button className="aj-btn aj-btn-danger" type="button" disabled={busy} onClick={() => {
+            ++generation.current; request.current?.abort(); locked.current = false;
+            setSummary({ busy: false, error: '' }); dialog.current?.showModal();
+          }}>Delete</button></div>
       </article>
       <aside className="entry-about" aria-label="Journal metadata"><dl>
         <div><dt>Journal date</dt><dd>{journalDateLabel(entry)}</dd></div>

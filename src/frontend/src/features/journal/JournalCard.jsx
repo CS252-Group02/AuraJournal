@@ -1,3 +1,4 @@
+import { categoryLabel } from './journalValidation.js';
 import JournalLink from './JournalLink.jsx';
 
 import { journalPresentation, entryTone } from './entryText.js';
@@ -13,6 +14,7 @@ export default function JournalCard({ entry, previewText, dateLabel, dateTime = 
       </div>
       <div className="journal-card-body">
         <time className="aj-kicker" dateTime={dateTime}>{dateLabel ?? journalDateLabel(entry)}</time>
+        {entry.category && <span className="journal-card-category">{categoryLabel(entry.category)}</span>}
         {artwork}
         {(preview || artwork) && <p>{preview}</p>}
         <div className="journal-card-meta">
