@@ -65,11 +65,12 @@ export function validateMemoryJournals(entries) {
   const seen = new Set();
   if (!Array.isArray(entries)) throw new Error('Invalid journal metadata.');
   return entries.map(entry => {
-    if (typeof entry?.id !== 'string' || !UUID.test(entry.id) || seen.has(entry.id) || !parseDateKey(entry.journal_date) || typeof entry.content !== 'string') {
+    if (typeof entry?.id !== 'string' || !UUID.test(entry.id) || seen.has(entry.id) || !parseDateKey(entry.journal_date) || typeof entry.content !== 'string' ||
+        (entry.title != null && typeof entry.title !== 'string')) {
       throw new Error('Invalid journal metadata.');
     }
     seen.add(entry.id);
-    return { id: entry.id, content: entry.content, journal_date: entry.journal_date };
+    return { id: entry.id, content: entry.content, title: entry.title ?? null, journal_date: entry.journal_date };
   });
 }
 

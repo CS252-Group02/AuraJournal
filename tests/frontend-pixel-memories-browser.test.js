@@ -3,6 +3,7 @@ import test from 'node:test';
 import { mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { createServer } from 'vite';
 import { launchBrowser } from './helpers/browser.js';
 
@@ -17,6 +18,8 @@ function installFixture() {
   const row = (n, offset = 0) => ({ id: uuid(n), content: `Fictional moment ${n}. A quiet walk through the trees.`, journal_date: day(offset),
     created_at: `${day(offset)}T08:00:00Z`, updated_at: `${day(offset)}T08:00:00Z`, ai_summary: null });
   const first = [row(1), row(2), row(3), row(4, 1), row(5, 2), row(6, 3), row(7, 4), row(8, 5)];
+  first[0].title = 'An evening walk';
+  first[1].title = 'Đọc sách ở thư viện';
   const second = [row(20)];
   const fixture = window.__memories = { identity: Math.random(), today: day(0), yesterday: day(1), first, phase: 'pending', requests: [],
     created: [], revoked: [], failImages: false };
@@ -81,6 +84,7 @@ const lastWeek = (() => {
 const weekPath = `/reflection?week=${lastWeek}`;
 
 const browserBinary = process.env.BROWSER_BIN || ['/usr/bin/chromium', '/usr/bin/google-chrome', '/opt/brave.com/brave/brave'].find(existsSync);
+const screenshotDirectory = resolve(tmpdir(), 'aurajournal-pr2-gallery');
 
 test('weekly pixel gallery stays private, read-only and responsive in a browser', {
   skip: !browserBinary && 'Set BROWSER_BIN to a Chromium executable', timeout: 180000,
@@ -100,7 +104,7 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     await browser.waitFor(`location.pathname + location.search === ${JSON.stringify(path)} && document.querySelector(${JSON.stringify(selector)})`);
   };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
-  await mkdir('/tmp/aurajournal-pr2-gallery', { recursive: true });
+  await mkdir(screenshotDirectory, { recursive: true });
   await browser.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
   await browser.call('Page.navigate', { url: origin + '/memories' });
   await browser.waitFor("location.pathname === '/reflection' && document.querySelector('.reflection-page')");
@@ -131,6 +135,28 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     await evaluate(`document.querySelector(${JSON.stringify(card + ' button[aria-label^="Next artwork"]')}).focus()`);
     await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
     assert.equal(await evaluate(`document.querySelector(${JSON.stringify(card + ' .pixel-memory-carousel span[id]')}).textContent`), '1 / 3');
+  });
+
+  await context.test('saved titles label captions and artwork and refresh without replacing the selected image', async () => {
+    const today = await evaluate('__memories.today');
+    const card = `.pixel-memory-day[data-memory-date="${today}"]`;
+    const caption = `${card} .pixel-memory-caption`;
+    await browser.waitFor(`document.querySelector(${JSON.stringify(caption)})?.textContent==='An evening walk'`);
+    await browser.waitFor(`document.querySelector(${JSON.stringify(card + ' img')})?.complete`);
+    assert.match(await evaluate(`document.querySelector(${JSON.stringify(card + ' a.pixel-memory-art')}).getAttribute('aria-label')`), /An evening walk/);
+    assert.equal(await evaluate(`document.querySelector(${JSON.stringify(card + ' img')}).alt`), 'Pixel illustration for An evening walk');
+    await click(card + ' button[aria-label^="Next artwork"]');
+    await browser.waitFor(`document.querySelector(${JSON.stringify(caption)})?.textContent==='Đọc sách ở thư viện'`);
+    const selected = await evaluate(`document.querySelector(${JSON.stringify(caption)}).href`);
+    await evaluate("__memories.first[1].title='Một buổi đọc sách sau giờ học'");
+    await click('.week-pixels-head button');
+    await browser.waitFor(`document.querySelector(${JSON.stringify(caption)})?.textContent==='Một buổi đọc sách sau giờ học'`);
+    assert.equal(await evaluate(`document.querySelector(${JSON.stringify(caption)}).href`), selected);
+    await browser.waitFor(`document.querySelector(${JSON.stringify(card + ' img')})?.alt==='Pixel illustration for Một buổi đọc sách sau giờ học'`);
+    await click(card + ' button[aria-label^="Next artwork"]');
+    await browser.waitFor(`document.querySelector(${JSON.stringify(caption)})?.textContent==='Fictional moment 3'`);
+    await click(card + ' button[aria-label^="Previous artwork"]');
+    await click(card + ' button[aria-label^="Previous artwork"]');
   });
 
   await context.test('unchanged polling preserves Blob URLs and ready updates appear automatically', async () => {
@@ -185,7 +211,7 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
         }
         if (width < 1440) assert.ok(geometry.scroll > geometry.client);
         if (width === 1440) assert.ok(geometry.scroll <= geometry.client + 1);
-        await browser.screenshot(`/tmp/aurajournal-pr2-gallery/${width}-${theme}.png`);
+        await browser.screenshot(resolve(screenshotDirectory, `${width}-${theme}.png`));
       }
     }
   });

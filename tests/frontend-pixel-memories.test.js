@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { mapPixelMemories, memoryDates, validMemoryImage, validateMemoryFeed, hasPendingMemories, generationLabel, weekDates, weekMemoryEnd } from '../src/frontend/src/features/pixelMemories/pixelMemoriesModel.js';
+import { mapPixelMemories, memoryDates, validMemoryImage, validateMemoryFeed, validateMemoryJournals, hasPendingMemories, generationLabel, weekDates, weekMemoryEnd } from '../src/frontend/src/features/pixelMemories/pixelMemoriesModel.js';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const feature = resolve(root, 'src/frontend/src/features/pixelMemories');
@@ -449,6 +449,48 @@ test('carousel arrows update artwork, caption and journal link together and resp
   f.unmount();
 });
 
+test('saved English and Vietnamese titles follow the selected image while old journals keep their content labels', async () => {
+  const rows = validateMemoryJournals([
+    entry(1, '2026-11-19', { title: '  A walk after class  ' }),
+    entry(2, '2026-11-19', { title: 'Đọc sách ở thư viện' }),
+    entry(3),
+  ]);
+  assert.equal(rows[0].title, '  A walk after class  ');
+  assert.equal(rows[2].title, null);
+  const day = mapPixelMemories(rows, feed(rows.map((row, index) => record(row, 100 + index))), '2026-11-19').days.at(-1);
+  const f = await interaction('MemoryDay', { day, status: 'ready' });
+  const caption = () => f.nodes().find(node => node.props.className === 'pixel-memory-caption');
+  const next = () => f.nodes().find(node => node.type === 'button' && node.props['aria-label'].startsWith('Next')).props.onClick();
+  assert.equal(caption().props.children, 'A walk after class');
+  next(); f.update();
+  assert.equal(caption().props.children, 'Đọc sách ở thư viện');
+  assert.equal(caption().props.to, `/journal/${rows[1].id}`);
+  next(); f.update();
+  assert.equal(caption().props.children, 'Fictional memory 3');
+  f.unmount();
+  const { MemoryDay } = await featureModule;
+  const html = render(MemoryDay, { day, status: 'ready' });
+  assert.match(html, /A walk after class, open journal/);
+  assert.ok(html.includes('Đọc sách ở thư viện'));
+  for (const title of [null, '', '   ']) {
+    const row = validateMemoryJournals([entry(1, '2026-11-19', { title })])[0];
+    const fallback = mapPixelMemories([row], feed([record(row)]), '2026-11-19').days.at(-1);
+    assert.match(render(MemoryDay, { day: fallback, status: 'ready' }), /Fictional memory 1/);
+  }
+});
+
+test('refresh reads changed titles even when artwork metadata is unchanged', async () => {
+  let row = entry(1, '2026-11-19', { title: 'First saved title' });
+  const f = await pollingFixture({ request: async () => feed([record(row)]), requestEntries: async () => [row] });
+  try {
+    await f.loader.load('2026-11-19');
+    assert.equal(f.changes.at(-1).data.entries[0].title, 'First saved title');
+    row = { ...row, title: 'Updated saved title' };
+    await f.loader.refresh();
+    assert.equal(f.changes.at(-1).data.entries[0].title, 'Updated saved title');
+  } finally { f.loader.cancel(); }
+});
+
 test('refresh preserves selection when new artwork appears and safely falls back after removal', async () => {
   const rows = [entry(1), entry(2), entry(3)], first = record(rows[0], 101), second = record(rows[1], 102);
   const mapped = records => mapPixelMemories(rows, feed(records), '2026-11-19').days.at(-1);
@@ -572,7 +614,7 @@ test('caption reads are scoped to visible dates and reject malformed journal ide
     };
     assert.equal((await fetchMemoryJournals({ asOf: '2026-11-19' }))[0].id, id(1));
     for (const rows of [null, {}, [{ ...entry(1), id: [id(1)] }], [{ ...entry(1), journal_date: '2026-02-30' }],
-      [{ ...entry(1), content: {} }], [entry(1), entry(1)]]) {
+      [{ ...entry(1), content: {} }], [{ ...entry(1), title: 42 }], [entry(1), entry(1)]]) {
       globalThis.fetch = async () => Response.json(rows);
       await assert.rejects(fetchMemoryJournals({ asOf: '2026-11-19' }));
     }
