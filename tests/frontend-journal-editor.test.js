@@ -177,3 +177,30 @@ test('identity verification rejects stale-account cookies before journal creatio
   await assert.rejects(verifyJournalSession('writer-b'), /account changed/);
   assert.deepEqual(events, ['aurajournal:unauthorized']);
 });
+
+test('optional title generation bounds waiting and preserves cancellation and authentication', async context => {
+  const { optionalJournalTitle } = await components;
+  context.after(() => { delete globalThis.__journalApi; });
+  const value = draft({ content: '  Fictional complete writing.\nSecond line.  ' });
+  globalThis.__journalApi = async () => ({ suggested_title: 'A quiet afternoon' });
+  assert.deepEqual(await optionalJournalTitle(value), { title: 'A quiet afternoon', fallback: false });
+  for (const status of [undefined, 404, 429, 502, 503, 504]) {
+    globalThis.__journalApi = async () => { throw Object.assign(new Error('Unavailable'), { status }); };
+    assert.deepEqual(await optionalJournalTitle(value), { title: 'Journal · 2026-12-06', fallback: true });
+  }
+  for (const result of [{}, { suggested_title: '' }, { suggested_title: 'x'.repeat(101) }, { suggested_title: 'Two\nlines' }]) {
+    globalThis.__journalApi = async () => result;
+    assert.equal((await optionalJournalTitle(value)).fallback, true);
+  }
+  for (const status of [401, 403, 422]) {
+    globalThis.__journalApi = async () => { throw Object.assign(new Error('Stop'), { status }); };
+    await assert.rejects(optionalJournalTitle(value), error => error.status === status);
+  }
+  const controller = new AbortController();
+  globalThis.__journalApi = async () => new Promise(() => {});
+  assert.equal((await optionalJournalTitle(value, { signal: controller.signal, timeoutMs: 5 })).fallback, true);
+  assert.equal(controller.signal.aborted, false, 'persistence retains a valid parent signal');
+  controller.abort();
+  await assert.rejects(optionalJournalTitle(value, { signal: controller.signal, timeoutMs: 5 }), { name: 'AbortError' });
+  assert.equal(value.content, '  Fictional complete writing.\nSecond line.  ');
+});
