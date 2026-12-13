@@ -75,6 +75,7 @@ export default function RecordedJournalReview({ model, userId, draftId, recovere
         {keepError && <p className="aj-error" role="alert">{keepError}</p>}
       </section>
       <JournalEditor value={draft.draft} onChange={change} onSubmit={save.save} onDiscard={discard}
+        automaticTitle progressMessage={save.progressMessage}
         status={save.status === 'idle' && draft.hasWork ? 'dirty' : save.status} errors={save.errors} message={message}
         storageStatus={draft.storageStatus} recovery={draft.recovery} onAcknowledgeUncertain={save.acknowledgeUncertain}
         saveDisabled={transcribing} discardLabel={recovered ? 'Discard draft' : 'Discard recording and draft'} />

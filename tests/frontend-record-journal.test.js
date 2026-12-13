@@ -46,7 +46,7 @@ test('recovery expires individual records, reports corrupt/unavailable storage a
 
 // Minimal React hook runtime for deterministic save lifecycle tests; requests use
 // the real journal services/validation with a scripted existing API boundary.
-async function saveFixture({ content = 'Reviewed recording.', canSave = () => true, post, profile } = {}) {
+async function saveFixture({ content = 'Reviewed recording.', title = 'Reviewed recording', canSave = () => true, post, profile, suggest } = {}) {
   const slots = [], effects = []; let cursor = 0;
   const react = {
     useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial;
@@ -55,12 +55,14 @@ async function saveFixture({ content = 'Reviewed recording.', canSave = () => tr
     useEffect(effect) { const i = cursor++; if (!(i in slots)) { slots[i] = true; effects.push(effect); } },
   };
   const auth = new Set(), calls = [], persisted = []; let cleared = 0, saved = null, epoch = 0;
-  const value = createJournalDraft({ content, journal_date: '2026-12-07' });
+  const value = createJournalDraft({ content, title, journal_date: '2026-12-07' });
   const draft = { initialAttempt: 'idle', valueRef: { current: value }, persist: (v, attempt) => persisted.push({ v, attempt }), clear: () => { cleared++; return true; } };
+  draft.update = (field, next) => { draft.valueRef.current = { ...draft.valueRef.current, [field]: next }; draft.persist(draft.valueRef.current, 'idle'); };
   const adapters = { epoch: () => epoch, subscribe: listener => { auth.add(listener); return () => auth.delete(listener); },
     async api(path, options = {}) {
       calls.push({ path, options });
       if (path === '/api/auth/me') return profile ? profile() : { id: 'a' };
+      if (path === '/api/ai/suggest-title') return suggest ? suggest(options) : { suggested_title: 'A quiet afternoon' };
       if (post) return post(path, options);
       return { id: '11111111-1111-4111-8111-111111111111', ...options.body, content: options.body.content.trim() };
     } };
@@ -79,6 +81,113 @@ async function saveFixture({ content = 'Reviewed recording.', canSave = () => tr
 }
 const tick = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
+test('blank new titles generate once, retain Unicode, and are persisted before journal creation', async context => {
+  for (const title of ['', ' \t ']) {
+    let release;
+    const f = await saveFixture({ title, content: 'Mình đọc sách sau giờ học.',
+      suggest: () => new Promise(resolve => { release = resolve; }) });
+    const pending = f.view.save(); await tick(); await f.view.save();
+    assert.equal(f.view.progressMessage, 'Generating title…');
+    assert.equal(f.view.status, 'saving');
+    assert.equal(f.calls.filter(call => call.path === '/api/entries').length, 0);
+    release({ suggested_title: '  Đọc sách sau giờ học  ' }); await pending;
+    assert.deepEqual(f.calls.map(call => call.path), ['/api/auth/me', '/api/ai/suggest-title', '/api/auth/me', '/api/entries']);
+    assert.deepEqual(f.calls[1].options.body, { content: 'Mình đọc sách sau giờ học.' });
+    assert.equal(f.calls.at(-1).options.body.title, 'Đọc sách sau giờ học');
+    assert.equal(f.persisted[0].v.title, 'Đọc sách sau giờ học');
+    assert.equal(f.persisted[0].attempt, 'idle');
+    assert.equal(f.view.status, 'saved'); f.cleanup();
+  }
+});
+
+test('manual titles bypass Groq and keep their existing normalization', async context => {
+  const f = await saveFixture({ title: '  My own title  ', suggest: () => { throw new Error('Unexpected AI call'); } });
+  context.after(f.cleanup);
+  await f.view.save();
+  assert.equal(f.saved.title, 'My own title');
+  assert.equal(f.calls.some(call => call.path === '/api/ai/suggest-title'), false);
+});
+
+test('title failures preserve an editable draft and allow a deliberate retry before any entry POST', async context => {
+  for (const status of [429, 502, 503, 504, undefined]) {
+    let fail = true;
+    const f = await saveFixture({ title: '', suggest: async () => {
+      if (fail) throw Object.assign(new Error('Title unavailable'), { status });
+      return { suggested_title: 'An afternoon reading' };
+    } });
+    await f.view.save();
+    assert.equal(f.view.status, 'error');
+    assert.equal(f.draft.valueRef.current.content, 'Reviewed recording.');
+    assert.equal(f.calls.some(call => call.path === '/api/entries'), false);
+    assert.equal(f.persisted.at(-1).attempt, 'idle');
+    assert.equal(f.cleared, 0);
+    fail = false; await f.view.save();
+    assert.equal(f.view.status, 'saved'); f.cleanup();
+  }
+});
+
+test('malformed title responses cannot trigger journal creation', async context => {
+  for (const result of [null, {}, { suggested_title: '' }, { suggested_title: 'a'.repeat(101) }, { suggested_title: 'Two\nlines' }]) {
+    const f = await saveFixture({ title: '', suggest: async () => result });
+    await f.view.save();
+    assert.equal(f.view.status, 'error');
+    assert.equal(f.calls.some(call => call.path === '/api/entries'), false);
+    assert.equal(f.draft.valueRef.current.title, ''); f.cleanup();
+  }
+});
+
+test('a generated title survives a rejected save and is reused on retry', async context => {
+  let fail = true;
+  const f = await saveFixture({ title: '', post: async (path, options) => {
+    if (fail) throw Object.assign(new Error('Review content'), { status: 422 });
+    return { id: '11111111-1111-4111-8111-111111111111', ...options.body };
+  } }); context.after(f.cleanup);
+  await f.view.save();
+  assert.equal(f.draft.valueRef.current.title, 'A quiet afternoon');
+  fail = false; await f.view.save();
+  assert.equal(f.calls.filter(call => call.path === '/api/ai/suggest-title').length, 1);
+  assert.equal(f.view.status, 'saved');
+});
+
+test('an expired generation deadline blocks even an uncancellable late response', async context => {
+  let release;
+  const f = await saveFixture({ title: '', suggest: () => new Promise(resolve => { release = resolve; }) });
+  context.after(f.cleanup); context.mock.timers.enable({ apis: ['setTimeout'] });
+  const pending = f.view.save(); await tick(); context.mock.timers.tick(30000);
+  release({ suggested_title: 'Too late' }); await pending;
+  assert.equal(f.view.status, 'error');
+  assert.equal(f.calls.some(call => call.path === '/api/entries'), false);
+  assert.equal(f.draft.valueRef.current.title, '');
+});
+
+test('journal submission gets a separate deadline after slow title generation', async context => {
+  let release;
+  const f = await saveFixture({ title: '', suggest: () => new Promise(resolve => { release = resolve; }),
+    post: (path, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })) });
+  context.after(f.cleanup); context.mock.timers.enable({ apis: ['setTimeout'] });
+  const pending = f.view.save(); await tick(); context.mock.timers.tick(29000);
+  release({ suggested_title: 'An afternoon reading' }); await tick();
+  assert.equal(f.calls.at(-1).path, '/api/entries');
+  context.mock.timers.tick(29999);
+  assert.equal(f.calls.at(-1).options.signal.aborted, false);
+  context.mock.timers.tick(1); await pending;
+  assert.equal(f.view.status, 'uncertain');
+  assert.equal(f.draft.valueRef.current.title, 'An afternoon reading');
+});
+
+test('account changes and unmount discard late title output without posting journals', async context => {
+  for (const expire of [true, false]) {
+    let release;
+    const f = await saveFixture({ title: '', suggest: () => new Promise(resolve => { release = resolve; }) });
+    const pending = f.view.save(); await tick();
+    if (expire) f.expire(); else f.cleanup();
+    release({ suggested_title: 'Private late output' }); await pending;
+    assert.equal(f.calls.some(call => call.path === '/api/entries'), false);
+    assert.equal(f.draft.valueRef.current.title, '');
+    assert.equal(f.cleared, 0); if (expire) f.cleanup();
+  }
+});
+
 test('shared save verifies identity, supplies date, locks duplicates and clears only after confirmed persistence', async context => {
   let release;
   const f = await saveFixture({ post: (path, options) => new Promise(resolve => { release = () => resolve({ id: '11111111-1111-4111-8111-111111111111', ...options.body }); }) });
@@ -86,7 +195,7 @@ test('shared save verifies identity, supplies date, locks duplicates and clears 
   const pending = f.view.save(); await f.view.save(); await tick();
   assert.equal(f.view.status, 'saving'); assert.equal(f.cleared, 0);
   assert.equal(f.calls.filter(c => c.path === '/api/entries').length, 1);
-  assert.deepEqual(f.calls[1].options.body, { content: 'Reviewed recording.', journal_date: '2026-12-07' });
+  assert.deepEqual(f.calls[1].options.body, { content: 'Reviewed recording.', title: 'Reviewed recording', journal_date: '2026-12-07' });
   assert.equal(f.calls[1].options.idempotencyKey, undefined);
   assert.equal(f.persisted.at(-1).attempt, 'uncertain');
   release(); await pending;

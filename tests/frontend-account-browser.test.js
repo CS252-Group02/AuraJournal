@@ -54,6 +54,7 @@ function installFixture() {
       }
       return fixture.failExport ? json({ detail: 'Service unavailable' }, 503) : json(fixture.exportData);
     }
+    if (path === '/api/ai/suggest-title') return json({ suggested_title: 'A journal moment' });
     if ((path === '/api/entries' && method === 'POST') || (path === `/api/entries/${id}` && method === 'PATCH')) {
       if (fixture.holdSave) await new Promise(resolve => { fixture.releaseSave = resolve; });
       Object.assign(entry, JSON.parse(options.body), { updated_at: new Date().toISOString(), ai_summary: null });

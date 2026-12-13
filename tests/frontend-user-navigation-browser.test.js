@@ -45,6 +45,7 @@ function installFixture(chatFixture) {
           generation: { status: 'not_requested', error_code: null, updated_at: null } }],
       })) });
     }
+    if (path === '/api/ai/suggest-title') return json({ suggested_title: 'A journal moment' });
     if (path === '/api/entries' && method === 'POST') {
       const entry = { ...rows[0], ...JSON.parse(options.body), id: uuid(100) }; rows.unshift(entry); return json(entry, 201);
     }

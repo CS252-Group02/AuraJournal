@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAuthEpoch, subscribeAuthChanges } from '../../lib/api.js';
-import { journalSaveFailure, saveJournal, verifyJournalSession } from './journalServices.js';
-import { validateJournalDraft } from './journalValidation.js';
+import { generateJournalTitle, journalSaveFailure, saveJournal, verifyJournalSession } from './journalServices.js';
+import { journalFields, validateJournalDraft } from './journalValidation.js';
 import { journalChanged } from './journalChanges.js';
 
 export function useJournalSave({ draft, userId, onSaved, canSave = () => true }) {
   const [status, setStatus] = useState(draft.initialAttempt === 'uncertain' ? 'uncertain' : 'idle');
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
+  const [progressMessage, setProgressMessage] = useState('Saving journal…');
   const locked = useRef(false), uncertain = useRef(draft.initialAttempt === 'uncertain');
   const active = useRef(false), request = useRef(null);
   useEffect(() => {
@@ -24,16 +25,31 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
     if (Object.keys(validation).length) { setStatus('invalid'); return; }
     locked.current = true;
     setStatus('saving');
+    setProgressMessage('Saving journal…');
     const epoch = getAuthEpoch();
     let submitted = false;
     const controller = new AbortController(); request.current = controller;
-    const timeout = setTimeout(() => controller.abort(), 30000);
+    let timeout = setTimeout(() => controller.abort(), 30000);
     try {
       // Cookies can change in another tab while this tab still displays the old
       // account. Verify that identity before submitting its private writing.
       await verifyJournalSession(userId, { signal: controller.signal });
       if (!active.current || epoch !== getAuthEpoch()) return;
       if (!canSave()) { setStatus('idle'); return; }
+      if (!journalFields(draft.valueRef.current).title) {
+        setProgressMessage('Generating title…');
+        const title = await generateJournalTitle(draft.valueRef.current, { signal: controller.signal });
+        if (!active.current || epoch !== getAuthEpoch()) return;
+        controller.signal.throwIfAborted();
+        draft.update('title', title);
+        await verifyJournalSession(userId, { signal: controller.signal });
+        if (!active.current || epoch !== getAuthEpoch()) return;
+        if (!canSave()) { setStatus('idle'); return; }
+      }
+      controller.signal.throwIfAborted();
+      clearTimeout(timeout);
+      timeout = setTimeout(() => controller.abort(), 30000);
+      setProgressMessage('Saving journal…');
       // Mark before POST. A refresh during the identity GET is a safe retry;
       // interruption after this point must restore as an uncertain submission.
       draft.persist(draft.valueRef.current, 'uncertain');
@@ -52,7 +68,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
       uncertain.current = next === 'uncertain';
       draft.persist(draft.valueRef.current, uncertain.current ? 'uncertain' : 'idle');
       setStatus(next);
-      setMessage(next === 'error' ? error.message : '');
+      setMessage(next === 'error' ? (controller.signal.aborted ? 'The request timed out. Try saving again.' : error.message) : '');
     } finally {
       clearTimeout(timeout);
       locked.current = false;
@@ -69,5 +85,5 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
     setErrors({}); setMessage('');
     if (status === 'invalid' || status === 'error') setStatus('idle');
   }
-  return { status, errors, message, save, acknowledgeUncertain, locked, clearFeedback };
+  return { status, errors, message, progressMessage, save, acknowledgeUncertain, locked, clearFeedback };
 }
