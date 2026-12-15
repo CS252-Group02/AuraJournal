@@ -1,9 +1,77 @@
+import json
+import os
+from pathlib import Path
+from uuid import uuid4
+
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
 from scripts.setup_data import setup
-from scripts.verify_database_recovery import canonical_check, manifest, recovery_drill
+from scripts.verify_database_recovery import canonical_check, manifest, pg_environment, recovery_drill
+
+
+def test_pg_tools_use_the_same_socket_and_port_as_sqlalchemy():
+    url = make_url('postgresql+psycopg:///sample?host=/tmp/pg-socket&port=57491')
+    env = pg_environment(url)
+    assert (env['PGHOST'], env['PGPORT'], env['PGDATABASE']) == ('/tmp/pg-socket', '57491', 'sample')
+
+
+@pytest.fixture
+def recovery_databases():
+    """Create and remove only our own two databases on an opt-in scratch cluster."""
+    url = os.environ.get('RECOVERY_TEST_ADMIN_URL')
+    if not url:
+        pytest.skip('Set RECOVERY_TEST_ADMIN_URL on a disposable cluster with CREATEDB')
+    admin = create_engine(url, isolation_level='AUTOCOMMIT')
+    created = []
+    try:
+        with admin.connect() as connection:
+            for purpose in ('source', 'target'):
+                name = f'recovery_{purpose}_{uuid4().hex}'
+                connection.exec_driver_sql(f'CREATE DATABASE "{name}"')
+                created.append(name)
+        yield tuple(admin.url.set(database=name) for name in created)
+    finally:
+        with admin.connect() as connection:
+            for name in reversed(created):
+                connection.exec_driver_sql(f'DROP DATABASE "{name}"')
+        admin.dispose()
+
+
+@pytest.mark.parametrize('schema', ['public', 'recovery_sample'])
+def test_real_archive_round_trip(recovery_databases, tmp_path, schema):
+    source, target = recovery_databases
+    engine = create_engine(source)
+    try:
+        setup(engine)
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE journal_entries SET title='Test title', category='study'"))
+            if schema != 'public':
+                # Exercise archive-created namespaces as well as the default existing one.
+                connection.exec_driver_sql('ALTER SCHEMA public RENAME TO recovery_sample')
+            expected = manifest(connection, schema)
+    finally:
+        engine.dispose()
+
+    result = recovery_drill(source, target, tmp_path, schema=schema)
+    assert result['verified'] is True
+    assert result['revisions'] == ['0013']
+    assert result['table_rows']['journal_entries'] == 12
+    archive = Path(result['archive'])
+    assert archive.stat().st_size > 0
+    assert json.loads(archive.with_suffix('.verification.json').read_text(encoding='utf-8')) == result
+
+    restored = create_engine(target)
+    try:
+        with restored.connect() as connection:
+            assert manifest(connection, schema) == expected
+    finally:
+        restored.dispose()
+
+    with pytest.raises(ValueError, match='not empty'):
+        recovery_drill(source, target, tmp_path, schema=schema)
+    assert list(tmp_path.glob('*.dump')) == [archive]
 
 
 @pytest.mark.parametrize('table,constraint,literal', [
