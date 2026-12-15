@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -118,6 +119,7 @@ def run_pg(program, arguments, url, pg_bin=None):
     if result.returncode:
         # pg_restore can include journal rows in errors. Never echo stderr.
         raise RuntimeError(f'{program} failed; check PostgreSQL versions, permissions and available disk space.')
+    return result.stdout
 
 
 def recovery_drill(source_url, target_url, output_dir, *, pg_bin=None, schema='public'):
@@ -147,8 +149,19 @@ def recovery_drill(source_url, target_url, output_dir, *, pg_bin=None, schema='p
                         before = manifest(connection, schema)
                         run_pg('pg_dump', ['--format=custom', '--no-owner', '--no-privileges',
                                '--schema=' + schema, '--snapshot=' + snapshot, '--file=' + str(archive)], source, pg_bin)
-                run_pg('pg_restore', ['--no-owner', '--no-privileges', '--exit-on-error',
-                       '--single-transaction', '--dbname=' + target.database, str(archive)], target, pg_bin)
+                # A schema-scoped dump can explicitly create public, which a
+                # fresh target already has. Skip only that creation, never clean.
+                with TemporaryDirectory() as directory:
+                    listing = run_pg('pg_restore', ['--list', str(archive)], target, pg_bin)
+                    toc = Path(directory) / 'restore.list'
+                    existing_public = schema == 'public' and inspect(target_connection).has_schema('public')
+                    toc.write_bytes(b''.join(
+                        line for line in listing.splitlines(keepends=True)
+                        if not (existing_public and re.match(rb'^\d+;\s+\d+\s+\d+\s+SCHEMA - public\s', line))
+                    ))
+                    run_pg('pg_restore', ['--no-owner', '--no-privileges', '--exit-on-error',
+                           '--single-transaction', '--use-list=' + str(toc),
+                           '--dbname=' + target.database, str(archive)], target, pg_bin)
                 after = manifest(target_connection, schema)
                 if before != after:
                     raise RuntimeError('Restored schema/data differ. Keep the target isolated for investigation.')
