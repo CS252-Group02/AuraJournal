@@ -15,6 +15,38 @@ python -m alembic current
 
 The current revision should be marked `(head)`. Return to the repository root and run `npm start`; it applies the upgrade before launching either app. The database must be reachable and configured in `.env`.
 
+## Verify a backup and restore
+
+Create a separate empty target database on the source server. Leave its default
+`public` schema in place. Keep the target offline and pause schema changes on
+the source. With a populated disposable `TEST_DATABASE_URL`, run from
+`src/backend` using a private output directory outside the checkout.
+
+```sh
+python -m scripts.verify_database_recovery \
+  --source-env TEST_DATABASE_URL \
+  --target-database aurajournal_restore_verify \
+  --output-dir "$HOME/aurajournal-private-backups"
+```
+
+The utility takes a consistent snapshot and writes a custom PostgreSQL archive.
+If the target schema exists, it restores the schema's contents without replaying
+`CREATE SCHEMA`. Otherwise the archive creates the schema. Both paths run in one
+restore transaction. The utility refuses an occupied target and leaves a
+successful restore in place. Use another empty database for a subsequent drill.
+
+Check for `"verified": true` in the generated `.verification.json`. The comparison
+covers revision, table counts and row checksums, columns, defaults, constraints
+and indexes. Protect the archive like the source data. Recover private image
+files and database roles separately.
+
+For automated regression tests, set `RECOVERY_TEST_ADMIN_URL` only on a
+disposable cluster where the test role can create databases. With
+`TEST_DATABASE_URL` set and matching `pg_dump` and `pg_restore` on PATH, run
+`python -m pytest -q tests/test_database_recovery.py`. The two real archive tests
+create and remove their own randomly named databases. They skip without the
+explicit admin URL. The application runtime role needs no extra privileges.
+
 ## Version history
 
 ```text
