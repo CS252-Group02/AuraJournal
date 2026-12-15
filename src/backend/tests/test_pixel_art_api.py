@@ -204,6 +204,22 @@ def test_reconciliation_removes_orphans_and_skips_active_and_referenced(pixel_ap
     assert call(app, "GET", path(entry) + "/content").status_code == 200
 
 
+def test_reconciliation_cleans_stale_temporary_sibling_of_saved_image(pixel_app):
+    entry = create(pixel_app)
+    assert generate(pixel_app, entry).status_code == 200
+    storage = pixel_app.state.image_storage
+    with Session(pixel_app.state.engine) as session:
+        key = session.scalar(select(JournalImage.image_url))
+    temporary = storage.path(key).with_suffix(".tmp")
+    temporary.write_bytes(b"abandoned partial image")
+    with generation_locks(pixel_app.state.engine, UUID(entry["id"])):
+        assert reconcile_images(pixel_app.state.engine, storage) == 0
+        assert temporary.exists()
+    assert reconcile_images(pixel_app.state.engine, storage) == 1
+    assert not temporary.exists()
+    assert storage.read(key) == png()
+
+
 def test_failed_postcommit_cleanup_is_recoverable(pixel_app, monkeypatch):
     app = pixel_app
     entry = create(app)
