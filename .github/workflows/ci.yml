@@ -43,6 +43,30 @@ jobs:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
       - run: python -m pytest tests
 
+  database-recovery:
+    name: Backup and restore (PostgreSQL ${{ matrix.postgres }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        postgres: [17, 18]
+    defaults:
+      run:
+        working-directory: src/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: ankane/setup-postgres@v1
+        with:
+          postgres-version: ${{ matrix.postgres }}
+          database: aurajournal_test
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q tests/test_database_recovery.py
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://localhost:5432/aurajournal_test
+          RECOVERY_TEST_ADMIN_URL: postgresql+psycopg://localhost:5432/postgres
+
   frontend-build:
     name: Frontend build
     runs-on: ubuntu-latest

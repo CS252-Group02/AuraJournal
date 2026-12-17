@@ -13,7 +13,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -98,7 +97,9 @@ def manifest(connection, schema='public'):
 def pg_environment(url):
     """Credentials stay out of command arguments, URLs and tool output."""
     env = {key: value for key, value in os.environ.items() if not key.startswith('PG')}
-    env.update(PGHOST=url.host or 'localhost', PGPORT=str(url.port or 5432),
+    # SQLAlchemy also accepts a Unix socket directory and port in the query.
+    env.update(PGHOST=url.query.get('host', url.host or 'localhost'),
+               PGPORT=url.query.get('port', str(url.port or 5432)),
                PGUSER=url.username or '', PGPASSWORD=url.password or '',
                PGDATABASE=url.database, PGCONNECT_TIMEOUT='10')
     for key in ('sslmode', 'sslrootcert', 'sslcert', 'sslkey'):
@@ -141,6 +142,10 @@ def recovery_drill(source_url, target_url, output_dir, *, pg_bin=None, schema='p
                 raise ValueError('Another recovery drill is using this target.')
             try:
                 require_empty_target(target_connection)
+                # A fresh database normally has public already. pg_restore -n
+                # selects its contents without replaying CREATE SCHEMA. If the
+                # namespace is absent, let the archive create it atomically.
+                schema_filter = ['--schema=' + schema] if inspect(target_connection).has_schema(schema) else []
                 target_connection.commit()
                 with source_engine.connect().execution_options(isolation_level='REPEATABLE READ') as connection:
                     with connection.begin():
@@ -149,19 +154,9 @@ def recovery_drill(source_url, target_url, output_dir, *, pg_bin=None, schema='p
                         before = manifest(connection, schema)
                         run_pg('pg_dump', ['--format=custom', '--no-owner', '--no-privileges',
                                '--schema=' + schema, '--snapshot=' + snapshot, '--file=' + str(archive)], source, pg_bin)
-                # A schema-scoped dump can explicitly create public, which a
-                # fresh target already has. Skip only that creation, never clean.
-                with TemporaryDirectory() as directory:
-                    listing = run_pg('pg_restore', ['--list', str(archive)], target, pg_bin)
-                    toc = Path(directory) / 'restore.list'
-                    existing_public = schema == 'public' and inspect(target_connection).has_schema('public')
-                    toc.write_bytes(b''.join(
-                        line for line in listing.splitlines(keepends=True)
-                        if not (existing_public and re.match(rb'^\d+;\s+\d+\s+\d+\s+SCHEMA - public\s', line))
-                    ))
-                    run_pg('pg_restore', ['--no-owner', '--no-privileges', '--exit-on-error',
-                           '--single-transaction', '--use-list=' + str(toc),
-                           '--dbname=' + target.database, str(archive)], target, pg_bin)
+                run_pg('pg_restore', ['--no-owner', '--no-privileges', '--exit-on-error',
+                       '--single-transaction', *schema_filter, '--dbname=' + target.database,
+                       str(archive)], target, pg_bin)
                 after = manifest(target_connection, schema)
                 if before != after:
                     raise RuntimeError('Restored schema/data differ. Keep the target isolated for investigation.')
