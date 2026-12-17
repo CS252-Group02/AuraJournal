@@ -29,3 +29,7 @@ class JournalTitleResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     suggested_title: str = Field(min_length=1, max_length=100)
+
+
+class JournalMetadataRequest(JournalTitleRequest):
+    include_title: bool = Field(default=True, strict=True)

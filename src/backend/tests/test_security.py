@@ -124,8 +124,10 @@ def test_ai_daily_quota_shared_by_endpoints_and_does_not_call_provider(applicati
             raise AssertionError("Quota must block provider access")
         application.state.journal_summarizer = SimpleNamespace(summarize=forbidden)
         application.state.journal_title_generator = SimpleNamespace(generate=forbidden)
+        application.state.journal_metadata_generator = SimpleNamespace(generate=forbidden)
         for path, body in [(f"/api/entries/{entry_id}/summary", {}),
-                           ("/api/ai/suggest-title", {"content": "private"})]:
+                           ("/api/ai/suggest-title", {"content": "private"}),
+                           ("/api/ai/suggest-metadata", {"content": "private"})]:
             assert c.post(path, json=body).status_code == 429
 
 
