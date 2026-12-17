@@ -46,6 +46,8 @@ function installFixture(chatFixture) {
       })) });
     }
     if (path === '/api/ai/suggest-title') return json({ suggested_title: 'A journal moment' });
+    if (path === '/api/ai/suggest-metadata') return json({ suggested_category: 'personal',
+      suggested_title: JSON.parse(options.body).include_title ? 'A journal moment' : null });
     if (path === '/api/entries' && method === 'POST') {
       const entry = { ...rows[0], ...JSON.parse(options.body), id: uuid(100) }; rows.unshift(entry); return json(entry, 201);
     }

@@ -46,7 +46,7 @@ test('recovery expires individual records, reports corrupt/unavailable storage a
 
 // Minimal React hook runtime for deterministic save lifecycle tests; requests use
 // the real journal services/validation with a scripted existing API boundary.
-async function saveFixture({ content = 'Reviewed recording.', title = 'Reviewed recording', canSave = () => true, post, profile, suggest } = {}) {
+async function saveFixture({ content = 'Reviewed recording.', title = 'Reviewed recording', category = 'personal', canSave = () => true, post, profile, suggest, metadata } = {}) {
   const slots = [], effects = []; let cursor = 0;
   const react = {
     useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial;
@@ -54,8 +54,8 @@ async function saveFixture({ content = 'Reviewed recording.', title = 'Reviewed 
     useRef(initial) { const i = cursor++; return slots[i] ||= { current: initial }; },
     useEffect(effect) { const i = cursor++; if (!(i in slots)) { slots[i] = true; effects.push(effect); } },
   };
-  const auth = new Set(), calls = [], persisted = []; let cleared = 0, saved = null, epoch = 0;
-  const value = createJournalDraft({ content, title, journal_date: '2026-12-07' });
+  const auth = new Set(), calls = [], persisted = []; let cleared = 0, saved = null, savedOptions = null, epoch = 0;
+  const value = createJournalDraft({ content, title, category, journal_date: '2026-12-07' });
   const draft = { initialAttempt: 'idle', valueRef: { current: value }, persist: (v, attempt) => persisted.push({ v, attempt }), clear: () => { cleared++; return true; } };
   draft.update = (field, next) => { draft.valueRef.current = { ...draft.valueRef.current, [field]: next }; draft.persist(draft.valueRef.current, 'idle'); };
   const adapters = { epoch: () => epoch, subscribe: listener => { auth.add(listener); return () => auth.delete(listener); },
@@ -63,6 +63,8 @@ async function saveFixture({ content = 'Reviewed recording.', title = 'Reviewed 
       calls.push({ path, options });
       if (path === '/api/auth/me') return profile ? profile() : { id: 'a' };
       if (path === '/api/ai/suggest-title') return suggest ? suggest(options) : { suggested_title: 'A quiet afternoon' };
+      if (path === '/api/ai/suggest-metadata') return metadata ? metadata(options)
+        : { suggested_category: 'study', suggested_title: options.body.include_title ? 'A quiet afternoon' : null };
       if (post) return post(path, options);
       return { id: '11111111-1111-4111-8111-111111111111', ...options.body, content: options.body.content.trim() };
     } };
@@ -74,12 +76,94 @@ async function saveFixture({ content = 'Reviewed recording.', title = 'Reviewed 
   const module = { exports: {} }, require = createRequire(import.meta.url);
   new Function('require', 'module', 'exports', result.outputFiles[0].text)(name => name === 'react' ? react : require(name), module, module.exports);
   globalThis.__recordJournalApi = adapters;
-  const render = () => { cursor = 0; return module.exports.useJournalSave({ userId: 'a', draft, canSave, onSaved: value => { saved = value; } }); };
+  const render = () => { cursor = 0; return module.exports.useJournalSave({ userId: 'a', draft, canSave, onSaved: (value, options) => { saved = value; savedOptions = options; } }); };
   let view = render(); const cleanups = effects.map(effect => effect());
-  return { calls, persisted, draft, render, get view() { return view = render(); }, get cleared() { return cleared; }, get saved() { return saved; },
+  return { calls, persisted, draft, render, get view() { return view = render(); }, get cleared() { return cleared; }, get saved() { return saved; }, get savedOptions() { return savedOptions; },
     expire() { epoch++; auth.forEach(listener => listener()); }, cleanup() { cleanups.forEach(fn => fn?.()); delete globalThis.__recordJournalApi; } };
 }
 const tick = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+
+test('new metadata generation covers every manual/automatic title and category combination', async () => {
+  for (const [title, category, endpoint] of [
+    ['Manual title', 'work', null], ['', 'habits', '/api/ai/suggest-title'],
+    ['Manual title', '', '/api/ai/suggest-metadata'], ['', '', '/api/ai/suggest-metadata'],
+  ]) {
+    const f = await saveFixture({ title, category });
+    try {
+      await f.view.save();
+      const ai = f.calls.filter(call => call.path.startsWith('/api/ai/'));
+      assert.equal(ai.length, endpoint ? 1 : 0);
+      if (endpoint) assert.equal(ai[0].path, endpoint);
+      if (endpoint === '/api/ai/suggest-metadata') assert.equal(ai[0].options.body.include_title, !title);
+      assert.equal(f.saved.title, title || 'A quiet afternoon');
+      assert.equal(f.saved.category, category || 'study');
+      assert.equal(f.calls.filter(call => call.path === '/api/entries').length, 1);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('failed and invalid classification saves Uncategorized and preserves manual titles', async () => {
+  const outcomes = [null, {}, { suggested_category: 'unknown', suggested_title: null },
+    { suggested_category: ['study'], suggested_title: null },
+    { suggested_category: 'study', suggested_title: 'Unexpected title' },
+    ...[404, 429, 503, 504, undefined].map(status => Object.assign(new Error('Unavailable'), { status }))];
+  for (const outcome of outcomes) {
+    const f = await saveFixture({ category: '', metadata: async () => {
+      if (outcome instanceof Error) throw outcome;
+      return outcome;
+    } });
+    try {
+      await f.view.save();
+      assert.equal(f.view.status, 'saved');
+      assert.equal(f.saved.category ?? null, null);
+      assert.equal(f.saved.title, 'Reviewed recording');
+      assert.equal(f.savedOptions.fallbackCategory, true);
+      assert.equal(f.savedOptions.fallbackTitle, false);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('combined suggestions persist before POST and are reused after rejected saves', async context => {
+  let reject = true;
+  const f = await saveFixture({ title: '', category: '', metadata: async () => ({
+    suggested_title: 'Đọc sách sau giờ học', suggested_category: 'study',
+  }), post: async (path, options) => {
+    if (reject) throw Object.assign(new Error('Review journal'), { status: 422 });
+    return { id: '11111111-1111-4111-8111-111111111111', ...options.body };
+  } }); context.after(f.cleanup);
+  await f.view.save();
+  assert.equal(f.draft.valueRef.current.category, 'study');
+  assert.equal(f.draft.valueRef.current.title, 'Đọc sách sau giờ học');
+  assert.equal(f.persisted.at(-1).attempt, 'idle');
+  reject = false; await f.view.save();
+  assert.equal(f.view.status, 'saved');
+  assert.equal(f.calls.filter(call => call.path === '/api/ai/suggest-metadata').length, 1);
+});
+
+test('classification timeout saves once and late metadata cannot change the saved entry', async context => {
+  let release;
+  const f = await saveFixture({ title: '', category: '', metadata: () => new Promise(resolve => { release = resolve; }) });
+  context.after(f.cleanup); context.mock.timers.enable({ apis: ['setTimeout'] });
+  const pending = f.view.save(); await tick(); await f.view.save();
+  assert.equal(f.view.progressMessage, 'Choosing category…');
+  context.mock.timers.tick(2500); await pending;
+  assert.equal(f.saved.title, 'Journal · 2026-12-07');
+  assert.equal(f.saved.category ?? null, null);
+  release({ suggested_title: 'Late private title', suggested_category: 'work' }); await tick();
+  assert.equal(f.saved.category ?? null, null);
+  assert.equal(f.calls.filter(call => call.path === '/api/entries').length, 1);
+});
+
+test('account changes during classification discard suggestions before persistence', async context => {
+  let release;
+  const f = await saveFixture({ category: '', metadata: () => new Promise(resolve => { release = resolve; }) });
+  context.after(f.cleanup);
+  const pending = f.view.save(); await tick(); f.expire();
+  release({ suggested_title: null, suggested_category: 'work' }); await pending;
+  assert.equal(f.saved, null);
+  assert.equal(f.draft.valueRef.current.category, '');
+  assert.equal(f.calls.some(call => call.path === '/api/entries'), false);
+});
 
 test('blank new titles generate once, retain Unicode, and are persisted before journal creation', async context => {
   for (const title of ['', ' \t ']) {
@@ -187,7 +271,7 @@ test('shared save verifies identity, supplies date, locks duplicates and clears 
   const pending = f.view.save(); await f.view.save(); await tick();
   assert.equal(f.view.status, 'saving'); assert.equal(f.cleared, 0);
   assert.equal(f.calls.filter(c => c.path === '/api/entries').length, 1);
-  assert.deepEqual(f.calls[1].options.body, { content: 'Reviewed recording.', title: 'Reviewed recording', journal_date: '2026-12-07' });
+  assert.deepEqual(f.calls[1].options.body, { content: 'Reviewed recording.', title: 'Reviewed recording', category: 'personal', journal_date: '2026-12-07' });
   assert.equal(f.calls[1].options.idempotencyKey, undefined);
   assert.equal(f.persisted.at(-1).attempt, 'uncertain');
   release(); await pending;

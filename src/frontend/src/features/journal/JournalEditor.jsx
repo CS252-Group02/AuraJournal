@@ -6,7 +6,7 @@ import { JOURNAL_CATEGORIES, journalLength, MAX_JOURNAL_LENGTH } from './journal
 // fields without inheriting creation, storage, navigation or API ownership.
 export default function JournalEditor({ value, onChange, onSubmit, onDiscard, status = 'idle', errors = {},
   message = '', storageStatus = 'empty', recovery, onAcknowledgeUncertain, saveDisabled = false, discardLabel = 'Discard draft', submitLabel = 'Save journal', readOnly = false, uncertainFeedback, showArtDisclosure = true,
-  automaticTitle = false, progressMessage = 'Saving…' }) {
+  automaticTitle = false, automaticCategory = false, progressMessage = 'Saving…' }) {
   const busy = status === 'saving' || status === 'checking';
   const count = journalLength(value.content);
   return <form className="journal-editor" onSubmit={onSubmit} noValidate aria-label="Journal editor" aria-busy={busy}>
@@ -22,12 +22,14 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
       <div><label htmlFor="journal-category">Category</label>
         <select id="journal-category" value={value.category} disabled={busy || readOnly}
           onChange={event => onChange('category', event.target.value)}
-          aria-invalid={Boolean(errors.category)} aria-describedby={errors.category ? 'journal-category-error' : undefined}>
-          <option value="">Uncategorized</option>
+          aria-invalid={Boolean(errors.category)}
+          aria-describedby={[automaticCategory && 'journal-category-hint', errors.category && 'journal-category-error'].filter(Boolean).join(' ') || undefined}>
+          <option value="">{automaticCategory ? 'Choose automatically' : 'Uncategorized'}</option>
           {Object.entries(JOURNAL_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           {value.category && !Object.hasOwn(JOURNAL_CATEGORIES, value.category) &&
             <option value={value.category} disabled>Unavailable category</option>}
         </select>
+        {automaticCategory && <p id="journal-category-hint" className="journal-editor-note">Automatic categorization sends journal text to Groq. If unavailable, it saves as Uncategorized.</p>}
         {errors.category && <p id="journal-category-error" className="aj-error" role="alert">{errors.category}</p>}</div>
     </div>
     <div className="journal-editor-date"><label htmlFor="journal-date">Journal date</label>

@@ -13,14 +13,16 @@ export function useJournalEditor({ userId, draftId, initialValue, additionalWork
   const draft = useJournalDraft({ userId, draftId, initialValue, persistEmpty });
   const leaving = useRef(false);
   const [discardError, setDiscardError] = useState('');
-  const save = useJournalSave({ draft, userId, canSave, onSaved(entry, { draftCleared, fallbackTitle }) {
+  const save = useJournalSave({ draft, userId, canSave, onSaved(entry, { draftCleared, fallbackTitle, fallbackCategory }) {
     leaving.current = true;
     onSaved?.(entry);
     // The detail and subsequent lists read fresh server data on mount. Replace
     // the completed editor so browser Back cannot reopen a saved submission.
-    navigate(`/journal/${entry.id}`, { replace: true, state: { journalOrigin: origin, journalNotice: draftCleared
+    const notice = draftCleared
       ? (fallbackTitle ? 'Your journal is saved with a date title. You can edit it anytime.' : 'Your journal is saved.')
-      : 'Your journal is saved. The device draft could not be cleared. Reopen New Journal and discard the retained copy.' } });
+      : 'Your journal is saved. The device draft could not be cleared. Reopen New Journal and discard the retained copy.';
+    navigate(`/journal/${entry.id}`, { replace: true, state: { journalOrigin: origin,
+      journalNotice: notice + (fallbackCategory ? ' Category is Uncategorized. You can choose a category when editing.' : '') } });
   } });
   function confirmLeave() {
     if (leaving.current) return true;
