@@ -1,5 +1,6 @@
 import asyncio
 from datetime import timedelta
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -8,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import COOKIE_NAME, digest, utcnow
 from app.models import AuthSession, JournalEntry, User
-from app.services.deepgram import DeepgramStreamingClient
+from app.services.deepgram import DeepgramStreamingClient, DeepgramUnavailableError
+from app.services.image_storage import ImageStorage
 from test_api import app, request  # noqa: F401 - real migrated DB and session cookies
 from test_deepgram_service import FakeConnector, FakeSocket
 from test_transcription import result
@@ -69,6 +71,22 @@ def test_two_accounts_upload_independently_without_journal_writes_or_held_db_con
     asyncio.run(run())
     with Session(app.state.engine) as session:
         assert session.scalar(select(func.count()).select_from(JournalEntry)) == 0
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_recording_stays_out_of_journals_media_and_logs(app, provider, tmp_path, caplog, failure):
+    app.state.image_storage = ImageStorage(tmp_path)
+    if failure:
+        app.state.deepgram_recording_client.transcribe = AsyncMock(
+            side_effect=DeepgramUnavailableError("private-provider-context"))
+    response = asyncio.run(request(app, "POST", PATH, headers=HEADERS, content=AUDIO))
+    assert response.status_code == (503 if failure else 200)
+    assert not list(tmp_path.rglob("*"))
+    with Session(app.state.engine) as session:
+        assert session.scalar(select(JournalEntry.id)) is None
+    assert "fictional-audio" not in caplog.text
+    assert "A private fictional day." not in caplog.text
+    assert "private-provider-context" not in caplog.text + response.text
 
 
 def test_uploads_share_existing_ai_budgets(app, provider):

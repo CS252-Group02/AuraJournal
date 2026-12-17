@@ -78,6 +78,13 @@ def reconcile_images(engine, storage: ImageStorage) -> int:
                 continue
             try:
                 with generation_locks(engine, entry_id):
+                    # Workers publish atomically under the same lock. Only a
+                    # complete PNG can be attached or recovered by a job.
+                    if path.suffix == ".tmp":
+                        if not path.is_symlink() and path.is_file():
+                            path.unlink(missing_ok=True)
+                            removed += 1
+                        continue
                     with Session(engine) as session:
                         referenced = session.scalar(select(JournalImage.id).where(JournalImage.image_url == key))
                         # A completed provider response may have reached disk before
@@ -88,11 +95,7 @@ def reconcile_images(engine, storage: ImageStorage) -> int:
                             PixelArtJob.submitted_at.is_not(None),
                         ))
                     if not referenced and not recoverable:
-                        if path.suffix == ".tmp":
-                            if not path.is_symlink():
-                                path.unlink(missing_ok=True)
-                                removed += 1
-                        elif storage.delete(key):
+                        if storage.delete(key):
                             removed += 1
                         else:
                             raise PixelArtError()

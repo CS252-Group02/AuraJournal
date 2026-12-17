@@ -1,3 +1,5 @@
+import { JOURNAL_CATEGORIES, categoryLabel } from '../features/journal/journalValidation.js';
+import { useJournalCategoryCounts } from '../features/journal/useJournalCategoryCounts.js';
 import JournalLink from '../features/journal/JournalLink.jsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
@@ -55,21 +57,22 @@ function HistoryContent({ userId }) {
   }, [input, location.key, search.q, location.search]);
   function clearSearch() {
     const next = new URLSearchParams(params);
-    ['q', 'start', 'end', 'sort', 'filter'].forEach(key => next.delete(key));
+    ['q', 'start', 'end', 'sort', 'filter', 'category'].forEach(key => next.delete(key));
     setInput({ key: '', text: '' }); setParams(next);
   }
   const source = useJournalEntries(entrySearchPath(search));
-  const searching = Boolean(search.q || search.start || search.end || filter === 'ai');
+  const categoryCounts = useJournalCategoryCounts(search);
+  const searching = Boolean(search.q || search.start || search.end || search.category || search.sort === 'oldest' || filter === 'ai');
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { if (source.status === 'ready') setLoaded(true); }, [source.status]);
   const visible = useMemo(() => source.entries.filter(entry => filter !== 'ai' || entry.ai_summary), [source.entries, filter]);
   const last = getLastOpened(userId);
   const fromList = !searching && last && source.entries.find(entry => entry.id === last.id);
   const recent = useJournalEntry(!searching && !error && source.status === 'ready' && last && !fromList ? last.id : null);
-  const recentEntry = fromList || (!searching && recent.entry);
+  const recentEntry = fromList || (!searching && recent.entry?.id === last?.id && recent.status === 'ready' && recent.entry);
   const box = useRef(null), filterBox = useRef(null), filterButton = useRef(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const activeFilters = [search.start, search.end, filter === 'ai', search.sort === 'oldest'].filter(Boolean).length;
+  const activeFilters = [search.start, search.end, search.category, filter === 'ai', search.sort === 'oldest'].filter(Boolean).length;
   useEffect(() => {
     if (!filtersOpen) return;
     function outside(event) { if (!filterBox.current?.contains(event.target)) setFiltersOpen(false); }
@@ -122,6 +125,19 @@ function HistoryContent({ userId }) {
         </div>}
       </div>
     </div>
+    <nav className="history-categories" aria-label="Journal categories">
+      {Object.entries({ '': 'All journals', ...JOURNAL_CATEGORIES, uncategorized: 'Uncategorized' }).map(([value, label]) =>
+        <button key={value} type="button" className="aj-btn aj-btn-quiet" aria-pressed={search.category === value}
+          onClick={() => update({ category: value })}>{label}{categoryCounts && <span> ({value ? categoryCounts[value] || 0 : Object.values(categoryCounts).reduce((total, count) => total + count, 0)})</span>}</button>)}
+    </nav>
+    <p className="history-count-scope">Category counts match keyword and dates, before the reflection filter.</p>
+    {(search.q || activeFilters > 0) && <div className="history-active-filters" aria-label="Active filters">
+      {Object.entries({ q: search.q, category: search.category && categoryLabel(search.category), start: search.start && `From ${search.start}`,
+        end: search.end && `To ${search.end}`, filter: filter === 'ai' && 'With AI reflection', sort: search.sort === 'oldest' && 'Oldest first' })
+        .filter(([, value]) => value).map(([key, value]) => <button key={key} className="aj-btn aj-btn-quiet" type="button"
+          aria-label={`Clear ${value}`} onClick={() => update({ [key]: '' })}>{value} ×</button>)}
+      <button type="button" className="aj-btn aj-btn-quiet" onClick={clearSearch}>Reset all</button>
+    </div>}
     {content}
   </div></main>;
 }

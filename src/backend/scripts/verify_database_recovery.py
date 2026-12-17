@@ -120,6 +120,7 @@ def run_pg(program, arguments, url, pg_bin=None):
     if result.returncode:
         # pg_restore can include journal rows in errors. Never echo stderr.
         raise RuntimeError(f'{program} failed; check PostgreSQL versions, permissions and available disk space.')
+    return result.stdout
 
 
 def recovery_drill(source_url, target_url, output_dir, *, pg_bin=None, schema='public'):

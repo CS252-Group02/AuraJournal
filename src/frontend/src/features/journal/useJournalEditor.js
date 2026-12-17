@@ -13,13 +13,13 @@ export function useJournalEditor({ userId, draftId, initialValue, additionalWork
   const draft = useJournalDraft({ userId, draftId, initialValue, persistEmpty });
   const leaving = useRef(false);
   const [discardError, setDiscardError] = useState('');
-  const save = useJournalSave({ draft, userId, canSave, onSaved(entry, { draftCleared }) {
+  const save = useJournalSave({ draft, userId, canSave, onSaved(entry, { draftCleared, fallbackTitle }) {
     leaving.current = true;
     onSaved?.(entry);
     // The detail and subsequent lists read fresh server data on mount. Replace
     // the completed editor so browser Back cannot reopen a saved submission.
     navigate(`/journal/${entry.id}`, { replace: true, state: { journalOrigin: origin, journalNotice: draftCleared
-      ? 'Your journal is saved.'
+      ? (fallbackTitle ? 'Your journal is saved with a date title. You can edit it anytime.' : 'Your journal is saved.')
       : 'Your journal is saved. The device draft could not be cleared. Reopen New Journal and discard the retained copy.' } });
   } });
   function confirmLeave() {

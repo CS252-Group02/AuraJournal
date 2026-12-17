@@ -17,7 +17,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
           onChange={event => onChange('title', event.target.value)}
           aria-invalid={Boolean(errors.title)}
           aria-describedby={[automaticTitle && 'journal-title-hint', errors.title && 'journal-title-error'].filter(Boolean).join(' ') || undefined} />
-        {automaticTitle && <p id="journal-title-hint" className="journal-editor-note">For automatic titles, your journal text is sent to Groq when you save.</p>}
+        {automaticTitle && <p id="journal-title-hint" className="journal-editor-note">For automatic titles, your journal text is sent to Groq when you save. If unavailable, a date title is used.</p>}
         {errors.title && <p id="journal-title-error" className="aj-error" role="alert">{errors.title}</p>}</div>
       <div><label htmlFor="journal-category">Category</label>
         <select id="journal-category" value={value.category} disabled={busy || readOnly}

@@ -11,6 +11,34 @@ export async function generateJournalTitle(draft, { signal } = {}) {
   return journalFields(titled).title;
 }
 
+// This child deadline must never abort the later persistence request.
+export async function optionalJournalTitle(draft, { signal, timeoutMs = 2500 } = {}) {
+  const controller = new AbortController();
+  const abort = () => controller.abort(signal.reason);
+  signal?.addEventListener('abort', abort, { once: true });
+  if (signal?.aborted) abort();
+  let timer;
+  try {
+    const title = await Promise.race([
+      generateJournalTitle(draft, { signal: controller.signal }),
+      new Promise((_, reject) => { timer = setTimeout(() => {
+        controller.abort(); reject(new Error('Title deadline exceeded.'));
+      }, timeoutMs); }),
+    ]);
+    signal?.throwIfAborted();
+    return { title, fallback: false };
+  } catch (error) {
+    signal?.throwIfAborted();
+    // Authentication, permission and invalid-input errors require user action.
+    if (error.status && ![404, 408, 429, 502, 503, 504].includes(error.status) && error.status < 500) throw error;
+    return { title: `Journal · ${draft.journal_date}`, fallback: true };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+    controller.abort();
+  }
+}
+
 export async function verifyJournalSession(userId, { signal } = {}) {
   try {
     const account = await api('/api/auth/me', { signal, cache: 'no-store' });

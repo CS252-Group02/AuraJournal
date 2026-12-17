@@ -1,7 +1,7 @@
 // Only application routes and their browsing parameters can be continued.
 // Unknown parameters (including nested return URLs and private payloads) are dropped.
 const PARAMETERS = {
-  '/': [], '/history': ['q', 'start', 'end', 'sort', 'filter'],
+  '/': [], '/history': ['q', 'start', 'end', 'sort', 'filter', 'category'],
   '/dashboard': ['month', 'date'], '/reflection': ['week', 'section'],
   '/memories': ['week'], '/record': ['draft'], '/journal/new': [], '/settings': [],
 };
