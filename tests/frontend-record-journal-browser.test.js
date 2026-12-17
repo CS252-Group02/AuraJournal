@@ -151,18 +151,14 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Original live journal.');
   });
 
-  await context.test('voice title failures retain audio and writing until retry saves the generated title', async () => {
+  await context.test('voice title failures save the complete reviewed writing with a date title', async () => {
     await fresh({ titleMode: '503' }); await start(); await stop(); await review();
-    const audio = await evaluate("document.querySelector('audio').src");
-    await submit(); await wait("document.querySelector('.journal-editor .aj-error[role=alert]')");
-    assert.equal((await posts()).length, 0);
-    assert.equal(await evaluate("document.querySelector('audio').src"), audio);
-    assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Proofread live journal.');
-    await evaluate("__record.titleMode='success'"); await submit();
-    await wait("document.querySelector('.entry-paper')");
+    await submit(); await wait("document.querySelector('.entry-paper')");
     assert.equal((await posts()).length, 1);
-    assert.equal((await posts())[0].body.title, 'A recorded afternoon');
-    assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'A recorded afternoon');
+    assert.match((await posts())[0].body.title, /^Journal · /);
+    assert.equal((await posts())[0].body.content, 'Proofread live journal.');
+    assert.equal(await evaluate("document.querySelector('.entry-text').textContent"), 'Proofread live journal.');
+    assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /date title/);
   });
 
   await context.test('failed, disabled or skipped proofreading keeps original; late AI cannot replace edits', async () => {

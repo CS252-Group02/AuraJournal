@@ -84,3 +84,16 @@ test('history search builds backend query paths', async () => {
   assert.ok(invalidRange(read('start=2026-11-08&end=2026-11-07')));
   assert.equal(entrySearchPath(read('start=2026-11-08&end=2026-11-07')), null);
 });
+
+test('category URL state composes with keyword, inclusive dates and chronological order', async () => {
+  const { entrySearchPath, readSearchParams, hasServerFilters } = await import('../src/frontend/src/features/journal/journalSearch.js');
+  const params = new URLSearchParams('q=walk&category=personal&start=2026-11-01&end=2026-11-07&sort=oldest&filter=ai');
+  const state = readSearchParams(params);
+  assert.equal(entrySearchPath(state), '/api/entries?q=walk&start=2026-11-01&end=2026-11-07&category=personal&sort=oldest');
+  assert.ok(hasServerFilters(state));
+  params.delete('category');
+  assert.equal(readSearchParams(params).category, '');
+  assert.ok(!entrySearchPath(readSearchParams(params)).includes('category='));
+  assert.equal(entrySearchPath(readSearchParams(new URLSearchParams('category=unknown'))), null);
+  assert.equal(entrySearchPath(readSearchParams(new URLSearchParams('category=uncategorized'))), '/api/entries?category=uncategorized&sort=newest');
+});

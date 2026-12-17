@@ -268,7 +268,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await browser.call('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   });
 
-  await context.test('automatic titles keep failed drafts and save the generated title after an explicit retry', async () => {
+  await context.test('automatic titles fall back on provider failure and still use successful generated titles', async () => {
     await navigate('/journal/new');
     await evaluate("sessionStorage.clear();localStorage.removeItem('editor-test-logout')");
     await navigate('/journal/new');
@@ -276,17 +276,20 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     assert.equal(await evaluate("document.querySelector('#journal-title').placeholder"), 'Leave blank for an AI title');
     assert.match(await evaluate("document.querySelector('#journal-title-hint').textContent"), /Groq/);
     await evaluate("__editor.titleMode='503'"); await submit();
-    await wait("document.querySelector('.journal-editor .aj-error[role=alert]')");
-    assert.equal(await posts(), 0);
-    assert.equal(await evaluate("document.querySelector('#journal-title').readOnly"), false);
-    assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Mình đọc sách ở thư viện sau giờ học.');
+    await wait("document.querySelector('.entry-paper')");
+    assert.equal(await posts(), 1);
+    assert.match(await evaluate("document.querySelector('.entry-title h1').textContent"), /^Journal · /);
+    assert.equal(await evaluate("document.querySelector('.entry-text').textContent"), 'Mình đọc sách ở thư viện sau giờ học.');
+    assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /date title/);
+    await navigate('/journal/new');
+    await fill('#journal-content', 'Mình đọc sách ở thư viện sau giờ học.');
     await evaluate("__editor.titleMode='hold';__editor.suggestedTitle='Đọc sách sau giờ học'");
     await submit(); await wait('__editor.releaseTitle');
     assert.equal(await evaluate("document.querySelector('#journal-content').readOnly"), true);
     assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').textContent"), 'Generating title…');
     await evaluate("document.querySelector('.journal-editor').requestSubmit()");
     assert.equal(await posts(), 0);
-    assert.equal(await evaluate("__editor.requests.filter(row=>row.path==='/api/ai/suggest-title').length"), 2);
+    assert.equal(await evaluate("__editor.requests.filter(row=>row.path==='/api/ai/suggest-title').length"), 1);
     await evaluate('__editor.releaseTitle()'); await wait("document.querySelector('.entry-paper')");
     assert.equal(await posts(), 1);
     assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'Đọc sách sau giờ học');

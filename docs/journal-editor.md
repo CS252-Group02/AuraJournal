@@ -226,11 +226,15 @@ The account is checked again before submission. The interface then shows
 `POST /api/entries` contract. The journal submission receives its own 30-second
 timeout window after the generation/preflight window.
 
-If title generation fails, the journal remains an editable draft. Save again to
-retry, or enter a title yourself and save. Generated titles retained after a
-failed submission are reused. A submission whose result is uncertain keeps the
-existing reconciliation marker, including its generated title. Generation uses
-the current shared AI quotas, and each deliberate retry consumes another attempt.
+Optional generation has a separate 2.5-second deadline. Provider outages,
+disabled generation, invalid output and quota failures use `Journal · YYYY-MM-DD`
+locally, preserving all writing and allowing the save to continue. Entry Detail
+confirms that a date title was used and it can be edited normally. The parent
+request signal remains valid for persistence; late title output is ignored.
+Authentication, permission, invalid journal data, account changes and cancellation
+still stop submission. Identity is verified again before POST even after fallback.
+Generated or fallback titles retained after a rejected submission are reused.
+Uncertain submissions retain the existing recovery marker and duplicate protection.
 
 Saved-entry edits continue to accept an explicitly cleared title. The backend
 title field remains optional for existing API clients. Draft text, audio and
