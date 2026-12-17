@@ -4,6 +4,9 @@
 .journal-editor { font-size: 1rem; line-height: 1.65; }
 .journal-editor label { color: var(--aj-ink); font-size: .85rem; font-weight: 600; }
 .journal-editor-metadata { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+.journal-editor-review { margin-bottom: 24px; padding: 16px; border: 1px solid var(--aj-line); border-radius: 8px; background: var(--aj-soft); }
+.journal-editor-review h2 { margin: 0 0 8px; font-size: 1.1rem; font-weight: 600; }
+.journal-editor-review p { margin: 8px 0 0; line-height: 1.6; }
 .journal-editor :is(input, select) { width: 100%; min-height: 44px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--aj-line); border-radius: 4px; background: var(--aj-surface); color: var(--aj-ink); font: inherit; }
 .journal-editor select:disabled { color: var(--aj-muted); opacity: 1; }
 .journal-editor .journal-editor-note { margin: 12px 0 24px; color: var(--aj-muted); font-size: .8rem; line-height: 1.7; }

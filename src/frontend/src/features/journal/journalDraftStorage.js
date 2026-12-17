@@ -31,12 +31,14 @@ export function createJournalDraftStore({ userId, draftId = 'new', storage = () 
           storage().removeItem(key);
           return { status: 'expired' };
         }
-        return { status: 'restored', draft: createJournalDraft(value.draft), attempt: value.attempt, updatedAt: value.updatedAt, base: journalSnapshot(value.base) };
+        return { status: 'restored', draft: createJournalDraft(value.draft), attempt: value.attempt, updatedAt: value.updatedAt,
+          base: journalSnapshot(value.base), reviewStage: value.reviewStage === 'review' ? 'review' : 'draft' };
       } catch { return { status: 'unavailable' }; }
     },
-    write(draft, attempt = 'idle', base) {
+    write(draft, attempt = 'idle', base, reviewStage = 'draft') {
       try {
-        storage().setItem(key, JSON.stringify({ version: 1, updatedAt: now(), draft: createJournalDraft(draft), attempt, ...(journalSnapshot(base) ? { base: journalSnapshot(base) } : {}) }));
+        storage().setItem(key, JSON.stringify({ version: 1, updatedAt: now(), draft: createJournalDraft(draft), attempt,
+          reviewStage: reviewStage === 'review' ? 'review' : 'draft', ...(journalSnapshot(base) ? { base: journalSnapshot(base) } : {}) }));
         changed(userId);
         return true;
       } catch { return false; }

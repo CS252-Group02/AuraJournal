@@ -12,7 +12,7 @@ export default function RecordedJournalReview({ model, userId, draftId, recovere
     ? journalReturn(location.state, userId) : { to: '/', state: null, label: 'Back to Today' };
   const page = useRef(null);
   const [keepError, setKeepError] = useState('');
-  const workspace = useJournalEditor({ userId, draftId, persistEmpty: !recovered, initialValue: { content: recovered ? '' : model.reviewText },
+  const workspace = useJournalEditor({ userId, draftId, persistEmpty: !recovered, autoReview: true, initialValue: { content: recovered ? '' : model.reviewText },
     additionalWork: Boolean(model.capture.blob), onSaved: () => model.flow.reset(), onDiscard: onReset,
     canSave: () => !['connecting', 'recording', 'finalizing', 'proofreading', 'transcribing'].includes(model.flow.getSnapshot().phase),
     leaveMessage: model.capture.blob
@@ -20,7 +20,7 @@ export default function RecordedJournalReview({ model, userId, draftId, recovere
     discardMessage: 'Discard this recording and journal draft? Your audio and writing will be removed from this tab.',
   });
   const { draft, save, change, discard, replaceContent, message } = workspace;
-  const busy = save.status === 'saving', uncertain = save.status === 'uncertain';
+  const busy = save.status === 'saving' || save.status === 'preparing', uncertain = save.status === 'uncertain';
   const transcribing = model.phase === 'transcribing';
   useLayoutEffect(() => {
     model.flow.claimReview();
@@ -74,8 +74,9 @@ export default function RecordedJournalReview({ model, userId, draftId, recovere
         <button className="aj-btn aj-btn-quiet" type="button" disabled={busy || uncertain} onClick={keepAndReset}>Keep draft and record another</button>
         {keepError && <p className="aj-error" role="alert">{keepError}</p>}
       </section>
-      <JournalEditor value={draft.draft} onChange={change} onSubmit={save.save} onDiscard={discard}
-        automaticTitle automaticCategory progressMessage={save.progressMessage}
+      <JournalEditor value={draft.draft} onChange={change} onSubmit={save.submit} onDiscard={discard}
+        automaticTitle={!save.reviewed} automaticCategory={!save.reviewed} progressMessage={save.progressMessage}
+        reviewReady={save.reviewed} reviewNotice={save.reviewNotice} submitLabel={save.reviewed ? 'Save journal' : 'Review journal'}
         status={save.status === 'idle' && draft.hasWork ? 'dirty' : save.status} errors={save.errors} message={message}
         storageStatus={draft.storageStatus} recovery={draft.recovery} onAcknowledgeUncertain={save.acknowledgeUncertain}
         saveDisabled={transcribing} discardLabel={recovered ? 'Discard draft' : 'Discard recording and draft'} />
