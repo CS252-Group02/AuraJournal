@@ -1,0 +1,31 @@
+.policy-page { min-height: 100dvh; padding: 24px 20px 48px; background: var(--aj-bg); color: var(--aj-ink); }
+.policy-inner { max-width: 54rem; margin: 0 auto; min-width: 0; }
+.policy-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+.policy-brand { font-family: var(--aj-serif); font-size: 1.5rem; font-weight: 600; }
+.policy-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 16px 0; font-size: .875rem; line-height: 1.6; }
+.policy-links a, .policy-page a { color: var(--aj-accent-strong); text-underline-offset: .2em; }
+.policy-links a[aria-current="page"] { font-weight: 700; }
+:is(.policy-page, .policy-links) a:focus-visible,
+.policy-table-wrap:focus-visible { outline: 3px solid var(--aj-focus); outline-offset: 3px; }
+.policy-page h1 { margin-top: 32px; font-family: var(--aj-serif); font-size: clamp(2.25rem, 6vw, 3.5rem); letter-spacing: -.03em; line-height: 1.15; }
+.policy-meta { color: var(--aj-muted); font-size: .875rem; line-height: 1.6; }
+.policy-draft { margin: 24px 0; padding: 18px; border: 1px solid var(--aj-line-strong); border-radius: 4px; background: var(--aj-soft); line-height: 1.6; }
+.policy-draft p { margin: 8px 0 0; }
+.policy-content { color: var(--aj-body-text); font-size: 1rem; line-height: 1.75; overflow-wrap: anywhere; }
+.policy-content h2 { margin: 36px 0 12px; color: var(--aj-ink); font-size: 1.35rem; line-height: 1.4; }
+.policy-content p { margin: 12px 0; }
+.policy-content ul { padding-left: 24px; }
+.policy-content li + li { margin-top: 12px; }
+.policy-table-wrap { max-width: 100%; overflow-x: auto; margin: 20px 0; border: 1px solid var(--aj-line); border-radius: 4px; }
+.policy-table-wrap table { border-collapse: collapse; width: 100%; min-width: 32rem; background: var(--aj-surface); font-size: .9375rem; text-align: left; }
+.policy-table-wrap caption { padding: 12px 16px; background: var(--aj-soft); color: var(--aj-ink); text-align: left; font-weight: 650; }
+.policy-table-wrap :is(th, td) { padding: 12px 16px; border-top: 1px solid var(--aj-line); vertical-align: top; }
+.policy-table-wrap th { color: var(--aj-ink); font-weight: 600; }
+.policy-table-wrap thead { background: var(--aj-soft); }
+.policy-footer { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--aj-line); }
+.login-form .policy-links { margin: 8px 0 0; justify-content: center; gap: 6px 12px; font-size: .75rem; }
+@media (max-width: 480px) {
+  .policy-page { padding: 20px 16px 36px; }
+  .policy-header { gap: 12px; }
+  .policy-draft { padding: 14px; }
+}

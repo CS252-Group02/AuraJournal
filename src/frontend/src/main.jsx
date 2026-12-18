@@ -1,6 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import JournalPage from './pages/JournalPage.jsx';
 import JournalEditorPage from './pages/JournalEditorPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -12,6 +12,7 @@ import ReflectionChatPage from './pages/ReflectionChatPage.jsx';
 import ReflectionPage from './pages/ReflectionPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import { CookieNoticePage, PrivacyPolicyPage, TermsOfServicePage } from './features/privacy/PolicyPages.jsx';
 import AppShell from './components/layout/AppShell.jsx';
 import './styles/index.css';
 import { AuthProvider, GuestPage, PrivatePage } from './auth/Auth.jsx';
@@ -32,8 +33,11 @@ createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ThemeProvider>
       <BrowserRouter>
-        <AuthProvider>
-          <Routes>
+        <Routes>
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms" element={<TermsOfServicePage />} />
+          <Route path="/cookies" element={<CookieNoticePage />} />
+          <Route element={<AuthProvider><Outlet /></AuthProvider>}>
             <Route element={<PrivatePage><AppShell /></PrivatePage>}>
               <Route index element={<JournalPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
@@ -49,8 +53,8 @@ createRoot(document.getElementById('root')).render(
             </Route>
             <Route path="/login" element={<GuestPage><LoginPage /></GuestPage>} />
             <Route path="/register" element={<GuestPage><RegisterPage /></GuestPage>} />
-          </Routes>
-        </AuthProvider>
+          </Route>
+        </Routes>
       </BrowserRouter>
     </ThemeProvider>
   </React.StrictMode>,
