@@ -78,7 +78,8 @@ test('public draft policies remain accessible independently of authentication an
     await click('/privacy');
     const content = await evaluate("document.querySelector('.policy-content').innerText");
     for (const expression of [/Current application behavior/, /after successful transcription/, /Daily backups/, /30 days/, /14 days/,
-      /cleanup hourly/, /Privacy contact email: pending Team Lead confirmation/, /pending AI Team confirmation/,
+      /cleanup hourly/, /Recorded entries can prepare suggestions automatically/, /before you edit the fields or save/,
+      /Privacy contact email: pending Team Lead confirmation/, /pending AI Team confirmation/,
       /does not claim these periods or cleanup jobs are already enforced/, /Categories, artwork, chat history and saved reflections are outside this export/]) {
       assert.match(content, expression);
     }

@@ -16,7 +16,8 @@ export function PrivacyPolicyPage() {
     <p>AuraJournal lets you write or dictate private journal entries and revisit them through a calendar,
       reflections, chat and illustrations. This policy explains what happens to your information when you use the student project.</p>
     <p><strong>Before you write or record,</strong> keep in mind that transcription and proofreading can send information to AI services
-      before you save an entry. Saving can also trigger automatic titles, categories and artwork. Discarding a draft cannot recall a request already sent.</p>
+      before you save an entry. Preparing journal review can also send text for automatic titles and categories;
+      saving can trigger artwork. Discarding a draft cannot recall a request already sent.</p>
 
     <h2>Information we use</h2>
     <PolicyTable caption="Information and purposes" headings={['Information', 'Why we use it']} rows={[
@@ -37,11 +38,13 @@ export function PrivacyPolicyPage() {
       Backend handlers process audio in memory. Saved journals contain text.</p>
     <PolicyTable caption="AI services and information sent" headings={['Service', 'When it receives information', 'What it receives']} rows={[
       [<a href="https://developers.deepgram.com/trust-security/your-data">Deepgram</a>, 'During live transcription or when a completed recording is uploaded or retried', 'Audio needed to create the transcript.'],
-      [<a href="https://console.groq.com/docs/your-data">Groq</a>, 'Proofreading, automatic title or category suggestions, reflection, journal questions, chat and preparation of artwork', 'Depending on the feature, transcript or journal text, dates, source identifiers, questions and relevant conversation context.'],
+      [<a href="https://console.groq.com/docs/your-data">Groq</a>, 'Proofreading, preparing automatic title or category suggestions (including automatic recorded review), reflection, journal questions, chat and preparation of artwork', 'Depending on the feature, transcript or journal text, dates, source identifiers, questions and relevant conversation context.'],
       [<a href="https://www.pixellab.ai/privacypolicy">PixelLab</a>, 'When automatic artwork is enabled and an entry is saved or its text changes', 'A scene description derived from the entry. It can reflect personal details in your writing.'],
     ]} />
-    <p>You can turn off AI proofreading in Settings. Where the editor offers automatic choices, enter a title and select a category yourself
-      to avoid those two suggestions. The artwork disclosure describes automatic processing when artwork is enabled on the server;
+    <p>You can turn off AI proofreading in Settings. For typed entries, enter a title and select a category before choosing <strong>Review journal</strong>
+      to avoid those two suggestions. Recorded entries can prepare suggestions automatically when a valid transcript enters review,
+      before you edit the fields or save the entry. You can review and change suggested metadata before saving.
+      Turning off proofreading does not turn off other AI features. The artwork disclosure describes automatic processing when artwork is enabled on the server;
       Settings currently has no personal artwork switch.</p>
     <p>Reflection Chat sends relevant messages and selected journal excerpts to Groq. Sending the first message starts a conversation
       with journal access acknowledged. Existing conversations without access offer <strong>Continue with journals</strong>.
@@ -147,7 +150,7 @@ export function CookieNoticePage() {
       The server stores a hash of the token. The cookie contains neither journal text nor your password.</p>
     <h2>Other information kept by your browser</h2>
     <PolicyTable caption="Browser storage and lifetimes" headings={['Browser storage', 'Information and purpose', 'When it goes away']} rows={[
-      ['Tab storage (sessionStorage)', 'Account-specific drafts can include journal text, transcribed text, title, category, dates, an earlier version of an edited entry and save status. This helps recover unfinished work.',
+      ['Tab storage (sessionStorage)', 'Account-specific drafts can include journal text, transcribed text, title, category, dates, an earlier version of an edited entry, review stage and save status. This helps recover unfinished work.',
         'Saving or discarding normally clears the draft. The app removes expired drafts when read after 24 hours without edits. Closing the tab normally ends tab storage, though browser session restoration can affect this.'],
       ['Tab storage', 'A one-time flag shows confirmation after account deletion.', 'The app removes the flag when it reads the notice.'],
       ['Device storage (localStorage)', 'Theme, palettes, motion, starting method, microphone selection, proofreading and display preferences. People using the same browser profile may share these settings.', 'Until changed or cleared in this browser.'],
