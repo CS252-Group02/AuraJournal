@@ -78,13 +78,59 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await browser.call('Page.reload');
     await wait(`__editor?.identity !== ${old} && document.querySelector('.journal-editor')`);
   };
-  const submit = () => click('.journal-editor button[type=submit]');
+  const reviewOnly = () => click('.journal-editor button[type=submit]');
+  const submit = async () => {
+    const reviewing = await evaluate("document.querySelector('.journal-editor button[type=submit]').textContent === 'Review journal'");
+    await reviewOnly();
+    if (!reviewing) return;
+    await wait("!document.querySelector('.journal-editor') || document.querySelector('.journal-editor').getAttribute('aria-busy') === 'false' || __editor.releaseTitle");
+    if (await evaluate("document.querySelector('.journal-editor button[type=submit]')?.textContent === 'Save journal'")) await reviewOnly();
+  };
   const posts = () => evaluate("__editor.requests.filter(r=>r.path==='/api/entries'&&r.method==='POST').length");
   const discard = async () => { accept = true; await click('.journal-editor-actions button[type=button]'); await wait("location.pathname==='/'"); accept = false; };
   const start = async () => {
     await click('.home-start .journal-method-toggle'); await wait("document.querySelector('.journal-method-popover:popover-open')");
     await click('.journal-method-popover:popover-open a[href="/journal/new"]'); await wait("document.querySelector('.journal-editor')");
   };
+
+  await context.test('written review shows editable suggestions and survives refresh without saving or regenerating', async () => {
+    await navigate('/journal/new');
+    await fill('#journal-content', 'I finished a fictional assignment.');
+    assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').textContent"), 'Review journal');
+    await reviewOnly(); await wait("document.querySelector('.journal-editor-review')");
+    assert.equal(await posts(), 0);
+    assert.equal(await evaluate("document.querySelector('#journal-title').value"), 'An afternoon journal');
+    assert.equal(await evaluate("document.querySelector('#journal-category').value"), 'study');
+    assert.equal(await evaluate("document.querySelector('#journal-title').readOnly"), false);
+    await fill('#journal-title', 'My corrected title');
+    await evaluate("const category=document.querySelector('#journal-category');category.value='work';category.dispatchEvent(new Event('change',{bubbles:true}))");
+    await fill('#journal-content', 'My corrected fictional journal.');
+    await reload();
+    await wait("document.querySelector('.journal-editor-review')");
+    assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').textContent"), 'Save journal');
+    assert.equal(await evaluate("__editor.requests.some(row=>row.path.startsWith('/api/ai/'))"), false);
+    assert.equal(await posts(), 0);
+    await reviewOnly(); await wait("document.querySelector('.entry-paper')");
+    assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'My corrected title');
+    assert.equal(await evaluate("document.querySelector('.entry-text').textContent"), 'My corrected fictional journal.');
+    assert.match(await evaluate("document.querySelector('.entry-about').textContent"), /Work/);
+    assert.equal(await posts(), 1);
+  });
+
+  await context.test('fallback values are editable before save and cleared suggestions stay cleared', async () => {
+    await navigate('/journal/new'); await fill('#journal-content', 'A fictional walk.');
+    await evaluate("__editor.titleMode='503'");
+    await reviewOnly(); await wait("document.querySelector('.journal-editor-review')");
+    assert.equal(await posts(), 0);
+    assert.match(await evaluate("document.querySelector('.journal-editor-review').textContent"), /unavailable/);
+    assert.match(await evaluate("document.querySelector('#journal-title').value"), /^Journal · /);
+    assert.equal(await evaluate("document.querySelector('#journal-category option[value=\"\"]').textContent"), 'Uncategorized');
+    await fill('#journal-title', '');
+    await reviewOnly(); await wait("document.querySelector('.entry-paper')");
+    const saved = await evaluate("__editor.requests.find(row=>row.path==='/api/entries'&&row.method==='POST').body");
+    assert.equal(saved.title, undefined); assert.equal(saved.category, undefined);
+    assert.equal(await evaluate("__editor.requests.filter(row=>row.path.startsWith('/api/ai/')).length"), 1);
+  });
 
   await context.test('Today and floating creation controls offer both methods and honor the saved preference', async () => {
     await navigate('/', '.home-page'); await click('.home-start .journal-method-toggle');
@@ -283,7 +329,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     assert.equal(await posts(), 1);
     assert.match(await evaluate("document.querySelector('.entry-title h1').textContent"), /^Journal · /);
     assert.equal(await evaluate("document.querySelector('.entry-text').textContent"), 'Mình đọc sách ở thư viện sau giờ học.');
-    assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /date title/);
+    assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /journal is saved/);
     await navigate('/journal/new');
     await fill('#journal-content', 'Mình đọc sách ở thư viện sau giờ học.');
     await evaluate("const category=document.querySelector('#journal-category');category.value='study';category.dispatchEvent(new Event('change',{bubbles:true}));");
@@ -294,7 +340,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await evaluate("document.querySelector('.journal-editor').requestSubmit()");
     assert.equal(await posts(), 0);
     assert.equal(await evaluate("__editor.requests.filter(row=>row.path==='/api/ai/suggest-title').length"), 1);
-    await evaluate('__editor.releaseTitle()'); await wait("document.querySelector('.entry-paper')");
+    await evaluate('__editor.releaseTitle()'); await wait("document.querySelector('.journal-editor-review')"); await submit(); await wait("document.querySelector('.entry-paper')");
     assert.equal(await posts(), 1);
     assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'Đọc sách sau giờ học');
   });
@@ -309,14 +355,14 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').textContent"), 'Choosing category…');
     assert.equal(await evaluate("__editor.requests.filter(row=>row.path==='/api/ai/suggest-metadata').length"), 1);
     assert.equal(await evaluate("__editor.requests.find(row=>row.path==='/api/ai/suggest-metadata').body.include_title"), false);
-    await evaluate('__editor.releaseTitle()'); await wait("document.querySelector('.entry-paper')");
+    await evaluate('__editor.releaseTitle()'); await wait("document.querySelector('.journal-editor-review')"); await submit(); await wait("document.querySelector('.entry-paper')");
     assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'My own assignment title');
     assert.match(await evaluate("document.querySelector('.entry-about').textContent"), /Study/);
     await navigate('/journal/new');
     await fill('#journal-content', 'A fictional journal with unavailable classification.');
     await evaluate("__editor.titleMode='503'"); await submit(); await wait("document.querySelector('.entry-paper')");
     assert.match(await evaluate("document.querySelector('.entry-about').textContent"), /Uncategorized/);
-    assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /Uncategorized/);
+    assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /journal is saved/);
     assert.equal(await evaluate("__editor.requests.filter(row=>row.path==='/api/ai/suggest-metadata').length"), 1);
     assert.equal(await evaluate("__editor.requests.some(row=>row.path==='/api/ai/suggest-title')"), false);
   });

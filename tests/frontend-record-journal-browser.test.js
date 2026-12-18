@@ -127,7 +127,7 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     await evaluate('new Promise(resolve=>setTimeout(resolve,350))');
   };
   const stop = () => click('.record-trigger');
-  const review = () => wait("document.querySelector('.record-review-page .journal-editor')");
+  const review = () => wait("document.querySelector('.record-review-page .journal-editor')?.getAttribute('aria-busy') === 'false'");
   const submit = () => click('.journal-editor button[type=submit]');
   const posts = () => evaluate("__record.requests.filter(r=>r.path==='/api/entries'&&r.method==='POST')");
   const keys = () => evaluate("Object.keys(sessionStorage).filter(k=>k.startsWith('aurajournal:journal-draft:'))");
@@ -143,7 +143,7 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     assert.ok(await evaluate("document.querySelector('audio')?.src.startsWith('blob:')"));
     assert.match(await evaluate("document.querySelector('.record-original').textContent"), /Original live journal/);
     assert.match(await evaluate("document.querySelector('#journal-art-disclosure').textContent"), /Groq.*PixelLab/);
-    assert.equal(await evaluate('__record.writes.length'), 1);
+    assert.equal(await evaluate('__record.writes.filter(row=>!row.draft.title && !row.draft.category).length'), 1);
     await fill('My edited recording.'); await evaluate('dispatchEvent(new Event("resize"))');
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'My edited recording.');
     assert.equal((await posts()).length, 0);
@@ -155,23 +155,32 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
 
   await context.test('voice title failures save the complete reviewed writing with a date title', async () => {
     await fresh({ titleMode: '503' }); await start(); await stop(); await review();
+    assert.equal((await posts()).length, 0);
+    assert.match(await evaluate("document.querySelector('.journal-editor-review').textContent"), /unavailable/);
     await submit(); await wait("document.querySelector('.entry-paper')");
     assert.equal((await posts()).length, 1);
     assert.match((await posts())[0].body.title, /^Journal · /);
     assert.equal((await posts())[0].body.content, 'Proofread live journal.');
     assert.equal(await evaluate("document.querySelector('.entry-text').textContent"), 'Proofread live journal.');
-    assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /date title/);
+    assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /journal is saved/);
   });
 
   await context.test('voice creation obtains title and category with one metadata request', async () => {
     await fresh({}); await start(); await stop(); await review();
+    assert.equal((await posts()).length, 0);
+    assert.equal(await evaluate("document.querySelector('#journal-title').value"), 'A recorded afternoon');
+    assert.equal(await evaluate("document.querySelector('#journal-category').value"), 'personal');
+    assert.equal(await evaluate("document.querySelector('#journal-title').readOnly"), false);
+    await evaluate("const title=document.querySelector('#journal-title');title.focus();title.select()");
+    await browser.call('Input.insertText', { text: 'My reviewed recording' });
+    await evaluate("const category=document.querySelector('#journal-category');category.value='habits';category.dispatchEvent(new Event('change',{bubbles:true}))");
     await submit(); await wait("document.querySelector('.entry-paper')");
     const requests = await evaluate("__record.requests.filter(row=>row.path.startsWith('/api/ai/'))");
     assert.equal(requests.length, 1);
     assert.equal(requests[0].path, '/api/ai/suggest-metadata');
     assert.equal(requests[0].body.include_title, true);
-    assert.equal((await posts())[0].body.category, 'personal');
-    assert.equal((await posts())[0].body.title, 'A recorded afternoon');
+    assert.equal((await posts())[0].body.category, 'habits');
+    assert.equal((await posts())[0].body.title, 'My reviewed recording');
   });
 
   await context.test('failed, disabled or skipped proofreading keeps original; late AI cannot replace edits', async () => {
@@ -206,7 +215,7 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     assert.ok(await evaluate("document.querySelector('audio')?.src.startsWith('blob:')"));
     await evaluate("__record.upload='success';__record.releaseUpload()"); await review();
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Uploaded recording journal.');
-    assert.equal(await evaluate('__record.uploads.length'), 1); assert.equal(await evaluate('__record.writes.length'), 1);
+    assert.equal(await evaluate('__record.uploads.length'), 1); assert.equal(await evaluate('__record.writes.filter(row=>!row.draft.title && !row.draft.category).length'), 1);
     assert.equal(await evaluate('__record.uploads[0].type'), 'audio/webm;codecs=opus');
     assert.ok(await evaluate('__record.uploads[0].size>0'));
   });

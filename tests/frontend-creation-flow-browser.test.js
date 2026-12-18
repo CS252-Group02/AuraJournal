@@ -67,7 +67,14 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
       .write(createJournalDraft({title:'Fictional draft title',category:'personal',content:'Fictional recoverable writing.'}),${JSON.stringify(attempt)});
   })()`);
   const clear = () => evaluate(`Object.keys(sessionStorage).filter(key=>key.startsWith('aurajournal:journal-draft:')).forEach(key=>sessionStorage.removeItem(key));dispatchEvent(new Event('focus'))`);
-  const submit = () => click('.journal-editor button[type=submit]');
+  const submit = async () => {
+    const reviewing = await evaluate("document.querySelector('.journal-editor button[type=submit]').textContent === 'Review journal'");
+    await click('.journal-editor button[type=submit]');
+    if (reviewing) {
+      await wait("!document.querySelector('.journal-editor') || document.querySelector('.journal-editor').getAttribute('aria-busy') === 'false'");
+      if (await evaluate("document.querySelector('.journal-editor button[type=submit]')?.textContent === 'Save journal'")) await click('.journal-editor button[type=submit]');
+    }
+  };
   const posts = () => evaluate('__creation.requests.filter(r=>r.path==="/api/entries"&&r.method==="POST").length');
   const width = async value => {
     await browser.call('Emulation.setDeviceMetricsOverride', { width: value, height: 900, deviceScaleFactor: 1, mobile: value < 768 });

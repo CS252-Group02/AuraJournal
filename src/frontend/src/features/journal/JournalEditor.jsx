@@ -6,10 +6,15 @@ import { JOURNAL_CATEGORIES, journalLength, MAX_JOURNAL_LENGTH } from './journal
 // fields without inheriting creation, storage, navigation or API ownership.
 export default function JournalEditor({ value, onChange, onSubmit, onDiscard, status = 'idle', errors = {},
   message = '', storageStatus = 'empty', recovery, onAcknowledgeUncertain, saveDisabled = false, discardLabel = 'Discard draft', submitLabel = 'Save journal', readOnly = false, uncertainFeedback, showArtDisclosure = true,
-  automaticTitle = false, automaticCategory = false, progressMessage = 'Saving…' }) {
-  const busy = status === 'saving' || status === 'checking';
+  automaticTitle = false, automaticCategory = false, progressMessage = 'Saving…', reviewReady = false, reviewNotice = '' }) {
+  const busy = status === 'saving' || status === 'checking' || status === 'preparing';
   const count = journalLength(value.content);
   return <form className="journal-editor" onSubmit={onSubmit} noValidate aria-label="Journal editor" aria-busy={busy}>
+    {reviewReady && !busy && !['uncertain', 'saved', 'session-expired'].includes(status) && <section className="journal-editor-review" aria-label="Journal review" role="status">
+      <h2>Ready to review</h2>
+      <p>Check your title and category. You can edit any field before saving.</p>
+      {reviewNotice && <p>{reviewNotice}</p>}
+    </section>}
     <div className="journal-editor-metadata">
       <div><label htmlFor="journal-title">Title</label>
         <input id="journal-title" value={value.title} readOnly={busy || readOnly}
@@ -17,7 +22,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
           onChange={event => onChange('title', event.target.value)}
           aria-invalid={Boolean(errors.title)}
           aria-describedby={[automaticTitle && 'journal-title-hint', errors.title && 'journal-title-error'].filter(Boolean).join(' ') || undefined} />
-        {automaticTitle && <p id="journal-title-hint" className="journal-editor-note">For automatic titles, your journal text is sent to Groq when you save. If unavailable, a date title is used.</p>}
+        {automaticTitle && <p id="journal-title-hint" className="journal-editor-note">Preparing suggestions sends your text to Groq for a title if this is blank. You can edit it before saving. If unavailable, a date title is used.</p>}
         {errors.title && <p id="journal-title-error" className="aj-error" role="alert">{errors.title}</p>}</div>
       <div><label htmlFor="journal-category">Category</label>
         <select id="journal-category" value={value.category} disabled={busy || readOnly}
@@ -29,7 +34,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
           {value.category && !Object.hasOwn(JOURNAL_CATEGORIES, value.category) &&
             <option value={value.category} disabled>Unavailable category</option>}
         </select>
-        {automaticCategory && <p id="journal-category-hint" className="journal-editor-note">Automatic categorization sends journal text to Groq. If unavailable, it saves as Uncategorized.</p>}
+        {automaticCategory && <p id="journal-category-hint" className="journal-editor-note">Preparing suggestions sends your text to Groq for a category if none is selected. You can change it before saving. If unavailable, it remains Uncategorized.</p>}
         {errors.category && <p id="journal-category-error" className="aj-error" role="alert">{errors.category}</p>}</div>
     </div>
     <div className="journal-editor-date"><label htmlFor="journal-date">Journal date</label>

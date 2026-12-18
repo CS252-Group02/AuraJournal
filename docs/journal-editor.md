@@ -213,26 +213,32 @@ real microphone/provider quality and cross-browser release checks remain separat
 
 ## Automatic titles for new journals
 
-Write a title yourself or leave the field blank when saving a new written journal
-or reviewed voice transcript. A blank or whitespace-only title sends the draft
+Write a title yourself or leave the field blank when preparing a new written journal
+or voice transcript for review. A blank or whitespace-only title sends the draft
 text to the authenticated suggestion endpoint. When Category is also automatic,
 `POST /api/ai/suggest-metadata` obtains both fields in one request. With a manually
 chosen category, `POST /api/ai/suggest-title` supplies the title. Groq
 suggests a brief title in the journal's language, normally 3–8 words and at most
 100 characters, using the recorded content as evidence.
 
-The editor shows “Generating title…” while locked. A successful title is validated,
-displayed in the draft and kept in device recovery before the journal submission.
-The account is checked again before submission. The interface then shows
-“Saving journal…” and creates the entry with its title through the existing
-`POST /api/entries` contract. The journal submission receives its own 30-second
-timeout window after the generation/preflight window.
+For writing, **Review journal** prepares suggestions without creating an entry.
+For recordings, suggestions are prepared automatically when the final transcript
+review opens. Empty or oversized transcripts wait for corrections and a manual
+**Review journal** action. Preparation temporarily locks fields and shows
+**Generating title…** or **Choosing category…**.
+
+After preparation, **Ready to review** shows editable title/category values.
+The writer can change any field, then explicitly choose **Save journal**.
+Changing text or date preserves the displayed metadata. Clearing a suggestion is
+also respected. Saving never invokes generation again. The account is checked
+before sending text to Groq and again before the journal creation request.
+**Saving journal…** creates the entry through the existing `POST /api/entries`
+contract with its own 30-second timeout.
 
 Optional generation has a separate 2.5-second deadline. Provider outages,
 disabled generation, invalid output and quota failures use `Journal · YYYY-MM-DD`
-locally, preserving all writing and allowing the save to continue. Entry Detail
-confirms that a date title was used and it can be edited normally. The parent
-request signal remains valid for persistence; late title output is ignored.
+locally, preserving all writing. The review step displays the fallback and an
+unavailability notice before saving. Late title output is ignored.
 Authentication, permission, invalid journal data, account changes and cancellation
 still stop submission. Identity is verified again before POST even after fallback.
 Generated or fallback titles retained after a rejected submission are reused.
@@ -263,19 +269,23 @@ and balanced mixed-topic entries. Category keys are the existing lowercase value
 
 An automatic category and blank title share one metadata request and one shared
 AI budget charge. A manual title is preserved while only the category is requested.
-Two manual values proceed directly to saving. The interface shows **Choosing
-category…** during optional generation and **Saving journal…** during persistence.
+Two manual values skip Groq and still enter review. The interface shows
+**Choosing category…** during optional generation and **Saving journal…** only
+after the writer explicitly confirms the reviewed draft.
 
 The optional request has a 2.5-second deadline. Recoverable failures, invalid
-output and throttling save the category as Uncategorized. A missing title uses
-the current date-title fallback in the same case. The save notice identifies the
-Uncategorized result so the writer can choose a category when editing. Permission
-and authentication errors, cancellation and invalid journal data retain the
+output and throttling display Uncategorized during review. A missing title uses
+the current date-title fallback in the same case. The writer can adjust both
+values before saving. Permission and authentication errors, cancellation and
+invalid journal data retain the
 current recovery behavior.
 
 Successful suggestions are validated and persisted in the device draft before
-submission. Rejected saves reuse those values, and uncertain saves retain the
-existing duplicate protection. Editing a saved entry accepts explicit category
+submission. The review stage is stored alongside the fields, so refresh restores
+**Save journal** without repeating generation, including intentionally blank
+metadata. Older drafts without a review stage still enter review normally.
+Rejected saves reuse displayed values, and uncertain saves retain the existing
+duplicate protection. Editing a saved entry accepts explicit category
 changes or clearing the category. Existing entries receive categorization when
 their author chooses a category through editing.
 
@@ -288,3 +298,28 @@ Verification completed with 168 focused backend tests, 303 frontend unit tests,
 60 browser checks across written/voice creation, account controls and saved-entry
 management, plus the production build. Backend integration used disposable
 PostgreSQL schemas. Provider responses were mocked throughout these checks.
+
+## Metadata review verification
+
+The writing and recording browser checks cover separate preparation and creation,
+editable suggestions, provider-disabled fallback before saving, refresh without
+regeneration, manual metadata and intentionally cleared suggestions. Shared unit
+checks cover cancellation, account changes, invalid output, timeout and uncertain
+creation recovery. Provider responses are mocked, with no live Groq calls.
+
+Saved-entry editing and API contracts are unchanged. This rewire needs no database
+migration or new environment setting. The optional preparation window and AI
+allowances remain unchanged.
+
+Verification for the review rewire passed 308 frontend unit tests, 32 focused
+writing/recording browser checks, the account-control and saved-entry editing
+browser suites, and the production build. The broader navigation run found two
+existing failures, both reproduced against unchanged parent `a1382ba`:
+
+- `frontend-user-navigation-browser.test.js` loses the previous Moments in Pixels
+  week parameter on return.
+- `frontend-creation-flow-browser.test.js` intermittently fails to restore the
+  Weekly recap scroll position. It passed the first baseline run and failed the
+  second baseline run.
+
+These navigation failures remain separate from metadata preparation and saving.

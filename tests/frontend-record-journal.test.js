@@ -46,7 +46,7 @@ test('recovery expires individual records, reports corrupt/unavailable storage a
 
 // Minimal React hook runtime for deterministic save lifecycle tests; requests use
 // the real journal services/validation with a scripted existing API boundary.
-async function saveFixture({ content = 'Reviewed recording.', title = 'Reviewed recording', category = 'personal', canSave = () => true, post, profile, suggest, metadata } = {}) {
+async function saveFixture({ content = 'Reviewed recording.', title = 'Reviewed recording', category = 'personal', canSave = () => true, post, profile, suggest, metadata, reviewed = Boolean(title.trim() && category) } = {}) {
   const slots = [], effects = []; let cursor = 0;
   const react = {
     useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial;
@@ -56,7 +56,8 @@ async function saveFixture({ content = 'Reviewed recording.', title = 'Reviewed 
   };
   const auth = new Set(), calls = [], persisted = []; let cleared = 0, saved = null, savedOptions = null, epoch = 0;
   const value = createJournalDraft({ content, title, category, journal_date: '2026-12-07' });
-  const draft = { initialAttempt: 'idle', valueRef: { current: value }, persist: (v, attempt) => persisted.push({ v, attempt }), clear: () => { cleared++; return true; } };
+  const draft = { initialAttempt: 'idle', initialReviewStage: reviewed ? 'review' : 'draft', valueRef: { current: value }, persist: (v, attempt) => persisted.push({ v, attempt }), clear: () => { cleared++; return true; } };
+  draft.markReviewed = () => { draft.initialReviewStage = 'review'; draft.persist(draft.valueRef.current, 'idle'); };
   draft.update = (field, next) => { draft.valueRef.current = { ...draft.valueRef.current, [field]: next }; draft.persist(draft.valueRef.current, 'idle'); };
   const adapters = { epoch: () => epoch, subscribe: listener => { auth.add(listener); return () => auth.delete(listener); },
     async api(path, options = {}) {
@@ -78,10 +79,66 @@ async function saveFixture({ content = 'Reviewed recording.', title = 'Reviewed 
   globalThis.__recordJournalApi = adapters;
   const render = () => { cursor = 0; return module.exports.useJournalSave({ userId: 'a', draft, canSave, onSaved: (value, options) => { saved = value; savedOptions = options; } }); };
   let view = render(); const cleanups = effects.map(effect => effect());
-  return { calls, persisted, draft, render, get view() { return view = render(); }, get cleared() { return cleared; }, get saved() { return saved; }, get savedOptions() { return savedOptions; },
+  return { calls, persisted, draft, render, async complete() {
+    if (!render().reviewed) await render().prepare();
+    if (render().reviewed) await render().save();
+  }, get view() { return view = render(); }, get cleared() { return cleared; }, get saved() { return saved; }, get savedOptions() { return savedOptions; },
     expire() { epoch++; auth.forEach(listener => listener()); }, cleanup() { cleanups.forEach(fn => fn?.()); delete globalThis.__recordJournalApi; } };
 }
 const tick = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+
+test('review prepares editable metadata without creating an entry, and save uses the final displayed values', async context => {
+  const f = await saveFixture({ title: '', category: '' }); context.after(f.cleanup);
+  await f.view.save();
+  assert.equal(f.calls.length, 0, 'save cannot bypass review');
+  await f.view.submit();
+  assert.equal(f.view.reviewed, true);
+  assert.equal(f.view.status, 'idle');
+  assert.equal(f.saved, null);
+  assert.equal(f.cleared, 0);
+  assert.equal(f.calls.some(call => call.path === '/api/entries'), false);
+  f.draft.update('title', 'My corrected title');
+  f.draft.update('category', 'work');
+  f.draft.update('content', 'My corrected writing.');
+  f.draft.update('journal_date', '2026-12-08');
+  await f.view.submit();
+  assert.equal(f.saved.title, 'My corrected title');
+  assert.equal(f.saved.category, 'work');
+  assert.equal(f.saved.content, 'My corrected writing.');
+  assert.equal(f.saved.journal_date, '2026-12-08');
+  assert.equal(f.calls.filter(call => call.path.startsWith('/api/ai/')).length, 1);
+});
+
+test('clearing reviewed suggestions and restoring reviewed drafts never triggers generation on save', async context => {
+  const f = await saveFixture({ title: '', category: '' }); context.after(f.cleanup);
+  await f.view.prepare();
+  f.draft.update('title', ''); f.draft.update('category', '');
+  await f.view.save();
+  assert.equal(f.saved.title ?? null, null);
+  assert.equal(f.saved.category ?? null, null);
+  assert.equal(f.calls.filter(call => call.path.startsWith('/api/ai/')).length, 1);
+
+  const restored = await saveFixture({ title: '', category: '', reviewed: true }); context.after(restored.cleanup);
+  await restored.view.prepare(); await restored.view.save();
+  assert.equal(restored.calls.some(call => call.path.startsWith('/api/ai/')), false);
+  assert.equal(restored.saved.title ?? null, null);
+});
+
+test('provider fallback is displayed before saving and manual metadata skips generation during review', async context => {
+  const f = await saveFixture({ title: '', category: '', metadata: async () => { throw Object.assign(new Error('Unavailable'), { status: 503 }); } });
+  context.after(f.cleanup);
+  await f.view.prepare();
+  assert.equal(f.saved, null);
+  assert.equal(f.view.reviewed, true);
+  assert.match(f.view.reviewNotice, /unavailable/);
+  assert.equal(f.draft.valueRef.current.title, 'Journal · 2026-12-07');
+  assert.equal(f.draft.valueRef.current.category, '');
+  const manual = await saveFixture({ reviewed: false }); context.after(manual.cleanup);
+  await manual.view.prepare();
+  assert.equal(manual.view.reviewed, true);
+  assert.equal(manual.calls.some(call => call.path.startsWith('/api/ai/')), false);
+  assert.equal(manual.saved, null);
+});
 
 test('new metadata generation covers every manual/automatic title and category combination', async () => {
   for (const [title, category, endpoint] of [
@@ -90,7 +147,7 @@ test('new metadata generation covers every manual/automatic title and category c
   ]) {
     const f = await saveFixture({ title, category });
     try {
-      await f.view.save();
+      await f.complete();
       const ai = f.calls.filter(call => call.path.startsWith('/api/ai/'));
       assert.equal(ai.length, endpoint ? 1 : 0);
       if (endpoint) assert.equal(ai[0].path, endpoint);
@@ -113,12 +170,11 @@ test('failed and invalid classification saves Uncategorized and preserves manual
       return outcome;
     } });
     try {
-      await f.view.save();
+      await f.complete();
       assert.equal(f.view.status, 'saved');
       assert.equal(f.saved.category ?? null, null);
       assert.equal(f.saved.title, 'Reviewed recording');
-      assert.equal(f.savedOptions.fallbackCategory, true);
-      assert.equal(f.savedOptions.fallbackTitle, false);
+      assert.match(f.view.reviewNotice, /unavailable/);
     } finally { f.cleanup(); }
   }
 });
@@ -131,11 +187,11 @@ test('combined suggestions persist before POST and are reused after rejected sav
     if (reject) throw Object.assign(new Error('Review journal'), { status: 422 });
     return { id: '11111111-1111-4111-8111-111111111111', ...options.body };
   } }); context.after(f.cleanup);
-  await f.view.save();
+  await f.complete();
   assert.equal(f.draft.valueRef.current.category, 'study');
   assert.equal(f.draft.valueRef.current.title, 'Đọc sách sau giờ học');
   assert.equal(f.persisted.at(-1).attempt, 'idle');
-  reject = false; await f.view.save();
+  reject = false; await f.complete();
   assert.equal(f.view.status, 'saved');
   assert.equal(f.calls.filter(call => call.path === '/api/ai/suggest-metadata').length, 1);
 });
@@ -144,7 +200,7 @@ test('classification timeout saves once and late metadata cannot change the save
   let release;
   const f = await saveFixture({ title: '', category: '', metadata: () => new Promise(resolve => { release = resolve; }) });
   context.after(f.cleanup); context.mock.timers.enable({ apis: ['setTimeout'] });
-  const pending = f.view.save(); await tick(); await f.view.save();
+  const pending = f.complete(); await tick(); await f.complete();
   assert.equal(f.view.progressMessage, 'Choosing category…');
   context.mock.timers.tick(2500); await pending;
   assert.equal(f.saved.title, 'Journal · 2026-12-07');
@@ -158,7 +214,7 @@ test('account changes during classification discard suggestions before persisten
   let release;
   const f = await saveFixture({ category: '', metadata: () => new Promise(resolve => { release = resolve; }) });
   context.after(f.cleanup);
-  const pending = f.view.save(); await tick(); f.expire();
+  const pending = f.complete(); await tick(); f.expire();
   release({ suggested_title: null, suggested_category: 'work' }); await pending;
   assert.equal(f.saved, null);
   assert.equal(f.draft.valueRef.current.category, '');
@@ -170,9 +226,9 @@ test('blank new titles generate once, retain Unicode, and are persisted before j
     let release;
     const f = await saveFixture({ title, content: 'Mình đọc sách sau giờ học.',
       suggest: () => new Promise(resolve => { release = resolve; }) });
-    const pending = f.view.save(); await tick(); await f.view.save();
+    const pending = f.complete(); await tick(); await f.complete();
     assert.equal(f.view.progressMessage, 'Generating title…');
-    assert.equal(f.view.status, 'saving');
+    assert.equal(f.view.status, 'preparing');
     assert.equal(f.calls.filter(call => call.path === '/api/entries').length, 0);
     release({ suggested_title: '  Đọc sách sau giờ học  ' }); await pending;
     assert.deepEqual(f.calls.map(call => call.path), ['/api/auth/me', '/api/ai/suggest-title', '/api/auth/me', '/api/entries']);
@@ -187,7 +243,7 @@ test('blank new titles generate once, retain Unicode, and are persisted before j
 test('manual titles bypass Groq and keep their existing normalization', async context => {
   const f = await saveFixture({ title: '  My own title  ', suggest: () => { throw new Error('Unexpected AI call'); } });
   context.after(f.cleanup);
-  await f.view.save();
+  await f.complete();
   assert.equal(f.saved.title, 'My own title');
   assert.equal(f.calls.some(call => call.path === '/api/ai/suggest-title'), false);
 });
@@ -195,7 +251,7 @@ test('manual titles bypass Groq and keep their existing normalization', async co
 test('provider outages save complete recorded writing with a local editable title', async () => {
   for (const status of [404, 429, 502, 503, 504, undefined]) {
     const f = await saveFixture({ title: '', suggest: async () => { throw Object.assign(new Error('Unavailable'), { status }); } });
-    await f.view.save();
+    await f.complete();
     assert.equal(f.view.status, 'saved');
     assert.equal(f.saved.content, 'Reviewed recording.');
     assert.equal(f.saved.title, 'Journal · 2026-12-07');
@@ -206,7 +262,7 @@ test('provider outages save complete recorded writing with a local editable titl
 test('invalid title responses save with deterministic local titles', async () => {
   for (const result of [null, {}, { suggested_title: '' }, { suggested_title: 'a'.repeat(101) }, { suggested_title: 'Two\nlines' }]) {
     const f = await saveFixture({ title: '', suggest: async () => result });
-    await f.view.save();
+    await f.complete();
     assert.equal(f.view.status, 'saved');
     assert.equal(f.saved.title, 'Journal · 2026-12-07'); f.cleanup();
   }
@@ -218,9 +274,9 @@ test('a generated title survives a rejected save and is reused on retry', async 
     if (fail) throw Object.assign(new Error('Review content'), { status: 422 });
     return { id: '11111111-1111-4111-8111-111111111111', ...options.body };
   } }); context.after(f.cleanup);
-  await f.view.save();
+  await f.complete();
   assert.equal(f.draft.valueRef.current.title, 'A quiet afternoon');
-  fail = false; await f.view.save();
+  fail = false; await f.complete();
   assert.equal(f.calls.filter(call => call.path === '/api/ai/suggest-title').length, 1);
   assert.equal(f.view.status, 'saved');
 });
@@ -229,7 +285,7 @@ test('an expired generation deadline blocks even an uncancellable late response'
   let release;
   const f = await saveFixture({ title: '', suggest: () => new Promise(resolve => { release = resolve; }) });
   context.after(f.cleanup); context.mock.timers.enable({ apis: ['setTimeout'] });
-  const pending = f.view.save(); await tick(); context.mock.timers.tick(30000);
+  const pending = f.complete(); await tick(); context.mock.timers.tick(30000);
   release({ suggested_title: 'Too late' }); await pending;
   assert.equal(f.view.status, 'error');
   assert.equal(f.calls.some(call => call.path === '/api/entries'), false);
@@ -241,7 +297,7 @@ test('journal submission gets a separate deadline after slow title generation', 
   const f = await saveFixture({ title: '', suggest: () => new Promise(resolve => { release = resolve; }),
     post: (path, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })) });
   context.after(f.cleanup); context.mock.timers.enable({ apis: ['setTimeout'] });
-  const pending = f.view.save(); await tick(); context.mock.timers.tick(2000);
+  const pending = f.complete(); await tick(); context.mock.timers.tick(2000);
   release({ suggested_title: 'An afternoon reading' }); await tick();
   assert.equal(f.calls.at(-1).path, '/api/entries');
   context.mock.timers.tick(29999);
@@ -255,7 +311,7 @@ test('account changes and unmount discard late title output without posting jour
   for (const expire of [true, false]) {
     let release;
     const f = await saveFixture({ title: '', suggest: () => new Promise(resolve => { release = resolve; }) });
-    const pending = f.view.save(); await tick();
+    const pending = f.complete(); await tick();
     if (expire) f.expire(); else f.cleanup();
     release({ suggested_title: 'Private late output' }); await pending;
     assert.equal(f.calls.some(call => call.path === '/api/entries'), false);
@@ -268,7 +324,7 @@ test('shared save verifies identity, supplies date, locks duplicates and clears 
   let release;
   const f = await saveFixture({ post: (path, options) => new Promise(resolve => { release = () => resolve({ id: '11111111-1111-4111-8111-111111111111', ...options.body }); }) });
   context.after(f.cleanup);
-  const pending = f.view.save(); await f.view.save(); await tick();
+  const pending = f.complete(); await f.complete(); await tick();
   assert.equal(f.view.status, 'saving'); assert.equal(f.cleared, 0);
   assert.equal(f.calls.filter(c => c.path === '/api/entries').length, 1);
   assert.deepEqual(f.calls[1].options.body, { content: 'Reviewed recording.', title: 'Reviewed recording', category: 'personal', journal_date: '2026-12-07' });
@@ -280,7 +336,7 @@ test('shared save verifies identity, supplies date, locks duplicates and clears 
 
 test('blank, oversized and processing-stage drafts cannot reach POST', async context => {
   for (const options of [{ content: ' \n ' }, { content: '😀'.repeat(5001) }, { canSave: () => false }]) {
-    const f = await saveFixture(options); await f.view.save();
+    const f = await saveFixture(options); await f.complete();
     assert.equal(f.calls.length, 0); assert.equal(f.cleared, 0); f.cleanup();
   }
 });
@@ -291,16 +347,16 @@ test('definite rejection preserves editable input and permits one deliberate cor
     if (reject) throw Object.assign(new Error('Review content'), { status: 422 });
     return { id: '11111111-1111-4111-8111-111111111111', ...options.body };
   } }); context.after(f.cleanup);
-  await f.view.save(); assert.equal(f.view.status, 'error'); assert.equal(f.cleared, 0);
+  await f.complete(); assert.equal(f.view.status, 'error'); assert.equal(f.cleared, 0);
   assert.equal(f.draft.valueRef.current.content, 'Reviewed recording.');
-  f.draft.valueRef.current.content = 'Corrected'; reject = false; await f.view.save();
+  f.draft.valueRef.current.content = 'Corrected'; reject = false; await f.complete();
   assert.equal(f.view.status, 'saved'); assert.equal(f.cleared, 1);
 });
 
 test('network, 5xx and invalid success outcomes preserve text and never retry without reconciliation', async context => {
   for (const post of [async () => { throw new Error('Lost response'); }, async () => { throw Object.assign(new Error('Unavailable'), { status: 503 }); }, async () => ({ id: 'invalid' })]) {
     const f = await saveFixture({ post });
-    await f.view.save(); await f.view.save();
+    await f.complete(); await f.complete();
     assert.equal(f.view.status, 'uncertain'); assert.equal(f.calls.filter(c => c.path === '/api/entries').length, 1);
     assert.equal(f.cleared, 0); assert.equal(f.draft.valueRef.current.content, 'Reviewed recording.'); f.cleanup();
   }
@@ -309,7 +365,7 @@ test('network, 5xx and invalid success outcomes preserve text and never retry wi
 test('save timeout aborts the request and preserves an uncertain marker', async context => {
   const f = await saveFixture({ post: (path, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })) });
   context.after(f.cleanup); context.mock.timers.enable({ apis: ['setTimeout'] });
-  const pending = f.view.save(); await tick(); context.mock.timers.tick(30000); await pending;
+  const pending = f.complete(); await tick(); context.mock.timers.tick(30000); await pending;
   assert.equal(f.calls[1].options.signal.aborted, true); assert.equal(f.view.status, 'uncertain'); assert.equal(f.cleared, 0);
 });
 
@@ -317,7 +373,7 @@ test('session changes and unmount abort save and ignore late successful results'
   for (const expire of [true, false]) {
     let release;
     const f = await saveFixture({ post: (path, options) => new Promise(resolve => { release = () => resolve({ id: '11111111-1111-4111-8111-111111111111', ...options.body }); }) });
-    const pending = f.view.save(); await tick();
+    const pending = f.complete(); await tick();
     if (expire) f.expire(); else f.cleanup();
     assert.equal(f.calls[1].options.signal.aborted, true);
     release(); await pending; assert.equal(f.cleared, 0); assert.equal(f.saved, null);
@@ -330,7 +386,7 @@ test('processing that starts during identity verification prevents the journal P
   let release, processing = false;
   const f = await saveFixture({ canSave: () => !processing, profile: () => new Promise(resolve => { release = resolve; }) });
   context.after(f.cleanup);
-  const pending = f.view.save(); await tick(); processing = true; release({ id: 'a' }); await pending;
+  const pending = f.complete(); await tick(); processing = true; release({ id: 'a' }); await pending;
   assert.equal(f.calls.filter(c => c.path === '/api/entries').length, 0);
   assert.equal(f.view.status, 'idle'); assert.equal(f.persisted.length, 0); assert.equal(f.cleared, 0);
 });
@@ -339,7 +395,7 @@ test('optional title timeout saves once with a fresh persistence deadline and ig
   let release;
   const f = await saveFixture({ title: '', suggest: () => new Promise(resolve => { release = resolve; }) });
   context.after(f.cleanup); context.mock.timers.enable({ apis: ['setTimeout'] });
-  const pending = f.view.save(); await tick(); context.mock.timers.tick(2500); await pending;
+  const pending = f.complete(); await tick(); context.mock.timers.tick(2500); await pending;
   assert.equal(f.view.status, 'saved');
   assert.equal(f.saved.title, 'Journal · 2026-12-07');
   assert.equal(f.calls.at(-1).options.signal.aborted, false);
@@ -354,7 +410,7 @@ test('authentication failures during title generation never fall back or submit 
   context.after(() => { globalThis.window = original; });
   const f = await saveFixture({ title: '', suggest: async () => { throw Object.assign(new Error('Expired'), { status: 401 }); } });
   context.after(f.cleanup);
-  await f.view.save();
+  await f.complete();
   assert.equal(f.view.status, 'session-expired');
   assert.equal(f.calls.some(call => call.path === '/api/entries'), false);
   assert.equal(f.draft.valueRef.current.title, '');
