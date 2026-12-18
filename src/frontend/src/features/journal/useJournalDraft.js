@@ -12,6 +12,7 @@ export function useJournalDraft({ userId, draftId = 'new', initialValue, persist
   const [baseline, setBaseline] = useState(() => recovery.draft ? recovery.base : journalSnapshot(baseEntry));
   const baseRef = useRef(baseline);
   const attempt = useRef(recovery.attempt || 'idle');
+  const reviewStage = useRef(recovery.reviewStage || 'draft');
   const [storageStatus, setStorageStatus] = useState(recovery.status);
   const initialized = useRef(false);
   useEffect(() => {
@@ -22,7 +23,7 @@ export function useJournalDraft({ userId, draftId = 'new', initialValue, persist
 
   function persist(next = valueRef.current, nextAttempt = attempt.current) {
     attempt.current = nextAttempt;
-    const ok = store.write(next, nextAttempt, baseRef.current);
+    const ok = store.write(next, nextAttempt, baseRef.current, reviewStage.current);
     setStorageStatus(ok ? 'stored' : 'unavailable');
     return ok;
   }
@@ -31,13 +32,17 @@ export function useJournalDraft({ userId, draftId = 'new', initialValue, persist
     valueRef.current = next;
     setDraft(next);
     // Write synchronously on input: refresh and session expiry cannot race a
-    // pending debounce. Storage includes only draft fields, attempt state and an
-    // optional original entry snapshot for saved-entry conflict detection.
+    // pending debounce. Storage includes draft fields, review/attempt state and
+    // an optional original entry snapshot for saved-entry conflict detection.
     persist(next);
   }
   function rebase(entry) {
     const next = journalSnapshot(entry); baseRef.current = next; setBaseline(next);
     return persist(valueRef.current, 'idle');
+  }
+  function markReviewed() {
+    reviewStage.current = 'review';
+    return persist();
   }
   function clear() {
     const ok = store.clear();
@@ -46,5 +51,6 @@ export function useJournalDraft({ userId, draftId = 'new', initialValue, persist
   }
 
   return { draft, valueRef, baseline, baseRef, rebase, update, persist, clear, storageStatus, recovery: recovery.status,
-    initialAttempt: recovery.attempt || 'idle', hasWork: hasJournalText(draft) };
+    initialAttempt: recovery.attempt || 'idle', initialReviewStage: recovery.reviewStage || 'draft',
+    markReviewed, hasWork: hasJournalText(draft) };
 }

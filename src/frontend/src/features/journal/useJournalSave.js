@@ -6,6 +6,9 @@ import { journalChanged } from './journalChanges.js';
 
 export function useJournalSave({ draft, userId, onSaved, canSave = () => true }) {
   const [status, setStatus] = useState(draft.initialAttempt === 'uncertain' ? 'uncertain' : 'idle');
+  const [reviewed, setReviewed] = useState(draft.initialReviewStage === 'review');
+  const reviewedRef = useRef(reviewed);
+  const [reviewNotice, setReviewNotice] = useState('');
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
   const [progressMessage, setProgressMessage] = useState('Saving journal…');
@@ -17,24 +20,23 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
     return () => { active.current = false; request.current?.abort(); unsubscribe(); };
   }, []);
 
-  async function save(event) {
+  async function prepare(event) {
     event?.preventDefault();
-    if (locked.current || uncertain.current || !active.current || !canSave()) return;
+    if (locked.current || uncertain.current || reviewedRef.current || !active.current || !canSave()) return;
     const validation = validateJournalDraft(draft.valueRef.current);
     setErrors(validation); setMessage('');
     if (Object.keys(validation).length) { setStatus('invalid'); return; }
     locked.current = true;
-    setStatus('saving');
-    setProgressMessage('Saving journal…');
+    setStatus('preparing');
+    setProgressMessage('Preparing review…');
     const epoch = getAuthEpoch();
-    let submitted = false, fallbackTitle = false, fallbackCategory = false;
     const controller = new AbortController(); request.current = controller;
-    let timeout = setTimeout(() => controller.abort(), 30000);
+    const timeout = setTimeout(() => controller.abort(), 30000);
     try {
-      // Cookies can change in another tab while this tab still displays the old
-      // account. Verify that identity before submitting its private writing.
+      // Verify identity before sharing private writing with the provider.
       await verifyJournalSession(userId, { signal: controller.signal });
       if (!active.current || epoch !== getAuthEpoch()) return;
+      controller.signal.throwIfAborted();
       if (!canSave()) { setStatus('idle'); return; }
       const fields = journalFields(draft.valueRef.current);
       const needsTitle = !fields.title, needsCategory = !fields.category;
@@ -45,18 +47,46 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
           : await optionalJournalTitle(draft.valueRef.current, { signal: controller.signal });
         if (!active.current || epoch !== getAuthEpoch()) return;
         controller.signal.throwIfAborted();
-        fallbackTitle = needsTitle && generated.fallback;
-        fallbackCategory = needsCategory && generated.fallback;
+        if (!canSave()) { setStatus('idle'); return; }
         if (needsTitle) draft.update('title', generated.title);
         if (needsCategory) draft.update('category', generated.category);
-        await verifyJournalSession(userId, { signal: controller.signal });
-        if (!active.current || epoch !== getAuthEpoch()) return;
-        if (!canSave()) { setStatus('idle'); return; }
+        setReviewNotice(generated.fallback
+          ? 'AI suggestions are unavailable. Review the displayed title and category before saving.' : '');
       }
-      controller.signal.throwIfAborted();
+      draft.markReviewed();
+      reviewedRef.current = true;
+      setReviewed(true);
+      setStatus('idle');
+    } catch (error) {
+      if (!active.current || epoch !== getAuthEpoch()) return;
+      setStatus(error.status === 401 ? 'session-expired' : 'error');
+      setMessage(error.status === 401 ? '' : controller.signal.aborted
+        ? 'Preparing your review timed out. Try Review journal again.' : error.message);
+    } finally {
       clearTimeout(timeout);
-      timeout = setTimeout(() => controller.abort(), 30000);
-      setProgressMessage('Saving journal…');
+      locked.current = false;
+      if (request.current === controller) request.current = null;
+    }
+  }
+
+  async function save(event) {
+    event?.preventDefault();
+    if (locked.current || uncertain.current || !reviewedRef.current || !active.current || !canSave()) return;
+    const validation = validateJournalDraft(draft.valueRef.current);
+    setErrors(validation); setMessage('');
+    if (Object.keys(validation).length) { setStatus('invalid'); return; }
+    locked.current = true;
+    setStatus('saving');
+    setProgressMessage('Saving journal…');
+    const epoch = getAuthEpoch();
+    let submitted = false;
+    const controller = new AbortController(); request.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      await verifyJournalSession(userId, { signal: controller.signal });
+      if (!active.current || epoch !== getAuthEpoch()) return;
+      controller.signal.throwIfAborted();
+      if (!canSave()) { setStatus('idle'); return; }
       // Mark before POST. A refresh during the identity GET is a safe retry;
       // interruption after this point must restore as an uncertain submission.
       draft.persist(draft.valueRef.current, 'uncertain');
@@ -68,7 +98,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
       const draftCleared = draft.clear();
       setStatus('saved');
       journalChanged();
-      onSaved(saved, { draftCleared, fallbackTitle, fallbackCategory });
+      onSaved(saved, { draftCleared });
     } catch (error) {
       if (!active.current || epoch !== getAuthEpoch()) return;
       const next = submitted || error.status === 401 ? journalSaveFailure(error) : 'error';
@@ -92,5 +122,9 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
     setErrors({}); setMessage('');
     if (status === 'invalid' || status === 'error') setStatus('idle');
   }
-  return { status, errors, message, progressMessage, save, acknowledgeUncertain, locked, clearFeedback };
+  function submit(event) {
+    return reviewedRef.current ? save(event) : prepare(event);
+  }
+  return { status, errors, message, progressMessage, reviewed, reviewNotice, prepare, submit, save,
+    acknowledgeUncertain, locked, clearFeedback };
 }

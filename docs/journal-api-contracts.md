@@ -39,7 +39,11 @@ are omitted from failure logs and public error details.
 
 The application requests metadata when Category is automatic, combining a blank
 title into the same call. The client applies its 2.5-second optional deadline and
-saves Uncategorized after recoverable suggestion failures. A manual category
+shows Uncategorized during review after recoverable suggestion failures.
+Written journals prepare on **Review journal**; recordings prepare automatically
+when transcript review opens. Preparation does not create an entry. The writer
+can edit or clear suggestions, then **Save journal** submits the displayed fields
+without further AI calls. A manual category
 with a blank title uses the existing title endpoint. API clients may also supply
 their own title and category directly when creating a journal.
 
