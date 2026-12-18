@@ -9,6 +9,42 @@ both return 404. Private responses use `Cache-Control: no-store`.
 
 ## Journal and calendar routes
 
+### Creation metadata suggestions
+
+`POST /api/ai/suggest-metadata` uses the same authenticated cookie, Origin, CSRF
+and shared AI budgets as title suggestions. It accepts nonblank journal `content`
+of at most 5,000 characters and the optional strict boolean `include_title`
+(default true).
+
+```json
+{"content":"I finished my database assignment.","include_title":true}
+```
+
+```json
+{"suggested_category":"study","suggested_title":"Finishing the Database Assignment"}
+```
+
+`suggested_category` is exactly one of `personal`, `study`, `work`, `habits` or
+`other`. With `include_title: false`, `suggested_title` is null. Requested titles
+follow the existing plain-text, same-language title contract and 100-character
+limit. All suggestions come from one bounded provider call with zero SDK retries.
+
+The endpoint returns suggestions for the caller's supplied text. The client submits
+accepted values to `POST /api/entries` through its existing title/category fields.
+No additional database migration is needed. Missing authentication returns 401,
+Origin/CSRF rejection 403, invalid input 422, shared-budget rejection 429 with
+`Retry-After`, invalid AI output 502 and unavailable or misconfigured Groq 503.
+Responses use `Cache-Control: no-store`. Provider messages and journal contents
+are omitted from failure logs and public error details.
+
+The application requests metadata when Category is automatic, combining a blank
+title into the same call. The client applies its 2.5-second optional deadline and
+saves Uncategorized after recoverable suggestion failures. A manual category
+with a blank title uses the existing title endpoint. API clients may also supply
+their own title and category directly when creating a journal.
+
+### Journal persistence
+
 - `POST /api/entries` returns the created entry (201). Send `content` and optionally `journal_date`, `title`, and `category`.
 - `GET /api/entries`: returns an array, empty accounts return `[]`.
 - `GET/PATCH/DELETE /api/entries/{id}`: read, partial update, or delete (204, no body).

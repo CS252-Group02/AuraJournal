@@ -26,6 +26,7 @@ from app.services.weekly_recap import WeeklyRecapGenerator
 from app.services.weekly_reflection import GroqWeeklyReflectionGenerator
 from app.services.reflection_chat import ReflectionChatAssistant
 from app.services import JournalSummarizer, JournalTitleGenerator
+from app.services.ai_metadata import JournalMetadataGenerator
 from app.auth import require_browser_request
 from app.deployment import production, validate_settings, validate_database
 from app.request_limits import RequestSizeLimit
@@ -66,6 +67,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.state.session_factory = sessionmaker(bind=engine, expire_on_commit=False)
     app.state.journal_summarizer = JournalSummarizer()
     app.state.journal_title_generator = JournalTitleGenerator()
+    app.state.journal_metadata_generator = JournalMetadataGenerator()
     app.state.weekly_recap_generator = WeeklyRecapGenerator()
     app.state.weekly_reflection_generator = GroqWeeklyReflectionGenerator()
     app.state.journal_question_answerer = GroqJournalQuestionAnswerer()

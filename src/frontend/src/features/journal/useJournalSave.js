@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAuthEpoch, subscribeAuthChanges } from '../../lib/api.js';
-import { optionalJournalTitle, journalSaveFailure, saveJournal, verifyJournalSession } from './journalServices.js';
+import { optionalJournalMetadata, optionalJournalTitle, journalSaveFailure, saveJournal, verifyJournalSession } from './journalServices.js';
 import { journalFields, validateJournalDraft } from './journalValidation.js';
 import { journalChanged } from './journalChanges.js';
 
@@ -27,7 +27,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
     setStatus('saving');
     setProgressMessage('Saving journal…');
     const epoch = getAuthEpoch();
-    let submitted = false, fallbackTitle = false;
+    let submitted = false, fallbackTitle = false, fallbackCategory = false;
     const controller = new AbortController(); request.current = controller;
     let timeout = setTimeout(() => controller.abort(), 30000);
     try {
@@ -36,13 +36,19 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
       await verifyJournalSession(userId, { signal: controller.signal });
       if (!active.current || epoch !== getAuthEpoch()) return;
       if (!canSave()) { setStatus('idle'); return; }
-      if (!journalFields(draft.valueRef.current).title) {
-        setProgressMessage('Generating title…');
-        const generated = await optionalJournalTitle(draft.valueRef.current, { signal: controller.signal });
+      const fields = journalFields(draft.valueRef.current);
+      const needsTitle = !fields.title, needsCategory = !fields.category;
+      if (needsTitle || needsCategory) {
+        setProgressMessage(needsCategory ? 'Choosing category…' : 'Generating title…');
+        const generated = needsCategory
+          ? await optionalJournalMetadata(draft.valueRef.current, { signal: controller.signal })
+          : await optionalJournalTitle(draft.valueRef.current, { signal: controller.signal });
         if (!active.current || epoch !== getAuthEpoch()) return;
         controller.signal.throwIfAborted();
-        fallbackTitle = generated.fallback;
-        draft.update('title', generated.title);
+        fallbackTitle = needsTitle && generated.fallback;
+        fallbackCategory = needsCategory && generated.fallback;
+        if (needsTitle) draft.update('title', generated.title);
+        if (needsCategory) draft.update('category', generated.category);
         await verifyJournalSession(userId, { signal: controller.signal });
         if (!active.current || epoch !== getAuthEpoch()) return;
         if (!canSave()) { setStatus('idle'); return; }
@@ -62,7 +68,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
       const draftCleared = draft.clear();
       setStatus('saved');
       journalChanged();
-      onSaved(saved, { draftCleared, fallbackTitle });
+      onSaved(saved, { draftCleared, fallbackTitle, fallbackCategory });
     } catch (error) {
       if (!active.current || epoch !== getAuthEpoch()) return;
       const next = submitted || error.status === 401 ? journalSaveFailure(error) : 'error';

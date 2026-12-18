@@ -21,10 +21,12 @@ function installFixture() {
     if (path === '/api/auth/me') return localStorage.getItem('editor-test-logout') ? json({}, 401) : json(user);
     if (path === '/api/auth/login') { localStorage.removeItem('editor-test-logout'); return json(user); }
     if (path === '/api/auth/logout') { localStorage.setItem('editor-test-logout', '1'); return json({}); }
-    if (path === '/api/ai/suggest-title') {
+    if (path === '/api/ai/suggest-title' || path === '/api/ai/suggest-metadata') {
       if (fixture.titleMode === 'hold') await new Promise(resolve => { fixture.releaseTitle = resolve; });
       if (fixture.titleMode === '503') return json({}, 503);
-      return json({ suggested_title: fixture.suggestedTitle || 'An afternoon journal' });
+      const metadata = path === '/api/ai/suggest-metadata';
+      return json({ suggested_title: metadata && !JSON.parse(options.body).include_title ? null : fixture.suggestedTitle || 'An afternoon journal',
+        ...(metadata ? { suggested_category: fixture.suggestedCategory || 'study' } : {}) });
     }
     const entriesKey = 'editor-test-entries-' + userId;
     const entries = () => JSON.parse(localStorage.getItem(entriesKey) || '[]');
@@ -273,6 +275,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await evaluate("sessionStorage.clear();localStorage.removeItem('editor-test-logout')");
     await navigate('/journal/new');
     await fill('#journal-content', 'Mình đọc sách ở thư viện sau giờ học.');
+    await evaluate("const category=document.querySelector('#journal-category');category.value='study';category.dispatchEvent(new Event('change',{bubbles:true}));");
     assert.equal(await evaluate("document.querySelector('#journal-title').placeholder"), 'Leave blank for an AI title');
     assert.match(await evaluate("document.querySelector('#journal-title-hint').textContent"), /Groq/);
     await evaluate("__editor.titleMode='503'"); await submit();
@@ -283,6 +286,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /date title/);
     await navigate('/journal/new');
     await fill('#journal-content', 'Mình đọc sách ở thư viện sau giờ học.');
+    await evaluate("const category=document.querySelector('#journal-category');category.value='study';category.dispatchEvent(new Event('change',{bubbles:true}));");
     await evaluate("__editor.titleMode='hold';__editor.suggestedTitle='Đọc sách sau giờ học'");
     await submit(); await wait('__editor.releaseTitle');
     assert.equal(await evaluate("document.querySelector('#journal-content').readOnly"), true);
@@ -293,6 +297,28 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await evaluate('__editor.releaseTitle()'); await wait("document.querySelector('.entry-paper')");
     assert.equal(await posts(), 1);
     assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'Đọc sách sau giờ học');
+  });
+
+  await context.test('automatic categories preserve manual titles and provider failures save Uncategorized', async () => {
+    await navigate('/journal/new');
+    await fill('#journal-content', 'I finished my database assignment.');
+    await fill('#journal-title', 'My own assignment title');
+    assert.equal(await evaluate("document.querySelector('#journal-category option[value=\"\"]').textContent"), 'Choose automatically');
+    await evaluate("__editor.titleMode='hold'"); await submit(); await wait('__editor.releaseTitle');
+    assert.equal(await evaluate("document.querySelector('#journal-category').disabled"), true);
+    assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').textContent"), 'Choosing category…');
+    assert.equal(await evaluate("__editor.requests.filter(row=>row.path==='/api/ai/suggest-metadata').length"), 1);
+    assert.equal(await evaluate("__editor.requests.find(row=>row.path==='/api/ai/suggest-metadata').body.include_title"), false);
+    await evaluate('__editor.releaseTitle()'); await wait("document.querySelector('.entry-paper')");
+    assert.equal(await evaluate("document.querySelector('.entry-title h1').textContent"), 'My own assignment title');
+    assert.match(await evaluate("document.querySelector('.entry-about').textContent"), /Study/);
+    await navigate('/journal/new');
+    await fill('#journal-content', 'A fictional journal with unavailable classification.');
+    await evaluate("__editor.titleMode='503'"); await submit(); await wait("document.querySelector('.entry-paper')");
+    assert.match(await evaluate("document.querySelector('.entry-about').textContent"), /Uncategorized/);
+    assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /Uncategorized/);
+    assert.equal(await evaluate("__editor.requests.filter(row=>row.path==='/api/ai/suggest-metadata').length"), 1);
+    assert.equal(await evaluate("__editor.requests.some(row=>row.path==='/api/ai/suggest-title')"), false);
   });
 
   await context.test('desktop and mobile layouts work in both themes with visible focus and an accessible chooser', async () => {

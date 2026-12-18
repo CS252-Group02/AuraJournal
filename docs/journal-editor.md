@@ -215,7 +215,9 @@ real microphone/provider quality and cross-browser release checks remain separat
 
 Write a title yourself or leave the field blank when saving a new written journal
 or reviewed voice transcript. A blank or whitespace-only title sends the draft
-text to the existing authenticated `POST /api/ai/suggest-title` endpoint. Groq
+text to the authenticated suggestion endpoint. When Category is also automatic,
+`POST /api/ai/suggest-metadata` obtains both fields in one request. With a manually
+chosen category, `POST /api/ai/suggest-title` supplies the title. Groq
 suggests a brief title in the journal's language, normally 3–8 words and at most
 100 characters, using the recorded content as evidence.
 
@@ -247,3 +249,42 @@ suite still fails its previous-week pixel-memory return-link assertion. The same
 failure reproduced in a detached checkout of baseline `cc7c959`, before these
 title changes. Browser execution required running outside the local sandbox after
 Chrome/Edge debugger commands timed out within it.
+
+## Automatic categories for new journals
+
+Leave Category on **Choose automatically** to classify a new written journal or
+reviewed voice transcript through Groq. Select a category yourself to save that
+choice. The editor describes when journal text is sent to the provider.
+
+Classification uses the main recorded activity. Personal covers everyday life and
+relationships, Study covers academic learning, Work covers professional duties,
+and Habits covers deliberate routines. Other covers topics outside those groups
+and balanced mixed-topic entries. Category keys are the existing lowercase values.
+
+An automatic category and blank title share one metadata request and one shared
+AI budget charge. A manual title is preserved while only the category is requested.
+Two manual values proceed directly to saving. The interface shows **Choosing
+category…** during optional generation and **Saving journal…** during persistence.
+
+The optional request has a 2.5-second deadline. Recoverable failures, invalid
+output and throttling save the category as Uncategorized. A missing title uses
+the current date-title fallback in the same case. The save notice identifies the
+Uncategorized result so the writer can choose a category when editing. Permission
+and authentication errors, cancellation and invalid journal data retain the
+current recovery behavior.
+
+Successful suggestions are validated and persisted in the device draft before
+submission. Rejected saves reuse those values, and uncertain saves retain the
+existing duplicate protection. Editing a saved entry accepts explicit category
+changes or clearing the category. Existing entries receive categorization when
+their author chooses a category through editing.
+
+Automated checks use fictional journals and mocked providers. Bilingual cases
+verify transport and schema handling for each category, mixed topics and embedded
+instructions. They establish the API and save behavior. Actual model category
+quality still requires checking the suggestions against the writer's journal.
+
+Verification completed with 168 focused backend tests, 303 frontend unit tests,
+60 browser checks across written/voice creation, account controls and saved-entry
+management, plus the production build. Backend integration used disposable
+PostgreSQL schemas. Provider responses were mocked throughout these checks.

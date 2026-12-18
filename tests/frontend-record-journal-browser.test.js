@@ -28,9 +28,11 @@ function installFixture() {
     if (path === '/api/auth/me') return localStorage.getItem('record-test-out') ? json({}, 401) : json(user);
     if (path === '/api/auth/login') { localStorage.removeItem('record-test-out'); return json(user); }
     if (path === '/api/auth/logout') { localStorage.setItem('record-test-out', '1'); return json({}); }
-    if (path === '/api/ai/suggest-title') {
+    if (path === '/api/ai/suggest-title' || path === '/api/ai/suggest-metadata') {
       if (f.titleMode === '503') return json({}, 503);
-      return json({ suggested_title: 'A recorded afternoon' });
+      const metadata = path === '/api/ai/suggest-metadata';
+      return json({ suggested_title: metadata && !JSON.parse(options.body).include_title ? null : 'A recorded afternoon',
+        ...(metadata ? { suggested_category: 'personal' } : {}) });
     }
     if (path === '/api/test/proofread') {
       if (f.proofread === 'hold') await new Promise(resolve => { f.releaseProofread = resolve; });
@@ -159,6 +161,17 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     assert.equal((await posts())[0].body.content, 'Proofread live journal.');
     assert.equal(await evaluate("document.querySelector('.entry-text').textContent"), 'Proofread live journal.');
     assert.match(await evaluate("document.querySelector('.aj-notice').textContent"), /date title/);
+  });
+
+  await context.test('voice creation obtains title and category with one metadata request', async () => {
+    await fresh({}); await start(); await stop(); await review();
+    await submit(); await wait("document.querySelector('.entry-paper')");
+    const requests = await evaluate("__record.requests.filter(row=>row.path.startsWith('/api/ai/'))");
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].path, '/api/ai/suggest-metadata');
+    assert.equal(requests[0].body.include_title, true);
+    assert.equal((await posts())[0].body.category, 'personal');
+    assert.equal((await posts())[0].body.title, 'A recorded afternoon');
   });
 
   await context.test('failed, disabled or skipped proofreading keeps original; late AI cannot replace edits', async () => {
