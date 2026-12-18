@@ -41,14 +41,15 @@ test('public draft policies remain accessible independently of authentication an
   const { evaluate, waitFor: wait } = browser;
   const errors = [];
   browser.on('Runtime.exceptionThrown', event => errors.push(event.exceptionDetails.exception?.description || event.exceptionDetails.text));
-  const navigate = async (path, selector = '.policy-content') => {
+  const navigate = async (path, selector = '.policy-content', expectedPath = path) => {
     const previous = await evaluate('window.__policyDocument || null');
     await browser.call('Page.navigate', { url: origin + path });
-    await wait(`window.__policyDocument && window.__policyDocument !== ${JSON.stringify(previous)} && location.pathname === '${path}' && document.querySelector(${JSON.stringify(selector)})`);
+    await wait(`window.__policyDocument && window.__policyDocument !== ${JSON.stringify(previous)} && location.pathname === '${expectedPath}' && document.querySelector(${JSON.stringify(selector)})`);
   };
   const click = async path => {
+    const title = policies.find(([route]) => route === path)[1];
     await evaluate(`document.querySelector('.policy-links a[href="${path}"]').click()`);
-    await wait(`location.pathname === '${path}' && document.title.startsWith(document.querySelector('h1').textContent)`);
+    await wait(`location.pathname === '${path}' && document.querySelector('#policy-title')?.textContent === ${JSON.stringify(title)} && document.title === ${JSON.stringify(`${title} · AuraJournal`)}`);
   };
 
   await navigate('/privacy');
@@ -135,6 +136,30 @@ test('public draft policies remain accessible independently of authentication an
     assert.equal(await evaluate('document.documentElement.dataset.theme'), 'light');
     await evaluate("[...document.querySelectorAll('.appearance-toggle button')].find(b => b.textContent.trim() === 'Dark').click()");
     assert.equal(await evaluate('document.documentElement.dataset.theme'), 'dark');
+  });
+
+  await context.test('Login, Register and Settings link to every policy without submitting forms or ending the session', async () => {
+    await evaluate("localStorage.setItem('policy-test-auth', 'signed-out')");
+    await navigate('/settings', '.login-form', '/login');
+    assert.equal(await evaluate('location.pathname'), '/login');
+    for (const [source, selector, mode] of [['/login', '.login-form', 'signed-out'],
+      ['/register', '.login-form', 'signed-out'], ['/settings', '.settings-page', 'signed-in']]) {
+      await evaluate(`localStorage.setItem('policy-test-auth', '${mode}')`);
+      for (const [path, title] of policies) {
+        await navigate(source, selector);
+        assert.equal(await evaluate("document.querySelectorAll('.policy-links a').length"), 3);
+        await click(path);
+        assert.equal(await evaluate("document.querySelector('h1').textContent"), title);
+        assert.equal(await evaluate("__policyRequests.some(r => r.method !== 'GET')"), false);
+        assert.equal(await evaluate("localStorage.getItem('policy-test-auth')"), mode);
+      }
+    }
+    await navigate('/settings', '.settings-page');
+    assert.equal(await evaluate("document.querySelector('.settings-delete').textContent"), 'Delete account…');
+    await click('/privacy');
+    await evaluate("document.querySelector('.policy-footer a').click()");
+    await wait("location.pathname === '/' && document.querySelector('.home-page')");
+    assert.equal(await evaluate("__policyRequests.some(r => r.method !== 'GET')"), false);
   });
   assert.deepEqual(errors, []);
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import AuthLayout, { Field, SwitchLink, useShake } from '../auth/AuthLayout.jsx';
 import { useAuth } from '../auth/Auth.jsx';
+import PolicyLinks from '../features/privacy/PolicyLinks.jsx';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -51,6 +52,7 @@ export default function Register() {
         <p role="alert" className="login-error">{message}</p>
         <button type="submit" className="login-button" disabled={busy}>{busy ? 'Creating account…' : 'Register'}</button>
         <SwitchLink text="Have an account?" to="/login" label="Log in" />
+        <PolicyLinks />
       </form>
     </AuthLayout>
   );

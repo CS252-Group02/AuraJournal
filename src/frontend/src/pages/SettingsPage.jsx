@@ -11,6 +11,7 @@ import AppearanceToggle from '../theme/AppearanceToggle.jsx';
 import ThemePicker from '../theme/ThemePicker.jsx';
 import { clearLastOpened, getLastOpened } from '../features/journal/recentlyOpened.js';
 import { usePreferences } from '../features/settings/usePreferences.js';
+import PolicyLinks from '../features/privacy/PolicyLinks.jsx';
 
 export function microphoneOptions(devices, saved) {
   const inputs = devices.filter(device => device.kind === 'audioinput' && device.deviceId && device.deviceId !== 'default');
@@ -232,6 +233,7 @@ function SettingsContent({ user }) {
         </Section>
 
         <AiPrivacy />
+        <PolicyLinks />
       </div>
     </main>
   );
