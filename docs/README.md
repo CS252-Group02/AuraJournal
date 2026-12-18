@@ -2,6 +2,9 @@
 
 Start with the repository [README](../README.md) for prerequisites and startup.
 
+For Capstone §9, see the [English privacy, terms and cookie drafts](privacy/README.md)
+and the internal [Data Retention Policy](security/data-retention-policy.md).
+
 For the project defense, start with the [Data and security architecture overview](data-and-security-overview.md).
 It explains the implemented capabilities, data model, relationships, request/data
 flows, security controls, limitations, and reproducible verification.
