@@ -313,7 +313,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
     assert.equal(await evaluate('location.pathname'), '/record');
     await key('Escape');
     await evaluate('new Promise(resolve => setTimeout(resolve, 400))');
-    await click('.record-trigger'); await browser.waitFor("document.querySelector('.record-review-page .journal-editor')");
+    await click('.record-trigger'); await browser.waitFor("document.querySelector('.record-review-page .journal-editor')?.getAttribute('aria-busy') === 'false'");
     await fill('#journal-content', 'A take to keep');
     await evaluate('__fixture.holdSave = true'); await click('.journal-editor button[type=submit]');
     await browser.waitFor('__fixture.releaseSave');
@@ -337,6 +337,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await key('Escape'); await click('.sidebar-link[href="/history"]');
     assert.equal(dialogs.length, start + 2);
     assert.equal(await evaluate('location.pathname'), '/journal/new');
+    await click('.journal-editor button[type="submit"]'); await browser.waitFor("document.querySelector('.journal-editor-review')");
     await evaluate('__fixture.holdSave = true'); await click('.journal-editor button[type="submit"]');
     await browser.waitFor('__fixture.releaseSave');
     await openMenu(); await clickText('Log out');

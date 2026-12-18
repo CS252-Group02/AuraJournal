@@ -20,10 +20,12 @@ function EditorContent({ userId, draftId, initialValue }) {
     <PageHeader />
     <Link className="aj-back" to={back.to} state={back.state}>← {back.label}</Link>
     <header className="aj-title"><h1>A page of your own</h1></header>
-    <JournalEditor value={draft.draft} onChange={change} onSubmit={save.save} onDiscard={discard}
+    <JournalEditor value={draft.draft} onChange={change} onSubmit={save.submit} onDiscard={discard}
       status={save.status === 'idle' && draft.hasWork ? 'dirty' : save.status} errors={save.errors}
       message={message} storageStatus={draft.storageStatus} recovery={draft.recovery}
-      onAcknowledgeUncertain={save.acknowledgeUncertain} automaticTitle automaticCategory progressMessage={save.progressMessage} />
+      onAcknowledgeUncertain={save.acknowledgeUncertain} automaticTitle={!save.reviewed} automaticCategory={!save.reviewed}
+      reviewReady={save.reviewed} reviewNotice={save.reviewNotice} submitLabel={save.reviewed ? 'Save journal' : 'Review journal'}
+      progressMessage={save.progressMessage} />
   </div></main>;
 }
 

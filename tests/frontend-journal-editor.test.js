@@ -15,6 +15,20 @@ const memory = () => {
   return { values, getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
 };
 
+test('device drafts restore the review stage while old drafts still require review', () => {
+  const storage = memory();
+  const store = createJournalDraftStore({ userId: 'writer', storage: () => storage });
+  store.write(draft({ title: '', category: '' }), 'idle', undefined, 'review');
+  assert.equal(store.read().reviewStage, 'review');
+  assert.equal(store.read().draft.title, '');
+  const old = JSON.parse(storage.getItem(store.key)); delete old.reviewStage;
+  storage.setItem(store.key, JSON.stringify(old));
+  assert.equal(store.read().reviewStage, 'draft');
+  store.write(draft(), 'uncertain', undefined, 'review');
+  assert.equal(store.read().attempt, 'uncertain');
+  assert.equal(store.read().reviewStage, 'review');
+});
+
 test('empty and seeded journal drafts preserve exact content and metadata without adopting unrelated fields', () => {
   assert.equal(hasJournalText(createJournalDraft()), false);
   assert.equal(createJournalDraft().content, '');
@@ -126,6 +140,22 @@ test('shared presentation exposes labelled title and category controls and recov
   assert.match(html, /A quiet moment/);
   assert.doesNotMatch(html, /maxlength=/);
   assert.doesNotMatch(html, /id="journal-title"[^>]*(?:disabled|readonly)/i);
+});
+
+test('review presentation keeps fields editable and leaves uncertain-save messaging authoritative', async () => {
+  const { Editor } = await components;
+  const props = { value: draft(), onChange() {}, reviewReady: true, reviewNotice: 'AI suggestions are unavailable.' };
+  const html = render(Editor, props);
+  assert.match(html, /Ready to review/);
+  assert.match(html, /AI suggestions are unavailable/);
+  assert.doesNotMatch(html, /id="journal-title"[^>]*(?:disabled|readonly)/i);
+  const uncertain = render(Editor, { ...props, status: 'uncertain' });
+  assert.match(uncertain, /may already be saved/);
+  assert.doesNotMatch(uncertain, /Ready to review/);
+  const preparing = render(Editor, { ...props, status: 'preparing', progressMessage: 'Choosing category…' });
+  assert.match(preparing, /aria-busy="true"/);
+  assert.match(preparing, /Choosing category/);
+  assert.match(preparing, /id="journal-title"[^>]*readonly/i);
 });
 
 test('page interface accepts transcript and metadata without overwriting or silently dropping either', async () => {

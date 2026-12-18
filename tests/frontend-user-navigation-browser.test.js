@@ -252,7 +252,9 @@ test('user navigation preserves browsing, recording and authentication continuit
     await evaluate('Object.keys(sessionStorage).filter(key=>key.startsWith("aurajournal:journal-draft:")).forEach(key=>sessionStorage.removeItem(key))');
     await viewport(1440); await navigate('/history?q=coffee&sort=oldest', '.history-grid .journal-card');
     await click('.journal-create--floating .journal-method-toggle'); await click('.journal-method-popover:popover-open a[href="/journal/new"]'); await wait('document.querySelector("#journal-content")');
-    await fill('#journal-content', 'Fictional coffee saved from Journal.'); await click('.journal-editor button[type=submit]'); await wait('document.querySelector(".entry-text")');
+    await fill('#journal-content', 'Fictional coffee saved from Journal.');
+    await click('.journal-editor button[type=submit]'); await wait("document.querySelector('.journal-editor-review')");
+    await click('.journal-editor button[type=submit]'); await wait('document.querySelector(".entry-text")');
     assert.equal(await evaluate('__navigation.requests.filter(r=>r.path==="/api/entries"&&r.method==="POST").length'), 1);
     assert.match(await backLabel(), /Back to Journal/); await evaluate('history.back()'); await wait('document.querySelector(".history-page")');
     await evaluate('history.forward()'); await wait('document.querySelector(".entry-text")');
