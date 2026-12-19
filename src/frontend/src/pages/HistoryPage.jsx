@@ -82,11 +82,13 @@ function HistoryContent({ userId }) {
   useFlip(box, visible.map(entry => entry.id).join(','), { selector: '.journal-card', keyOf: element => element.getAttribute('href') });
   let content;
   if (error) content = <StatePanel title="Check your filters" role="alert" action={<button className="aj-btn aj-btn-quiet" type="button" onClick={clearSearch}>Clear filters</button>}>{error}</StatePanel>;
-  else if (source.status === 'loading' && !loaded) content = <Skeleton count={6} className="history-grid" />;
+  else if (source.status === 'loading' && (!loaded || source.entries.length === 0)) content = <Skeleton count={6} className="history-grid" />;
+  else if (source.status === 'error' && source.entries.length === 0) content = <StatePanel title="Couldn’t load your journals" tone="error" role="alert"
+    action={<button className="aj-btn" type="button" onClick={source.reload}>Try again</button>}>{source.error}</StatePanel>;
   else content = <>
     {source.status === 'loading' && <p className="history-refresh-status" role="status">Refreshing journals…</p>}
     {source.status === 'error' && <StatePanel title="Couldn’t load your journals" tone="error" role="alert"
-      action={<button className="aj-btn" type="button" onClick={source.reload}>Try again</button>}>{source.error}{loaded && ' Showing the previous results.'}</StatePanel>}
+      action={<button className="aj-btn" type="button" onClick={source.reload}>Try again</button>}>{source.error}{source.entries.length > 0 && ' Showing the previous results.'}</StatePanel>}
     {recentEntry && !searching && <RecentlyOpened entry={recentEntry} openedAt={last.openedAt} />}
     {visible.length === 0 && source.status === 'ready' ? <StatePanel title={searching ? 'Nothing matches' : 'No journals yet'}
       action={searching ? <button className="aj-btn aj-btn-quiet" type="button" onClick={clearSearch}>Clear filters</button> : <NewJournalButton />}>
@@ -130,7 +132,6 @@ function HistoryContent({ userId }) {
         <button key={value} type="button" className="aj-btn aj-btn-quiet" aria-pressed={search.category === value}
           onClick={() => update({ category: value })}>{label}{categoryCounts && <span> ({value ? categoryCounts[value] || 0 : Object.values(categoryCounts).reduce((total, count) => total + count, 0)})</span>}</button>)}
     </nav>
-    <p className="history-count-scope">Category counts match keyword and dates, before the reflection filter.</p>
     {(search.q || activeFilters > 0) && <div className="history-active-filters" aria-label="Active filters">
       {Object.entries({ q: search.q, category: search.category && categoryLabel(search.category), start: search.start && `From ${search.start}`,
         end: search.end && `To ${search.end}`, filter: filter === 'ai' && 'With AI reflection', sort: search.sort === 'oldest' && 'Oldest first' })

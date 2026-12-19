@@ -15,7 +15,7 @@ function installFixture() {
     { id: uuid(2), content: 'Cà phê với bạn. We talked about exams.', journal_date: '2026-12-01', created_at: '2026-10-01T10:00:00Z', ai_summary: 'A conversation with a friend.' },
     { id: uuid(3), content: 'Another December page. A quiet walk.', journal_date: '2026-12-01', created_at: '2026-12-03T10:00:00Z', ai_summary: null },
   ].map(entry => ({ ...entry, updated_at: entry.created_at, ai_summarized_at: entry.ai_summary ? entry.created_at : null }));
-  const f = window.__manage = { identity: Math.random(), defaults, requests: [], patchMode: 'success', listFail: 0, readFail: 0, revision: 0, artworkRescheduled: 0 };
+  const f = window.__manage = { identity: Math.random(), defaults, requests: [], patchMode: 'success', listFail: 0, readFail: 0, revision: 0, artworkRescheduled: 0, holdCategory: null };
   f.artwork = {}; f.createdImages = []; f.revokedImages = [];
   const createImageURL = URL.createObjectURL.bind(URL), revokeImageURL = URL.revokeObjectURL.bind(URL);
   URL.createObjectURL = blob => { const url = createImageURL(blob); f.createdImages.push(url); return url; };
@@ -64,7 +64,9 @@ function installFixture() {
       const direction = params.get('sort') === 'oldest' ? 1 : -1;
       result.sort((a,b) => direction * ((params.has('sort') ? a.journal_date.localeCompare(b.journal_date) : 0) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)));
       const response = json(result);
-      if (f.holdList && params.get('q') === f.holdList) await new Promise(resolve => { f.releaseList = resolve; });
+      if ((f.holdList && params.get('q') === f.holdList) || (f.holdCategory && params.get('category') === f.holdCategory)) {
+        await new Promise(resolve => { f.releaseList = resolve; });
+      }
       return response;
     }
     const match = /^\/api\/entries\/([^/]+)(\/summary)?$/.exec(path);
@@ -359,6 +361,30 @@ test('saved journal editing and History work through the real application', { sk
     await wait("new URLSearchParams(location.search).get('category')==='study'");
     await click('.history-active-filters button:last-child');
     await wait("location.search===''");
+  });
+
+  await context.test('category changes hide the previous results until the new category request completes', async () => {
+    await fresh();
+    await navigate('/history', '.history-grid');
+    await evaluate(`__manage.externalEdit(__manage.defaults[0].id,{category:'personal'});__manage.holdCategory='personal'`);
+    await click('.history-categories button:nth-child(2)');
+    await wait('__manage.releaseList');
+    assert.deepEqual(await cardIds(), []);
+    assert.equal(await evaluate('document.querySelector(".aj-skeletons[role=status]") !== null'), true);
+    await evaluate('__manage.releaseList()');
+    await wait(`document.querySelector('.history-grid .journal-card')?.getAttribute('href')===${JSON.stringify(path(1))}`);
+    assert.deepEqual(await cardIds(), [id(1)]);
+  });
+
+  await context.test('a failed category change does not show results from the previous category', async () => {
+    await fresh();
+    await navigate('/history', '.history-grid .journal-card');
+    await evaluate(`__manage.externalEdit(__manage.defaults[0].id,{category:'personal'});__manage.listFail=503`);
+    await click('.history-categories button:nth-child(2)');
+    await wait('document.querySelector(".aj-state-error")');
+    assert.deepEqual(await cardIds(), []);
+    assert.doesNotMatch(await evaluate('document.body.innerText'), /Showing the previous results/);
+    await evaluate('__manage.listFail=0');
   });
 
   await context.test('History exposes invalid, empty, no-match and background-error states without losing safe results',async()=>{
