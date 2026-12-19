@@ -175,8 +175,8 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     assert.ok(await evaluate("__memories.requests.filter(r=>r.path.endsWith('/pixel-art/content')).every(r=>r.credentials==='include'&&r.cache==='no-store')"));
   });
 
-  await context.test('all requested widths and both themes contain the scroller and leave artwork unobstructed', async () => {
-    for (const width of [320, 768, 1024, 1440]) {
+  await context.test('computer widths fit all seven days while tablet and phone widths scroll without page overflow', async () => {
+    for (const width of [320, 768, 1024, 1200, 1440]) {
       await browser.call('Emulation.setDeviceMetricsOverride', { width, height: 1100, deviceScaleFactor: 1, mobile: false });
       await browser.waitFor("document.querySelector(" + JSON.stringify(width < 768 ? '.shell-mobile-toggle' : '.app-sidebar:not(.is-drawer)') + ")");
       await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
@@ -204,13 +204,14 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
         })()`);
         assert.ok(geometry.contrast.every(item=>item.ratio>=4.5), `${width}/${theme}: caption contrast ${JSON.stringify(geometry.contrast)}`);
         assert.ok(geometry.body <= geometry.viewport, `${width}/${theme}: page overflow ${geometry.body}/${geometry.viewport}`);
-        assert.ok(geometry.cards.every(card => card.square < 2 && card.width >= 160 && card.clean && card.buttonFits));
+        const minimumCardWidth = width < 1200 ? 160 : 130;
+        assert.ok(geometry.cards.every(card => card.square < 2 && card.width >= minimumCardWidth && card.clean && card.buttonFits));
         for (const card of geometry.cards.filter(card => card.image)) {
-          assert.ok(card.image.width >= 160); assert.ok(Math.abs(card.image.width - card.image.height) < 2);
+          assert.ok(card.image.width >= minimumCardWidth); assert.ok(Math.abs(card.image.width - card.image.height) < 2);
           assert.equal(card.image.rendering, 'pixelated'); assert.equal(card.image.fit, 'contain'); assert.equal(card.image.filter, 'none');
         }
-        if (width < 1440) assert.ok(geometry.scroll > geometry.client);
-        if (width === 1440) assert.ok(geometry.scroll <= geometry.client + 1);
+        if (width < 1200) assert.ok(geometry.scroll > geometry.client, `${width}/${theme}: narrow screens retain gallery scrolling`);
+        if (width >= 1200) assert.ok(geometry.scroll <= geometry.client + 1, `${width}/${theme}: all seven days fit the gallery`);
         await browser.screenshot(resolve(screenshotDirectory, `${width}-${theme}.png`));
       }
     }

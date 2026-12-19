@@ -24,20 +24,16 @@ export function navigationMode(pathname) {
 export const NAVIGATION = [
   { to: '/', label: 'Today', icon: 'main' },
   { to: '/history', label: 'Journal', icon: 'history' },
-  { to: '/dashboard', label: 'Journey', icon: 'dashboard', children: [
-    { to: '/reflection?section=pixels#pixel-memories-heading', label: 'Moments in Pixels', icon: 'pixels' },
-  ] },
-  { to: '/reflection', label: 'Reflect', icon: 'reflection', children: [
-    { to: '/reflection', label: 'Weekly recap', icon: 'reflection' },
-    { to: '/reflection-chat', label: 'Reflection Chat', icon: 'chat' },
-  ] },
+  { to: '/dashboard', label: 'Journey', icon: 'dashboard' },
+  { to: '/reflection', label: 'Weekly recap', icon: 'pixels' },
+  { to: '/reflection-chat', label: 'Reflection Chat', icon: 'chat' },
 ];
 
 export function activeDestination(location) {
   const path = location.pathname.replace(/\/+$/, '') || '/';
   if (['/record', '/journal/new'].includes(path)) return 'creation';
   if (path === '/history' || /^\/journal\//.test(path)) return 'Journal';
-  if (path === '/memories' || (path === '/reflection' && new URLSearchParams(location.search).get('section') === 'pixels')) return 'Moments in Pixels';
+  if (path === '/memories' || (path === '/reflection' && new URLSearchParams(location.search).get('section') === 'pixels')) return 'Weekly recap';
   if (path === '/dashboard') return 'Journey';
   if (path === '/reflection') return 'Weekly recap';
   if (/^\/reflection-chat(?:\/|$)/.test(path)) return 'Reflection Chat';

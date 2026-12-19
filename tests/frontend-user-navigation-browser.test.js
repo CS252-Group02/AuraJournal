@@ -102,7 +102,7 @@ test('user navigation preserves browsing, recording and authentication continuit
   const errors = [], dialogs = []; let accept = false;
   browser.on('Runtime.exceptionThrown', event => errors.push(event.exceptionDetails.exception?.description || event.exceptionDetails.text));
   browser.on('Page.javascriptDialogOpening', event => { dialogs.push(event.type); browser.call('Page.handleJavaScriptDialog', { accept: event.type === 'beforeunload' || accept }); });
-  const viewport = width => browser.call('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 768 });
+  const viewport = (width, height = 900) => browser.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 });
   const navigate = async (path, ready) => { await browser.call('Page.navigate', { url: origin + path }); await wait(`document.querySelector(${JSON.stringify(ready)})`); };
   const reload = async (ready = '.entry-text') => {
     const previous = await evaluate('__navigation.identity'); await browser.call('Page.reload');
@@ -136,14 +136,12 @@ test('user navigation preserves browsing, recording and authentication continuit
     assert.equal(await evaluate('location.pathname+location.search'), path); await wait('scrollY >= 590');
   });
 
-  await context.test('calendar single-entry links retain the clicked date and month; recent links retain the selected date', async () => {
+  await context.test('calendar single-entry links retain the clicked date and month', async () => {
     const date = await key(3), month = date.slice(0, 7), path = `/dashboard?month=${month}&date=${date}`;
     await navigate(`/dashboard?month=${month}`, '.calendar-day[tabindex="0"]');
     await click(`a.calendar-day[data-date="${date}"]`); await wait('document.querySelector(".entry-text")');
     assert.match(await backLabel(), /Back to Journey/); await click('.entry-page .aj-back'); await wait('document.querySelector(".dashboard-day-entries")');
     assert.equal(await evaluate('location.pathname+location.search'), path);
-    await click('.dashboard-recent-list a'); await wait('document.querySelector(".entry-text")');
-    await click('.entry-page .aj-back'); await wait('document.querySelector(".dashboard-day-entries")'); assert.equal(await evaluate('location.pathname+location.search'), path);
   });
 
   await context.test('previous Moments in Pixels week and Weekly recap source context remain distinct', async () => {
@@ -152,12 +150,96 @@ test('user navigation preserves browsing, recording and authentication continuit
     await click('.pixel-memory-caption'); await wait('document.querySelector(".entry-text")'); assert.match(await backLabel(), /Back to Moments in Pixels/);
     await click('.entry-page .aj-back'); await wait('document.querySelector(".pixel-memory-caption")');
     assert.equal(await evaluate('new URLSearchParams(location.search).get("week")'), week);
-    assert.equal(await evaluate('document.querySelector(".sidebar-link[aria-current=page]").getAttribute("aria-label")'), 'Moments in Pixels');
+    assert.equal(await evaluate('document.querySelector(".sidebar-link[aria-current=page]").getAttribute("aria-label")'), 'Weekly recap');
     await navigate(`/reflection?week=${week}`, '.saved-reflection-sources a'); await click('.saved-reflection-sources a');
     await wait('document.querySelector(".history-grid .journal-card")'); await click('.history-grid .journal-card'); await wait('document.querySelector(".entry-text")');
     assert.match(await backLabel(), /Back to Weekly recap/); await click('.entry-page .aj-back'); await wait('document.querySelector(".reflection-page")');
     assert.equal(await evaluate('new URLSearchParams(location.search).get("week")'), week);
     await navigate(`/memories?week=${week}`, '.pixel-memory-caption'); assert.equal(await evaluate('new URLSearchParams(location.search).get("week")'), week);
+  });
+
+  await context.test('desktop titles align with navigation and Today reveals its divider on scroll', async () => {
+    await viewport(1920, 993);
+    await navigate('/history', '.history-grid .journal-card');
+    await wait('getComputedStyle(document.querySelector(".history-page .aj-title")).translate === "none"');
+    const historyTitle = await evaluate(`(() => {
+      const title = document.querySelector('.history-page .aj-title');
+      const rail = document.querySelector('.app-sidebar');
+      const toolbar = document.querySelector('.history-toolbar');
+      const titleTop = title.getBoundingClientRect().top;
+      const railTop = rail.getBoundingClientRect().top;
+      const fontSize = getComputedStyle(title.querySelector('h1')).fontSize;
+      const innerWidth = document.querySelector('.history-page .aj-inner').getBoundingClientRect().width;
+      const toolbarTop = toolbar.getBoundingClientRect().top;
+      title.style.top = 'auto';
+      const toolbarTopWithoutTitleOffset = toolbar.getBoundingClientRect().top;
+      title.style.top = '';
+      return { titleTop, railTop, fontSize, innerWidth, toolbarTop, toolbarTopWithoutTitleOffset };
+    })()`);
+    assert.ok(Math.abs(historyTitle.titleTop - historyTitle.railTop) < 1,
+      `History title starts at ${historyTitle.titleTop}px; rail starts at ${historyTitle.railTop}px`);
+    assert.equal(historyTitle.toolbarTop, historyTitle.toolbarTopWithoutTitleOffset,
+      'moving the title leaves the toolbar in its original flow position');
+    for (const [path, selector] of [['/dashboard', '.dashboard-title'], ['/reflection', '.reflection-title']]) {
+      await navigate(path, selector);
+      await wait(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).translate === "none"`);
+      const alignment = await evaluate(`(() => ({
+        title: document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().top,
+        rail: document.querySelector('.app-sidebar').getBoundingClientRect().top,
+        fontSize: getComputedStyle(document.querySelector(${JSON.stringify(selector)}).querySelector('h1')).fontSize,
+        innerWidth: document.querySelector('.${path === '/dashboard' ? 'dashboard-page' : 'reflection-page'} .aj-inner').getBoundingClientRect().width,
+        pickerTop: document.querySelector('.week-picker')?.getBoundingClientRect().top,
+        pickerBottom: document.querySelector('.week-picker')?.getBoundingClientRect().bottom,
+        headingBottom: document.querySelector('.reflection-title h1')?.getBoundingClientRect().bottom,
+        contentTop: document.querySelector('.reflection-title')?.nextElementSibling.getBoundingClientRect().top,
+        innerRight: document.querySelector('.reflection-page .aj-inner')?.getBoundingClientRect().right,
+        pickerRight: document.querySelector('.week-picker')?.getBoundingClientRect().right
+      }))()`);
+      assert.ok(Math.abs(alignment.title - alignment.rail) < 1,
+        `${path} title starts at ${alignment.title}px; rail starts at ${alignment.rail}px`);
+      assert.equal(alignment.fontSize, historyTitle.fontSize, `${path} uses the shared page-title size`);
+      if (path === '/dashboard') assert.equal(alignment.innerWidth, historyTitle.innerWidth,
+        'Journey uses the same centered content width as Journal');
+      if (path === '/reflection') {
+        assert.ok(alignment.pickerTop >= alignment.headingBottom + 12, 'week controls sit on a row below the title');
+        assert.ok(alignment.pickerBottom <= alignment.contentTop, 'week controls appear above recap content');
+        assert.ok(Math.abs(alignment.pickerRight - alignment.innerRight) < 1, 'week controls align to the content edge');
+      }
+    }
+    await viewport(390, 844);
+    await navigate('/reflection', '.week-picker');
+    const mobileWeekPicker = await evaluate(`(() => {
+      const heading = document.querySelector('.reflection-title h1').getBoundingClientRect();
+      const picker = document.querySelector('.week-picker').getBoundingClientRect();
+      return { width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
+        headingBottom: heading.bottom, pickerTop: picker.top, pickerRight: picker.right };
+    })()`);
+    assert.equal(mobileWeekPicker.scrollWidth, mobileWeekPicker.width, 'Weekly recap fits the phone viewport');
+    assert.ok(mobileWeekPicker.pickerTop >= mobileWeekPicker.headingBottom + 12,
+      'phone week controls remain on a row below the Weekly recap title');
+    assert.ok(mobileWeekPicker.pickerRight <= mobileWeekPicker.width, 'phone week controls stay inside the viewport');
+    await viewport(1920, 993);
+    const standardRail = await evaluate(`(() => {const r=document.querySelector('.app-sidebar').getBoundingClientRect();return {top:r.top,height:r.height,bottom:r.bottom}})()`);
+    assert.ok(standardRail.height > 720);
+    assert.ok(standardRail.top >= 24 && standardRail.bottom < 993);
+
+    await viewport(1920, 1467);
+    const tallRail = await evaluate('document.querySelector(".app-sidebar").getBoundingClientRect().height');
+    assert.ok(tallRail > standardRail.height);
+
+    await navigate('/', '.home-page');
+    const divider = await evaluate(`(() => {const hero=document.querySelector('.home-invitation').getBoundingClientRect();
+      const section=document.querySelector('.home-journey'),line=section.getBoundingClientRect();
+      return {afterHero:line.top>=hero.bottom,beyondFold:line.top>=innerHeight,scrollY, border:getComputedStyle(section).borderTopWidth,width:line.width};})()`);
+    assert.equal(divider.afterHero, true);
+    assert.equal(divider.scrollY, 0);
+    assert.equal(divider.beyondFold, true, 'Home divider stays below the initial desktop viewport');
+    await evaluate('document.querySelector(".home-journey").scrollIntoView()');
+    assert.ok(await evaluate('scrollY > 0 && document.querySelector(".home-journey").getBoundingClientRect().top < innerHeight'),
+      'scrolling reveals the Home divider and Recent pages');
+    assert.equal(divider.border, '1px');
+    assert.ok(divider.width <= 1120);
+    await viewport(1440);
   });
 
   await context.test('Reflection Chat citations return to their original conversation without copying private messages', async () => {
@@ -167,7 +249,7 @@ test('user navigation preserves browsing, recording and authentication continuit
     await click('.entry-page .aj-back'); await wait('document.querySelector(".chat-sources a")'); assert.equal(await evaluate('location.pathname'), '/reflection-chat/chat-1');
   });
 
-  await context.test('desktop expansion is explicit, keeps page position and marks both group and nested destination', async () => {
+  await context.test('desktop expansion is explicit, keeps page position and shows flat navigation destinations', async () => {
     await navigate('/reflection-chat/chat-1', '.chat-sources a');
     const gutter = await evaluate('getComputedStyle(document.querySelector(".shell-content")).paddingLeft');
     await evaluate('document.querySelector(".app-sidebar").dispatchEvent(new PointerEvent("pointerenter",{pointerType:"mouse"}))');
@@ -180,8 +262,10 @@ test('user navigation preserves browsing, recording and authentication continuit
     await wait('document.querySelector(".app-shell").classList.contains("navigation-expanded")');
     await wait('parseFloat(getComputedStyle(document.querySelector(".shell-content")).paddingLeft) > 230');
     assert.ok(await evaluate('document.querySelector(".chat-page").getBoundingClientRect().left >= document.querySelector(".app-sidebar").getBoundingClientRect().right'));
-    assert.ok(await evaluate('document.querySelector("a[aria-label=Reflect]").classList.contains("is-parent-active")'));
-    for (const label of ['Today', 'Journal', 'Journey', 'Reflect', 'Moments in Pixels', 'Weekly recap', 'Reflection Chat', 'Settings']) {
+    assert.equal(await evaluate('(()=>{const box=document.querySelector(".sidebar-utilities svg").getBBox();return Math.abs(box.x+box.width/2-12)<0.01&&Math.abs(box.y+box.height/2-12)<0.01})()'), true);
+    assert.equal(await evaluate('document.querySelectorAll(".app-sidebar nav > ul > li > ul").length'), 0);
+    assert.equal(await evaluate('document.querySelector("a[aria-label=Reflect], a[aria-label=\\"Moments in Pixels\\"]")'), null);
+    for (const label of ['Today', 'Journal', 'Journey', 'Weekly recap', 'Reflection Chat', 'Settings']) {
       assert.ok(await evaluate(`document.querySelector('.app-sidebar [aria-label=${JSON.stringify(label)}]').getBoundingClientRect().height >= 44`));
     }
   });

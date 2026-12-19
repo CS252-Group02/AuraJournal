@@ -6,7 +6,7 @@ import { build } from 'esbuild'; // Installed by the existing Vite toolchain.
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { entriesByDay, parseDateKey } from '../src/frontend/src/features/reflection/week.js';
+import { entriesByDay, parseDateKey, weekLabel } from '../src/frontend/src/features/reflection/week.js';
 
 async function loadApi(api = () => { throw new Error('Unexpected network request'); }) {
   globalThis.__recapTestApi = api;
@@ -151,4 +151,16 @@ test('weekly page shows the pixel week, one AI reflection and a chat shortcut wi
   globalThis.__recapPageEntries = { entries: [], status: 'ready', reload() {} };
   const empty = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(page.default)));
   assert.doesNotMatch(empty, /data-memory-date=|Ask about this week/);
+});
+
+test('weekly page keeps its week picker range without repeating it under the title', async () => {
+  const page = await loadPage();
+  const start = parseDateKey('2026-11-16');
+  globalThis.__recapPageEntries = { entries: [{ id: 'past-week', journal_date: '2026-11-16',
+    content: 'A journal from a prior week.', created_at: '2026-11-16T12:00:00Z', updated_at: '2026-11-16T12:00:00Z' }], status: 'ready', reload() {} };
+  const html = renderToStaticMarkup(React.createElement(MemoryRouter, { initialEntries: ['/reflection?week=2026-11-16'] }, React.createElement(page.default)));
+  const title = html.match(/<header class="aj-title reflection-title">([\s\S]*?)<\/header>/)?.[1] || '';
+  assert.match(title, /Weekly recap/);
+  assert.ok(title.includes(`>${weekLabel(start)}<`));
+  assert.doesNotMatch(title, /<p|·\s*1 entry/);
 });

@@ -1,7 +1,7 @@
 .home-page {
   --aj-serif: 'AuraJournal Record Cormorant', Georgia, serif;
   --aj-sans: 'AuraJournal Record Inter', ui-sans-serif, system-ui, sans-serif;
-  padding: 20px 36px 40px;
+  padding: clamp(12px, 2svh, 20px) 36px 40px;
   background: var(--aj-bg);
   font-size: 14px;
 }
@@ -19,20 +19,20 @@
 .home-nav a { padding-block: 10px; font-size: 12px; text-decoration: none; color: var(--aj-muted); }
 .home-nav a:hover, .home-section-head a:hover { color: var(--aj-accent-strong); text-decoration: underline; text-underline-offset: 5px; }
 .home-page button:focus-visible { outline: 2px solid var(--aj-accent-strong); outline-offset: 4px; }
-.home-invitation { position: relative; max-width: 1450px; margin: 0 auto; padding: 12px 0 20px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.home-invitation { position: relative; max-width: 1450px; margin: 0 auto; padding: clamp(4px, 1.2svh, 12px) 0 clamp(12px, 2svh, 20px); display: flex; flex-direction: column; align-items: center; text-align: center; }
 .home-date { display: flex; flex-direction: column; align-items: center; }
 .home-date time { display: flex; flex-direction: column; align-items: center; }
 .home-date-label { color: var(--aj-accent-strong); font-size: 11px; letter-spacing: .09em; text-transform: uppercase; line-height: 1.5; }
-.home-date-number { font: 600 88px / 1.04 var(--aj-serif); letter-spacing: -.045em; margin-top: 7px; }
+.home-date-number { font: 600 clamp(68px, 8.9svh, 88px) / 1.04 var(--aj-serif); letter-spacing: -.045em; margin-top: 7px; }
 .home-date-month { font: 600 32px / 1.2 var(--aj-serif); color: var(--aj-accent); }
 .home-page .home-date h1 { order: 2; margin: 8px 0 0; font: 600 18px / 1.4 var(--aj-serif); color: var(--aj-muted); letter-spacing: 0; }
 .home-date h1 span { margin-left: 4px; font-weight: 400; }
-.home-quote { margin: 24px 0 0; width: min(100%, 740px); }
+.home-quote { margin: clamp(14px, 2.4svh, 24px) 0 0; width: min(100%, 740px); }
 .home-quote > p { margin: 0 0 16px; font-size: 10px !important; }
 .home-quote blockquote { max-width: 35ch; margin: 0 auto; font: 600 clamp(28px, 2.5vw, 36px) / 1.2 var(--aj-serif); text-wrap: balance; }
-.home-start { display: flex; flex-direction: column; align-items: center; margin-top: 24px; }
+.home-start { display: flex; flex-direction: column; align-items: center; margin-top: clamp(14px, 2.4svh, 24px); }
 .home-record-link { display: flex; flex-direction: column; align-items: center; gap: 14px; text-decoration: none; border-radius: 999px 999px 16px 16px; }
-.home-record-halo { display: grid; place-items: center; width: 184px; aspect-ratio: 1; border-radius: 50%; background: var(--aj-soft); transition: background-color 180ms ease-out; }
+.home-record-halo { display: grid; place-items: center; width: clamp(136px, 18.5svh, 184px); aspect-ratio: 1; border-radius: 50%; background: var(--aj-soft); transition: background-color 180ms ease-out; }
 .home-record-circle { display: grid; place-items: center; width: 80%; aspect-ratio: 1; border-radius: 50%; background: var(--aj-accent); transition: background-color 180ms ease-out, transform 180ms ease-out; }
 .home-record-circle > svg { width: 46px; height: 46px; color: var(--aj-on-accent); }
 .home-record-link:hover .home-record-circle { background: var(--aj-accent-strong); transform: scale(1.025); }
@@ -60,7 +60,7 @@
 .home-writing-footer > span { font-size: 11px; color: var(--aj-muted); }
 .home-notice { min-height: 0; margin: 0; text-align: center; color: var(--aj-accent-strong); line-height: 1.6; }
 .home-notice:not(:empty) { padding: 16px 0; }
-.home-journey { max-width: 1120px; margin: 28px auto 0; padding-top: 36px; border-top: 1px solid var(--aj-line); }
+.home-journey { max-width: 1120px; margin: clamp(18px, 2.8svh, 28px) auto 0; padding-top: clamp(20px, 3.6svh, 36px); border-top: 1px solid var(--aj-line); }
 .home-journey-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 34px; }
 .home-journey-heading h2 { font-size: 32px; line-height: 1.3; margin-top: 8px; }
 .home-journey-heading .aj-kicker { font-size: 10px; }
@@ -112,27 +112,29 @@
   .home-companion { display: none; }
   .home-activity { gap: 40px; }
   }
+@media (min-width: 769px) {
+  .home-invitation { min-height: 100svh; }
+}
 @media (max-height: 760px) and (min-width: 769px) {
-  .home-invitation { padding-top: 4px; }
-  .home-date-number { font-size: 90px; }
-  .home-quote { margin-top: 28px; }
-  .home-start { margin-top: 28px; }
-  .home-record-halo { width: 180px; }
+  .home-quote blockquote { font-size: clamp(24px, 2vw, 30px); }
+  .home-journey { margin-top: 16px; padding-top: 22px; }
+  .home-journey-heading { margin-bottom: 20px; }
+  .home-activity { gap: 28px; }
 }
 @media (max-width: 768px) {
-  .home-page { padding: 20px 20px 0; }
+  .home-page { padding: 14px 20px 0; }
   .home-page .home-header { grid-template-columns: 1fr 44px; gap: 16px; }
     .home-page .home-nav { grid-row: 2; grid-column: 1 / -1; justify-content: center; gap: 28px; }
   .home-account { grid-column: 2; grid-row: 1; }
-  .home-invitation { padding-top: 24px; }
+  .home-invitation { padding-top: 18px; }
   .home-date-number { font-size: 88px; }
   .home-date-month { font-size: 28px; }
   .home-page .home-date h1 { font-size: 17px; }
   .home-date h1 span { display: block; margin: 0; }
-  .home-quote { margin-top: 28px; }
+  .home-quote { margin-top: 20px; }
   .home-quote blockquote { font-size: 27px; }
-  .home-start { margin-top: 30px; }
-  .home-record-halo { width: 160px; }
+  .home-start { margin-top: 22px; }
+  .home-record-halo { width: 144px; }
   .home-record-circle > svg { width: 38px; height: 38px; }
   .home-record-label { font-size: 28px; }
   .home-journey { margin-top: 28px; padding-top: 28px; }

@@ -83,9 +83,9 @@ test('auth fails safely with unavailable storage, stale context and tampered des
   }
 });
 
-test('active destinations distinguish nested groups and keep saved journals in Journal', () => {
+test('active destinations distinguish top-level links and keep saved journals in Journal', () => {
   for (const [pathname, search, active] of [['/journal/entry-1', '', 'Journal'], ['/record', '', 'creation'],
-    ['/reflection', '?section=pixels', 'Moments in Pixels'], ['/reflection', '', 'Weekly recap'],
+    ['/reflection', '?section=pixels', 'Weekly recap'], ['/reflection', '', 'Weekly recap'],
     ['/reflection-chat/chat-1', '', 'Reflection Chat']]) assert.equal(activeDestination({ pathname, search }), active);
 });
 

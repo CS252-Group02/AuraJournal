@@ -240,7 +240,9 @@ test('Dashboard preserves loading/error/empty distinctions and excludes unrelate
   globalThis.__calendarEntries = { entries: [], status: 'ready', reload() {} };
   const empty = render(DashboardPage);
   assert.match(empty, /No journals yet/);
-  assert.match(empty, /No current streak/);
+  assert.doesNotMatch(empty, /No current streak|Nothing dated today/);
+  assert.match(empty, /class="visually-hidden">Choose a date to view journal entries/);
+  assert.doesNotMatch(empty, /See entries for a date/);
   assert.doesNotMatch(empty, /Moments saved|MOST MENTIONED|Watch recap|music-player|record-trigger/);
 });
 
