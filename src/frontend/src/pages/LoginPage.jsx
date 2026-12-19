@@ -2,6 +2,7 @@ import { useState } from 'react';
 import AuthLayout, { Field, SwitchLink, useShake } from '../auth/AuthLayout.jsx';
 import { useAuth } from '../auth/Auth.jsx';
 import { takeAccountDeletedNotice } from '../features/settings/accountData.js';
+import PolicyLinks from '../features/privacy/PolicyLinks.jsx';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -65,6 +66,7 @@ export default function Login() {
         <p role="alert" className="login-error">{message}</p>
         <button type="submit" className="login-button" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
         <SwitchLink text="No account?" to="/register" label="Register" />
+        <PolicyLinks />
       </form>
     </AuthLayout>
   );
