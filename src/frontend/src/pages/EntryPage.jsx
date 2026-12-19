@@ -13,6 +13,7 @@ import { createJournalDraftStore } from '../features/journal/journalDraftStorage
 import { entryPath, readJournal, verifyJournalSession } from '../features/journal/journalServices.js';
 import { journalChanged } from '../features/journal/journalChanges.js';
 import SavedJournalEditor from '../features/journal/SavedJournalEditor.jsx';
+import EntryArtwork from '../features/journal/EntryArtwork.jsx';
 import { categoryLabel, hasJournalChanges } from '../features/journal/journalValidation.js';
 import { journalReturn } from '../features/journal/journalNavigation.js';
 
@@ -120,6 +121,7 @@ function SavedEntry({ entry, userId, source }) {
         source.replace(updated); setEditing(false); setNotice(cleared ? 'Changes saved.' : 'Changes saved. The device edit draft could not be cleared; discard the retained copy when storage is available.');
       }} /> : <div className="entry-layout">
       <article className="entry-paper"><div className="entry-text">{entry.content}</div>
+        <EntryArtwork entryId={entry.id} title={presentation.title} />
         <Reflection entry={entry} onSummarize={summarize} state={summary} />
         <div className="entry-actions"><button className="aj-btn aj-btn-outline" type="button" onClick={startEdit} disabled={busy}>Edit</button>
           <button className="aj-btn aj-btn-danger" type="button" disabled={busy} onClick={() => {

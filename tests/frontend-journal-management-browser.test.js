@@ -40,8 +40,10 @@ function installFixture() {
       if (!entry) return json({}, 404);
       const mode = f.artwork[entry.id];
       if (mode === 'error') return json({}, 503);
-      if (artwork[2] === 'status') return json({ entry_id: entry.id, image: mode === 'ready'
-        ? { content_url: `/api/entries/${entry.id}/pixel-art/content` } : null });
+      if (artwork[2] === 'status') return json({ entry_id: entry.id,
+        generation: { status: mode === 'ready' ? 'ready' : 'not_requested' }, image: mode === 'ready'
+        ? { id: uuid(100), width: 128, height: 128, file_format: 'png', created_at: '2026-12-19T10:00:00Z',
+          content_url: `/api/entries/${entry.id}/pixel-art/content` } : null });
       const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
       canvas.getContext('2d').fillRect(0, 0, 128, 128);
       return new Response(Uint8Array.from(atob(canvas.toDataURL('image/png').split(',')[1]), char => char.charCodeAt(0)),
@@ -179,6 +181,29 @@ test('saved journal editing and History work through the real application', { sk
     await wait("!document.querySelector('.journal-card-artwork img')");
     assert.equal(await evaluate(`__manage.revokedImages.includes(${JSON.stringify(privateURL)})`), true);
     assert.equal(await evaluate("__manage.requests.some(row=>row.path.includes('/pixel-art')&&row.method!=='GET')"), false);
+  });
+
+  await context.test('entry artwork follows text, precedes reflection and releases private images while editing', async () => {
+    await fresh();
+    await evaluate(`__manage.artwork[${JSON.stringify(id(1))}]='ready';dispatchEvent(new Event('focus'))`);
+    await wait("document.querySelector('.entry-artwork img')?.naturalWidth===128");
+    assert.equal(await evaluate(`(()=>{const text=document.querySelector('.entry-text'),art=document.querySelector('.entry-artwork'),note=document.querySelector('.entry-note');return Boolean(text.compareDocumentPosition(art)&Node.DOCUMENT_POSITION_FOLLOWING)&&Boolean(art.compareDocumentPosition(note)&Node.DOCUMENT_POSITION_FOLLOWING)})()`), true);
+    const url = await evaluate("document.querySelector('.entry-artwork img').src");
+    for (const width of [1440, 390, 320]) {
+      await browser.call('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<768});
+      assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"), true);
+      const box = await evaluate("(()=>{const r=document.querySelector('.entry-artwork img').getBoundingClientRect();return {width:r.width,height:r.height,fit:getComputedStyle(document.querySelector('.entry-artwork img')).objectFit}})()");
+      assert.ok(box.width <= 256); assert.equal(box.width, box.height); assert.equal(box.fit, 'contain');
+    }
+    await edit(); assert.equal(await evaluate("document.querySelector('.entry-artwork')"), null);
+    assert.ok(await evaluate(`__manage.revokedImages.includes(${JSON.stringify(url)})`));
+    await button('Cancel'); await wait("document.querySelector('.entry-artwork img')?.naturalWidth===128");
+    await evaluate(`__manage.artwork[${JSON.stringify(id(1))}]='error';dispatchEvent(new Event('focus'))`);
+    await wait("document.querySelector('.entry-artwork button')");
+    assert.match(await evaluate("document.querySelector('.entry-text').textContent"), /Quiet morning/);
+    await button('Refresh artwork status');
+    assert.equal((await mutations()).length, 0);
+    await browser.call('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   });
 
   await context.test('detail uses its endpoint, displays journal date separately, and safely switches routes',async()=>{
