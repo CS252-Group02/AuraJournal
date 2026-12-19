@@ -1,5 +1,5 @@
 .journal-editor-page .aj-inner { max-width: 820px; }
-.journal-editor-page .aj-title { margin: 24px 0 36px; }
+.journal-editor-page .aj-title { margin: 8px 0 24px; }
 .journal-editor-page .aj-title h1 { font-family: var(--aj-sans); letter-spacing: -.02em; }
 .journal-editor { font-size: 1rem; line-height: 1.65; }
 .journal-editor label { color: var(--aj-ink); font-size: .85rem; font-weight: 600; }
@@ -22,7 +22,7 @@
 .journal-save-uncertain a { display: block; margin-bottom: 16px; }
 @media (max-width: 560px) {
   .journal-editor-metadata { grid-template-columns: 1fr; gap: 16px; }
-  .journal-editor-page .aj-title { margin-block: 20px 28px; }
+  .journal-editor-page .aj-title { margin-block: 6px 20px; }
   .journal-editor textarea { padding: 14px; min-height: 320px; }
   .journal-editor-actions .aj-btn { flex: 1; }
 }

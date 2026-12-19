@@ -35,3 +35,6 @@
 @media (max-width: 599px) {
   .pixel-memories .pixel-memory-days { grid-template-columns: repeat(7, minmax(232px, 1fr)); gap: 16px; }
 }
+@media (min-width: 1200px) {
+  .pixel-memories .pixel-memory-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}

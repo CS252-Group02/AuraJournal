@@ -108,7 +108,7 @@ export default function Calendar({ month, todayKey, selectedKey, byDay, status, 
         ))}</tbody>
       </table>
       <label className="calendar-date-picker">
-        <span>See entries for a date</span>
+        <span className="visually-hidden">Choose a date to view journal entries</span>
         <input type="date" value={selectedKey || ''} min="1000-01-01" max="9999-12-31" disabled={!ready}
           onChange={event => { if (parseDateKey(event.target.value)) onSelectDate(event.target.value); }} />
       </label>

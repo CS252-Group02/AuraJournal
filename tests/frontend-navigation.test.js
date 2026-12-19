@@ -59,18 +59,22 @@ test('desktop sidebar starts collapsed with working links, accessible names, and
     assert.match(html, new RegExp(`aria-label="${label}"`));
     assert.ok(html.includes(`href="${path}"`));
   }
-  assert.match(html, /Moments in Pixels/);
   assert.match(html, /aria-label="Journey"/);
-  assert.match(html, /aria-label="Reflect"/);
+  assert.match(html, /aria-label="Weekly recap"/);
+  assert.doesNotMatch(html, /Moments in Pixels|aria-label="Reflect"|sidebar-nested|<ul aria-label=/);
+  assert.match(html, /d="M3 15h5v-4h5v5h4v5M8 3v5h6V3"/);
   assert.match(html, /sidebar-create/);
   assert.match(html, /aria-label="Expand navigation" aria-pressed="false"/);
   assert.doesNotMatch(html, /soon|aria-disabled="true"|tabindex="-1"/);
+  assert.match(html, /d="M9 2h6l1 3 2 1 3-1 1 4-2 2v2l2 2-1 4-3-1-2 1-1 3H9l-1-3-2-1-3 1-1-4 2-2v-2l-2-2 1-4 3 1 2-1z"/);
+  assert.match(html, /circle cx="12" cy="12" r="3"/);
+  assert.doesNotMatch(html, /M12 2v3m0 14v3M2 12h3m14 0h3/);
 });
 
 test('sidebar highlights exactly one route, including Journal for a journal detail', async () => {
   const { Sidebar } = await components;
   for (const [path, label] of [['/', 'Today'], ['/dashboard', 'Journey'], ['/history', 'Journal'],
-    ['/journal/id', 'Journal'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Weekly recap'], ['/reflection-chat/abc', 'Reflection Chat'], ['/reflection?section=pixels', 'Moments in Pixels'], ['/settings', 'Settings']]) {
+    ['/journal/id', 'Journal'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Weekly recap'], ['/reflection-chat/abc', 'Reflection Chat'], ['/reflection?section=pixels', 'Weekly recap'], ['/settings', 'Settings']]) {
     const html = render(Sidebar, {}, path);
     assert.equal((html.match(/aria-current="page"/g) || []).length, 1, path);
     const active = html.match(/<(?:a|button)[^>]*aria-current="page"[^>]*>/)?.[0];

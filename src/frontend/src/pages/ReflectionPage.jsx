@@ -97,13 +97,7 @@ export default function ReflectionPage() {
       <div className="aj-inner">
         <PageHeader />
         <header className="aj-title reflection-title">
-          <div>
-            <h1>Weekly recap</h1>
-            <p>
-              {weekLabel(start)}
-              {status === 'ready' && weekCount > 0 && ` · ${weekCount} ${weekCount === 1 ? 'entry' : 'entries'}`}
-            </p>
-          </div>
+          <h1>Weekly recap</h1>
           <WeekPicker start={start} isCurrentWeek={isCurrentWeek} onMove={move} />
         </header>
         {content}

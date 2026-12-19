@@ -216,30 +216,21 @@ test('AI UI handles loading, source conflicts, oversized input, unavailable serv
   assert.match(render(ReflectionBody, { state: { status: 'ready', data: { entry_count: 0 } } }), /No entries remain/);
 });
 
-test('Recent Entries limits content, uses journal dates and preserves routes even for undated entries', async () => {
-  const { RecentEntries } = await components;
-  const entries = [row('id-1', '2026-11-16', { content: 'x'.repeat(5000), created_at: '2026-11-17T12:00:00Z' }),
-    { id: 'undated' }, row('id-3', '2026-11-15'), row('id-4', '2026-11-14')];
-  const html = render(RecentEntries, { entries, status: 'ready' });
-  assert.match(html, /dateTime="2026-11-16"/i);
-  assert.match(html, /Date unavailable/);
-  assert.match(html, /href="\/journal\/undated"/);
-  assert.match(html, /href="\/history"/);
-  assert.doesNotMatch(html, /href="\/journal\/id-4"/);
-  assert.doesNotMatch(html, new RegExp('x'.repeat(200)));
-});
-
 test('Dashboard shares real journal data and never generates a reflection during rendering', async () => {
   const { DashboardPage } = await components;
   globalThis.__dashboardApi = () => { throw new Error('Automatic AI generation'); };
   globalThis.__dashboardEntries = { entries: [row('one', '2026-11-16'), row('two', '2026-11-16')], status: 'ready', reload() {} };
   const html = render(DashboardPage, {}, '/dashboard?month=2026-11&date=2026-11-16');
-  for (const text of ['Current streak', 'Longest streak', 'Journal entries', 'This week', 'Weekly recap', 'Recent memories', 'Your journal companion', 'Refresh entries']) assert.ok(html.includes(text), text);
+  for (const text of ['Current streak', 'Longest streak', 'Journal entries', 'This week', 'Weekly recap']) assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /Refresh entries/);
+  for (const text of ['Recent memories', 'Your journal companion', 'No current streak', 'Nothing dated today', 'dated today', 'fewer than last week']) assert.ok(!html.includes(text), text);
   for (const text of ['Moods', 'Mood', 'Back to Main', 'All journal entries']) assert.doesNotMatch(html, new RegExp(`>${text}<`), text);
   assert.doesNotMatch(html, /Mood unavailable|mood/i);
   assert.equal((html.match(/data-memory-date=/g) || []).length, 0);
   assert.match(html, /href="\/reflection"/);
   assert.doesNotMatch(html, /href="\/memories"/);
+  assert.match(html, /class="dashboard-week"[\s\S]*class="dashboard-activity"/);
+  assert.doesNotMatch(html, /class="dashboard-recent|class="journal-companion/);
   assert.match(html, /2 journals/);
   assert.match(html, /href="\/journal\/one"/);
   assert.doesNotMatch(html, /Most recorded:/);
@@ -247,11 +238,12 @@ test('Dashboard shares real journal data and never generates a reflection during
     globalThis.__dashboardEntries = { entries: [], status, error: 'Offline', reload() {} };
     const pending = render(DashboardPage);
     assert.match(pending, /Gathering your journal activity|Unavailable until your journals/);
+    assert.doesNotMatch(pending, /Use Refresh entries/);
     assert.doesNotMatch(pending, /No current streak|No journals in this period|Generate weekly recap/);
   }
 });
 
-test('monthly overview renders real totals, comparison bounds, tied dates and transparent future activity', async () => {
+test('monthly overview keeps empty-month and future-date notes without summary comparisons', async () => {
   const { MonthlyOverview } = await components;
   const byDay = indexJournalDays([row('a', '2026-11-01'), row('b', '2026-11-01'), row('c', '2026-11-12'),
     row('d', '2026-11-12'), row('future', '2026-11-30'), row('previous', '2026-10-01')]).byDay;
@@ -259,32 +251,30 @@ test('monthly overview renders real totals, comparison bounds, tied dates and tr
   const html = render(MonthlyOverview, props);
   assert.match(html, /aria-label="November 2026 summary"/);
   assert.doesNotMatch(html, /<h2/);
-  assert.match(html, /<strong>5<\/strong> entries across <strong>3<\/strong> journal days/);
-  assert.match(html, /2 dates tied; earliest shown/);
-  assert.match(html, /3 entries more.*October 2026/);
-  assert.match(html, /\(first 19 days\)/);
   assert.match(html, /Includes 1 entry dated after today/);
+  assert.doesNotMatch(html, /entries across|Most entries on|dates tied|entries (?:more|fewer) than|first 19 days/);
   for (const status of ['loading', 'error']) {
     const pending = render(MonthlyOverview, { ...props, status });
-    assert.doesNotMatch(pending, /<strong>|Most entries on|entries more|dates tied/);
+    assert.doesNotMatch(pending, /Most entries on|entries more|dates tied/);
     assert.match(pending, /role="status"/);
   }
   const empty = render(MonthlyOverview, { ...props, summary: monthlyActivity(new Map(), '2026-11', '2026-11-19') });
   assert.match(empty, /No journals this month/);
   assert.doesNotMatch(empty, /Most entries on/);
+  const ordinary = render(MonthlyOverview, { ...props, summary: monthlyActivity(indexJournalDays([row('past', '2026-11-01')]).byDay, '2026-11', '2026-11-19') });
+  assert.equal(ordinary, '');
 });
 
-test('overview statistics separate all-time days, monthly activity and factual today highlights', async () => {
+test('overview statistics retain streak and journal totals without extra date notes', async () => {
   const { DashboardPage } = await components;
   globalThis.__dashboardEntries = { entries: [row('old', '2026-10-01'), row('yesterday', '2026-11-18'),
     row('today', '2026-11-19'), row('today-again', '2026-11-19'), row('future', '2026-12-01')], status: 'ready', reload() {} };
   const html = render(DashboardPage, {}, '/dashboard?month=2026-10');
   assert.match(html, /Days journaled<\/dt><dd>3<span> through today/);
   assert.match(html, /Journal entries<\/dt><dd>5/);
-  assert.match(html, /2 entries are dated today/);
-  assert.match(html, /· UTC/);
+  assert.doesNotMatch(html, /dated today|Nothing dated today|· UTC/);
   assert.match(html, /October 2026<\/h2>/);
-  assert.match(html, /<strong>1<\/strong> entry across <strong>1<\/strong> journal day/);
+  assert.doesNotMatch(html, /dashboard-month/);
   assert.doesNotMatch(html, /Mood unavailable|Most recorded:/);
 });
 

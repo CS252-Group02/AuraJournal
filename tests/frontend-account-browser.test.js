@@ -268,8 +268,8 @@ test('account menu, appearance, and existing guards work in a real browser', {
       const cell=getComputedStyle(document.querySelector('.calendar-day'));
       const surface=getComputedStyle(document.querySelector('.calendar'));
       const muted=getComputedStyle(document.querySelector('.calendar-navigation p'));
-      const button=getComputedStyle(document.querySelector('.dashboard-title button'));
-      return {text:ratio(page.color,page.backgroundColor),muted:ratio(muted.color,surface.backgroundColor),data:ratio(cell.color,cell.backgroundColor),button:ratio(button.color,surface.backgroundColor)};
+      const heading=getComputedStyle(document.querySelector('.dashboard-title h1'));
+      return {text:ratio(page.color,page.backgroundColor),muted:ratio(muted.color,surface.backgroundColor),data:ratio(cell.color,cell.backgroundColor),heading:ratio(heading.color,page.backgroundColor)};
     })()`);
     for (const [name, ratio] of Object.entries(contrast)) assert.ok(ratio >= 4.5, `${name}: ${ratio}`);
     await openMenu();

@@ -11,7 +11,7 @@ import JournalCard from '../features/journal/JournalCard.jsx';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
 import { parseDateKey } from '../lib/localDate.js';
 import { activitySummary, indexJournalDays, journalDayKey, monthlyActivity, weeklyActivity } from '../features/dashboard/dashboardModel.js';
-import { Activity, DashboardCompanion, MonthlyOverview, RecentEntries, WeeklyRecap } from '../features/dashboard/DashboardSections.jsx';
+import { Activity, MonthlyOverview, WeeklyRecap } from '../features/dashboard/DashboardSections.jsx';
 
 function SelectedDayEntries({ dateKey, entries }) {
   const [visibleCount, setVisibleCount] = useState(20);
@@ -49,14 +49,10 @@ function DashboardContent({ user }) {
     <main className="aj-page dashboard-page">
       <div className="aj-inner">
         <PageHeader />
-        <header className="aj-title dashboard-title">
-          <h1>Your journey</h1>
-          <button type="button" className="aj-btn aj-btn-quiet" disabled={status === 'loading'} onClick={reload}>Refresh entries</button>
-        </header>
+        <header className="aj-title dashboard-title"><h1>Your journey</h1></header>
         {status === 'loading' && <p className="dashboard-status" role="status">Loading your journal activity…</p>}
         {status === 'error' && <StatePanel title="Couldn’t load your journals" tone="error" role="alert"
           action={<button type="button" className="aj-btn" onClick={reload}>Try again</button>}>{error}</StatePanel>}
-        <Activity activity={activity} status={status} todayKey={view.todayKey} timezone={view.timezone} />
         {ready && invalidCount > 0 && <p className="dashboard-status" role="status">
           {invalidCount} {invalidCount === 1 ? 'entry could' : 'entries could'} not be placed on the calendar because the date is unavailable. <Link to="/history">View them in Journal.</Link>
         </p>}
@@ -65,17 +61,16 @@ function DashboardContent({ user }) {
           <div className="dashboard-calendar-column">
             <Calendar month={view.month} todayKey={view.todayKey} selectedKey={view.selectedKey}
               byDay={byDay} status={status} onMonthChange={view.changeMonth} onToday={view.goToday} onSelectDate={view.selectDate}>
-              <MonthlyOverview summary={monthly} month={view.month} status={status} onSelectDate={view.selectDate} />
+              <MonthlyOverview summary={monthly} month={view.month} status={status} />
             </Calendar>
             {ready && view.selectedKey ? <SelectedDayEntries key={view.selectedKey} dateKey={view.selectedKey} entries={byDay.get(view.selectedKey) || []} />
               : null}
           </div>
           <div className="dashboard-reflections-column">
             <WeeklyRecap week={week} status={status} userId={user.id} timezone={view.timezone} reload={reload} onSelectDate={view.selectDate} />
-            <DashboardCompanion activity={activity} week={week} status={status} />
+            <Activity activity={activity} status={status} />
           </div>
         </div>
-        <RecentEntries entries={entries} status={status} />
       </div>
     </main>
   );
