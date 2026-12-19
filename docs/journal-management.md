@@ -174,3 +174,23 @@ formats/limits, silence, invalid audio, provider failures, and normalized events
 It is a streaming protocol, not a multipart upload endpoint. Real Vietnamese and
 English recording evaluation remains pending; offline passing tests do not
 establish recognition quality. See the [speech-to-text guide](speech-to-text.md).
+
+## Saved-entry artwork
+
+Saved journals display their generated pixel illustration below the journal text
+and before the AI reflection. Images stay square and uncropped, at up to 256px.
+Entries without scheduled artwork omit this section.
+
+The view reads the existing private status and PNG endpoints. Pending artwork
+is checked every five seconds for up to two minutes while the page is visible.
+Returning to the page or choosing **Refresh artwork status** starts another read
+window. Failed or unavailable artwork never blocks reading or editing the journal;
+refreshing only checks existing artwork and never submits a generation job.
+
+Editing hides the illustration and releases its Blob URL. Returning to reading
+reloads the artwork status. Navigation and account/session changes abort reads,
+stop polling and release image URLs. No backend contract or migration changes
+are required.
+
+Focused verification: `node --test tests/frontend-entry-artwork.test.js` and
+`node --test tests/frontend-journal-management-browser.test.js` (Chrome required).
