@@ -230,7 +230,7 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
     await seed();
     for (const viewport of [1440, 820, 390, 320]) {
       await width(viewport);
-      for (const [mode, palettes] of [['light', ['aura', 'github', 'catppuccin', 'gruvbox', 'rose-pine']], ['dark', ['aura', 'github', 'catppuccin', 'gruvbox', 'rose-pine', 'nord', 'tokyo-night', 'dracula', 'one-dark']]]) {
+      for (const [mode, palettes] of [['light', ['aura', 'github', 'catppuccin', 'gruvbox', 'rose-pine', 'white-blue']], ['dark', ['aura', 'github', 'catppuccin', 'gruvbox', 'rose-pine', 'nord', 'tokyo-night', 'dracula', 'one-dark']]]) {
         for (const palette of palettes) {
           await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(mode)};document.documentElement.dataset.palette=${JSON.stringify(palette)};scrollTo(0,0)`);
           assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true, `${viewport} ${mode} ${palette}`);

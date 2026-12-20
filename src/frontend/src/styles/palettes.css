@@ -152,6 +152,29 @@
   --tone-sage: #d4dddd;
 }
 
+[data-theme="light"][data-palette="white-blue"] {
+  --aj-bg: #ffffff;
+  --aj-surface: #f4f8fe;
+  --aj-elevated: #ffffff;
+  --aj-ink: #163a6b;
+  --aj-body-text: #2c4a75;
+  --aj-muted: #566c8d;
+  --aj-line: #d7e3f4;
+  --aj-accent: #2563eb;
+  --aj-accent-strong: #1d4ed8;
+  --aj-soft: #e8f0fc;
+  --aj-hover: #dbe7fa;
+  --aj-focus: #2563eb;
+  --aj-on-accent: #ffffff;
+  --aj-danger: #c62f3b;
+  --tone-rose: #fde4e8;
+  --tone-butter: #fdf2d3;
+  --tone-lavender: #e7e5fb;
+  --tone-sky: #dbeafe;
+  --tone-sage: #dcf3e8;
+  --aj-shadow: #0f2a52;
+}
+
 [data-theme="dark"][data-palette="rose-pine"] {
   --aj-bg: #191724;
   --aj-surface: #1f1d2e;
