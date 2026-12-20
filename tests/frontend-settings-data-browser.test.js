@@ -85,7 +85,7 @@ test('Settings exports readable and JSON files and deletes the account only afte
     assert.equal(rows.length, 3);
     assert.match(rows.join('\n'), /Groq[\s\S]*Deepgram[\s\S]*audio isn’t kept[\s\S]*PixelLab/);
     await navigate('/settings#ai-privacy', '#ai-privacy');
-    await wait("scrollY > 0 && document.querySelector('#ai-privacy').getBoundingClientRect().top < innerHeight - 100");
+    await wait("(box => box.top >= document.querySelector('.book-right .book-scroll').getBoundingClientRect().top - 1 && box.top < innerHeight - 100)(document.querySelector('#ai-privacy').getBoundingClientRect())");
   });
 
   await context.test('delete stays disabled until DELETE is typed and a failure keeps the account', async () => {

@@ -51,7 +51,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
         if (needsTitle) draft.update('title', generated.title);
         if (needsCategory) draft.update('category', generated.category);
         setReviewNotice(generated.fallback
-          ? 'AI suggestions are unavailable. Review the displayed title and category before saving.' : '');
+          ? 'AI suggestions are unavailable.' : '');
       }
       draft.markReviewed();
       reviewedRef.current = true;

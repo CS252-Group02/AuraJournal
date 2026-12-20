@@ -1,15 +1,14 @@
 import { JOURNAL_CATEGORIES, categoryLabel } from '../features/journal/journalValidation.js';
 import { useJournalCategoryCounts } from '../features/journal/useJournalCategoryCounts.js';
-import JournalLink from '../features/journal/JournalLink.jsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
-import PageHeader from '../components/layout/PageHeader.jsx';
+import Spread from '../components/layout/Spread.jsx';
+import EntryRow from '../features/journal/EntryRow.jsx';
 import { Skeleton, StatePanel } from '../components/ui/StatePanel.jsx';
 import JournalCard from '../features/journal/JournalCard.jsx';
 import JournalCardArtwork from '../features/journal/JournalCardArtwork.jsx';
-import { journalPresentation } from '../features/journal/entryText.js';
-import { entryTimestamp, groupJournalMonths, journalDateKey, journalDateLabel } from '../features/journal/formatEntryDate.js';
+import { entryTimestamp, groupJournalMonths } from '../features/journal/formatEntryDate.js';
 import { entrySearchPath, journalSearchError, readSearchParams } from '../features/journal/journalSearch.js';
 import { getLastOpened } from '../features/journal/recentlyOpened.js';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
@@ -18,16 +17,9 @@ import { useFlip } from '../lib/motion.js';
 import NewJournalButton from '../features/journal/NewJournalButton.jsx';
 
 function RecentlyOpened({ entry, openedAt }) {
-  const view = journalPresentation(entry);
   return <section className="history-recent" aria-labelledby="recent-heading">
-    <div className="aj-section-head"><h2 id="recent-heading">Recently opened</h2></div>
-    <JournalLink to={`/journal/${entry.id}`} className="recent-card">
-      <div className="recent-body"><span className="aj-kicker">Last opened · {entryTimestamp(openedAt)}</span>
-        <h3>{view.title}</h3>{view.preview && <p>{view.preview}</p>}
-        <div className="recent-meta"><time dateTime={journalDateKey(entry)}>{journalDateLabel(entry)}</time>
-          <span>{view.minutes} min read</span><span className="recent-open">Open entry ↗</span></div>
-      </div>
-    </JournalLink>
+    <h2 id="recent-heading" className="bk-lab">Recently opened · {entryTimestamp(openedAt)}</h2>
+    <EntryRow entry={entry} className="recent-card" />
   </section>;
 }
 function HistoryContent({ userId }) {
@@ -70,15 +62,8 @@ function HistoryContent({ userId }) {
   const fromList = !searching && last && source.entries.find(entry => entry.id === last.id);
   const recent = useJournalEntry(!searching && !error && source.status === 'ready' && last && !fromList ? last.id : null);
   const recentEntry = fromList || (!searching && recent.entry?.id === last?.id && recent.status === 'ready' && recent.entry);
-  const box = useRef(null), filterBox = useRef(null), filterButton = useRef(null);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const box = useRef(null);
   const activeFilters = [search.start, search.end, search.category, filter === 'ai', search.sort === 'oldest'].filter(Boolean).length;
-  useEffect(() => {
-    if (!filtersOpen) return;
-    function outside(event) { if (!filterBox.current?.contains(event.target)) setFiltersOpen(false); }
-    document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
-  }, [filtersOpen]);
   useFlip(box, visible.map(entry => entry.id).join(','), { selector: '.journal-card', keyOf: element => element.getAttribute('href') });
   let content;
   if (error) content = <StatePanel title="Check your filters" role="alert" action={<button className="aj-btn aj-btn-quiet" type="button" onClick={clearSearch}>Clear filters</button>}>{error}</StatePanel>;
@@ -89,58 +74,55 @@ function HistoryContent({ userId }) {
     {source.status === 'loading' && <p className="history-refresh-status" role="status">Refreshing journals…</p>}
     {source.status === 'error' && <StatePanel title="Couldn’t load your journals" tone="error" role="alert"
       action={<button className="aj-btn" type="button" onClick={source.reload}>Try again</button>}>{source.error}{source.entries.length > 0 && ' Showing the previous results.'}</StatePanel>}
-    {recentEntry && !searching && <RecentlyOpened entry={recentEntry} openedAt={last.openedAt} />}
     {visible.length === 0 && source.status === 'ready' ? <StatePanel title={searching ? 'Nothing matches' : 'No journals yet'}
       action={searching ? <button className="aj-btn aj-btn-quiet" type="button" onClick={clearSearch}>Clear filters</button> : <NewJournalButton />}>
       {searching ? filter === 'ai' ? 'No matching entries have an AI reflection.' : 'Try another keyword or journal date range.' : null}</StatePanel> :
       <section ref={box} aria-label="Journal results" aria-busy={source.status === 'loading'} className={source.status === 'loading' ? 'history-refreshing' : undefined}>
-        <div className="aj-section-head"><h2>{source.status === 'error' ? 'Previous results' : searching ? 'Results' : 'All entries'}</h2>
-          <span role="status">{visible.length} {visible.length === 1 ? 'entry' : 'entries'}</span></div>
+        <p className="visually-hidden" role="status">{visible.length} {visible.length === 1 ? 'entry' : 'entries'}</p>
         {groupJournalMonths(visible).map(group => <div key={group.key} className="history-month">
-          <h3 className="aj-kicker history-month-label">{group.label} · {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}</h3>
+          <h3 className="bk-lab history-month-label">{group.label} · {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}</h3>
           <div className="history-grid">{group.entries.map(entry => <JournalCard key={entry.id} entry={entry}
             artwork={<JournalCardArtwork key={`${entry.id}:${entry.updated_at}`} entryId={entry.id} />} />)}</div>
         </div>)}
       </section>}
   </>;
-  return <main className="aj-page history-page"><div className="aj-inner"><PageHeader />
-    <header className="aj-title"><h1>Your journal</h1></header>
-    {location.state?.notice && <p className="aj-notice" role="status">{location.state.notice}</p>}
-    <div className="history-toolbar">
-      <label className="aj-search"><span className="visually-hidden">Search your journals</span><span aria-hidden="true">⌕</span>
-        <input type="search" value={query} placeholder="Search" onChange={event => setInput({ key: location.key, text: event.target.value })} /></label>
-      <div className="history-filter" ref={filterBox} onKeyDown={event => {
-        if (event.key === 'Escape' && filtersOpen) { event.preventDefault(); setFiltersOpen(false); filterButton.current?.focus(); }
-      }}>
-        <button ref={filterButton} type="button" className="aj-btn aj-btn-outline history-filter-toggle" aria-expanded={filtersOpen}
-          aria-controls="history-filter-menu" onClick={() => setFiltersOpen(open => !open)}>
-          Filters{activeFilters > 0 && <span className="history-filter-count"><span className="visually-hidden">, </span>{activeFilters}<span className="visually-hidden"> active</span></span>}
-        </button>
-        {filtersOpen && <div id="history-filter-menu" className="history-filter-menu" role="group" aria-label="Journal filters">
-          <label className="aj-date"><span>From</span><input type="date" aria-label="From journal date" value={search.start} max={search.end || '9999-12-31'} min="0001-01-01" onChange={event => update({ start: event.target.value })} /></label>
-          <label className="aj-date"><span>To</span><input type="date" aria-label="To journal date" value={search.end} min={search.start || '0001-01-01'} max="9999-12-31" onChange={event => update({ end: event.target.value })} /></label>
-          <label className="aj-select"><span>Show</span><select aria-label="Show entries" value={filter} onChange={event => update({ filter: event.target.value })}>
-            <option value="all">All entries</option><option value="ai">With AI reflection</option></select></label>
-          <label className="aj-select"><span>Sort</span><select aria-label="Sort by journal date" value={search.sort} onChange={event => update({ sort: event.target.value })}>
-            <option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
-          <button className="aj-btn aj-btn-quiet" type="button" onClick={clearSearch} disabled={!activeFilters && !query}>Clear filters</button>
-        </div>}
-      </div>
+  const total = visible.length;
+  const heading = source.status === 'error' ? 'Previous results' : search.q ? `${total} ${total === 1 ? 'page mentions' : 'pages mention'} “${search.q}”` : searching ? 'Results' : 'All entries';
+  const left = <>
+    <h1 className="visually-hidden">Your journal</h1>
+    {location.state?.notice && <p className="aj-notice bk-note" role="status">{location.state.notice}</p>}
+    <label className="bk-search aj-search"><span className="visually-hidden">Search your journals</span><span aria-hidden="true">⌕</span>
+      <input type="search" value={query} placeholder="Search your pages" onChange={event => setInput({ key: location.key, text: event.target.value })} /></label>
+    <h2 className="bk-lab">Or narrow it down</h2>
+    <div className="history-filters" role="group" aria-label="Journal filters">
+      <label className="bk-field"><span>From</span><input type="date" aria-label="From journal date" value={search.start} max={search.end || '9999-12-31'} min="0001-01-01" onChange={event => update({ start: event.target.value })} /></label>
+      <label className="bk-field"><span>To</span><input type="date" aria-label="To journal date" value={search.end} min={search.start || '0001-01-01'} max="9999-12-31" onChange={event => update({ end: event.target.value })} /></label>
+      <label className="bk-field"><span>Show</span><select aria-label="Show entries" value={filter} onChange={event => update({ filter: event.target.value })}>
+        <option value="all">All entries</option><option value="ai">With AI reflection</option></select></label>
+      <label className="bk-field"><span>Sort</span><select aria-label="Sort by journal date" value={search.sort} onChange={event => update({ sort: event.target.value })}>
+        <option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
     </div>
-    <nav className="history-categories" aria-label="Journal categories">
+    <h2 className="bk-lab">Category</h2>
+    <nav className="history-categories bk-chips" aria-label="Journal categories">
       {Object.entries({ '': 'All journals', ...JOURNAL_CATEGORIES, uncategorized: 'Uncategorized' }).map(([value, label]) =>
-        <button key={value} type="button" className="aj-btn aj-btn-quiet" aria-pressed={search.category === value}
-          onClick={() => update({ category: value })}>{label}{categoryCounts && <span> ({value ? categoryCounts[value] || 0 : Object.values(categoryCounts).reduce((total, count) => total + count, 0)})</span>}</button>)}
+        <button key={value} type="button" className="bk-chip" aria-pressed={search.category === value}
+          onClick={() => update({ category: value })}>{label}{categoryCounts && <small>{value ? categoryCounts[value] || 0 : Object.values(categoryCounts).reduce((sum, count) => sum + count, 0)}</small>}</button>)}
     </nav>
-    {(search.q || activeFilters > 0) && <div className="history-active-filters" aria-label="Active filters">
+    {(search.q || activeFilters > 0) && <div className="history-active-filters bk-chips" aria-label="Active filters">
       {Object.entries({ q: search.q, category: search.category && categoryLabel(search.category), start: search.start && `From ${search.start}`,
         end: search.end && `To ${search.end}`, filter: filter === 'ai' && 'With AI reflection', sort: search.sort === 'oldest' && 'Oldest first' })
-        .filter(([, value]) => value).map(([key, value]) => <button key={key} className="aj-btn aj-btn-quiet" type="button"
+        .filter(([, value]) => value).map(([key, value]) => <button key={key} className="bk-chip" type="button"
           aria-label={`Clear ${value}`} onClick={() => update({ [key]: '' })}>{value} ×</button>)}
-      <button type="button" className="aj-btn aj-btn-quiet" onClick={clearSearch}>Reset all</button>
+      <button type="button" className="bk-chip" onClick={clearSearch}>Clear filters</button>
     </div>}
-    {content}
-  </div></main>;
+    {recentEntry && !searching && !error && <RecentlyOpened entry={recentEntry} openedAt={last.openedAt} />}
+  </>;
+  return <Spread className="history-page" leftRun={['Look back', 'Search · Filters']}
+    rightRun={[searching ? 'Results' : 'Every page', `${total} ${total === 1 ? 'page' : 'pages'}`]}
+    leftLabel="Find a page" rightLabel="Journal results" left={left} right={<>
+      {!error && !(source.status === 'loading' && !loaded) && <h2 className="bk-h history-heading">{heading}</h2>}
+      {content}
+    </>} />;
 }
 export default function HistoryPage() {
   const { user } = useAuth();

@@ -70,10 +70,5 @@
 :is(input, textarea)::placeholder { color: var(--aj-muted); opacity: 1; }
 
 
-:root[data-theme="dark"] .record-page[data-has-record-image="true"] .record-background::before {
-  inset: 0; z-index: 1;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--aj-bg) 82%, transparent), color-mix(in srgb, var(--aj-bg) 72%, transparent) 35%, var(--aj-bg));
-}
-
 :root[data-theme="dark"] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
 :root[data-theme="dark"] .record-editor:focus { outline: 3px solid var(--aj-focus); outline-offset: 3px; }

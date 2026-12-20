@@ -3,7 +3,9 @@ import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar.jsx';
 import FloatingRecordButton from './FloatingRecordButton.jsx';
 import NavigationIcon from './NavigationIcon.jsx';
-import { navigationMode, shouldGuardLink } from './navigation.js';
+import Book from './Book.jsx';
+import { SPREAD_QUERY } from './pageTurn.js';
+import { activeDestination, navigationMode, shouldGuardLink } from './navigation.js';
 import { usePageDirection } from '../../lib/motion.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { useNavigationScroll } from './useNavigationScroll.js';
@@ -13,11 +15,10 @@ export default function AppShell() {
   useNavigationScroll(auth?.user?.id);
   const location = useLocation(), mode = navigationMode(location.pathname);
   const direction = usePageDirection(location.pathname);
-  const [mobile, setMobile] = useState(() => Boolean(globalThis.matchMedia?.('(max-width: 767px)').matches));
+  const [spread, setSpread] = useState(() => Boolean(globalThis.matchMedia?.(SPREAD_QUERY).matches));
   const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const dialog = useRef(null), opener = useRef(null), guard = useRef(null), restoreFocus = useRef(true);
-  const drawerMode = mode.record || mobile;
+  const drawerMode = !spread;
   const registerNavigationGuard = useCallback(callback => {
     guard.current = callback;
     return () => { if (guard.current === callback) guard.current = null; };
@@ -28,8 +29,8 @@ export default function AppShell() {
   }, []);
   const closeSidebar = useCallback((restore = true) => { restoreFocus.current = restore; setOpen(false); }, []);
   useEffect(() => {
-    const query = window.matchMedia('(max-width: 767px)');
-    const resize = () => { setMobile(query.matches); closeSidebar(); };
+    const query = window.matchMedia(SPREAD_QUERY);
+    const resize = () => { setSpread(query.matches); closeSidebar(); };
     query.addEventListener('change', resize);
     return () => query.removeEventListener('change', resize);
   }, [closeSidebar]);
@@ -49,16 +50,19 @@ export default function AppShell() {
       };
     }
   }, [open, drawerMode]);
+  const pageKey = /^\/reflection-chat(?:\/|$)/.test(location.pathname) ? '/reflection-chat' : location.pathname;
+  const page = <div key={pageKey} className="page-move" data-direction={direction}>
+    <Outlet context={{ openSidebar, sidebarOpen: open, registerNavigationGuard, confirmNavigation }} />
+  </div>;
   function protectNavigation(event) {
     const link = event.target.closest?.('a[href]');
     if (shouldGuardLink(event, link, window.location) && !confirmNavigation()) event.preventDefault();
   }
-  return <div className={`app-shell${mode.record ? ' app-shell-record' : ''}${mode.floatingRecord ? ' has-floating-record' : ''}${expanded && !drawerMode ? ' navigation-expanded' : ''}`}
+  const menu = drawerMode ? <button className="shell-mobile-toggle" type="button" onClick={openSidebar}
+    aria-label="Open navigation" aria-expanded={open} aria-controls="app-navigation-drawer"><NavigationIcon name="menu" /></button> : null;
+  return <div className={`app-shell${mode.floatingRecord ? ' has-floating-record' : ''}`}
     onClickCapture={protectNavigation}>
     <a className="shell-skip" href="#app-content">Skip to content</a>
-    {!drawerMode && <Sidebar expanded={expanded} onExpandedChange={setExpanded} />}
-    {mobile && !mode.record && <button className="shell-mobile-toggle" type="button" onClick={openSidebar}
-      aria-label="Open navigation" aria-expanded={open} aria-controls="app-navigation-drawer"><NavigationIcon name="menu" /></button>}
     {drawerMode && <dialog ref={dialog} id="app-navigation-drawer" className="shell-navigation-dialog" aria-label="Journal navigation"
       onCancel={event => { event.preventDefault(); closeSidebar(); }} onClose={() => setOpen(false)}
       onKeyDown={event => {
@@ -71,13 +75,11 @@ export default function AppShell() {
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
       }}
       onClick={event => { if (event.target === event.currentTarget) closeSidebar(); }}>
-      <Sidebar drawer onClose={() => closeSidebar()} onNavigate={() => closeSidebar(false)} />
+      <Sidebar onClose={() => closeSidebar()} onNavigate={() => closeSidebar(false)} />
     </dialog>}
     <div className="shell-content" id="app-content" tabIndex={-1}>
-      <div key={/^\/reflection-chat(?:\/|$)/.test(location.pathname) ? '/reflection-chat' : location.pathname} className="page-move" data-direction={direction}>
-        <Outlet context={{ openSidebar, sidebarOpen: open, registerNavigationGuard, confirmNavigation }} />
-      </div>
+      <Book path={location.pathname} turnKey={pageKey} active={activeDestination(location)} menu={menu} spread={spread}
+        action={mode.floatingRecord ? <FloatingRecordButton /> : null}>{page}</Book>
     </div>
-    {mode.floatingRecord && <FloatingRecordButton />}
   </div>;
 }

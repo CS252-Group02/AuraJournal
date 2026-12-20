@@ -79,12 +79,12 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
   const width = async value => {
     await browser.call('Emulation.setDeviceMetricsOverride', { width: value, height: 900, deviceScaleFactor: 1, mobile: value < 768 });
     await wait(`innerWidth === ${value}`);
-    await evaluate('new Promise(requestAnimationFrame)');
+    await evaluate(`new Promise(done => { let last = '', stable = 0; const tick = () => { const box = document.querySelector('.book')?.getBoundingClientRect(); const now = box ? box.left + ':' + box.width : ''; stable = now === last ? stable + 1 : 0; last = now; stable > 2 ? done() : requestAnimationFrame(tick); }; requestAnimationFrame(tick); })`);
   };
   await width(1440); await navigate('/');
 
   await context.test('voice preference opens Record immediately without requesting microphone access', async () => {
-    await preference({ startWith: 'voice' }); await click('.home-record-link'); await wait('document.querySelector(".record-page")');
+    await preference({ startWith: 'voice' }); await click('.home-start .is-primary'); await wait('document.querySelector(".record-page")');
     assert.equal(await evaluate('location.pathname'), '/record');
     assert.equal(await evaluate('__creation.captures'), 0);
     assert.equal(await evaluate('document.querySelector(".record-page").dataset.recordPhase'), 'ready');
@@ -94,25 +94,22 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
 
   await context.test('writing preference opens the editor directly and one-off alternatives never change Settings', async () => {
     await preference({ startWith: 'writing' });
-    await wait('document.querySelector(".home-record-link").getAttribute("href")==="/journal/new"');
-    await click('.home-record-link'); await wait('document.querySelector("#journal-content")');
+    await wait('document.querySelector(".home-start .is-primary").getAttribute("href")==="/journal/new"');
+    await click('.home-start .is-primary'); await wait('document.querySelector("#journal-content")');
     await click('.journal-editor-page .aj-back'); await wait('document.querySelector(".home-page")');
     const before = await evaluate('localStorage.getItem("aurajournal-preferences")');
-    await click('.home-start .journal-method-toggle'); await wait('document.querySelector(".journal-method-popover:popover-open")');
-    assert.equal(await evaluate('document.activeElement.getAttribute("href")'), '/journal/new');
-    await click('.journal-method-popover:popover-open a[href="/record"]'); await wait('document.querySelector(".record-page")');
+    await click('.home-start a[href="/record"]'); await wait('document.querySelector(".record-page")');
     assert.equal(await evaluate('localStorage.getItem("aurajournal-preferences")'), before);
     assert.equal(await evaluate('__creation.captures'), 0);
     await click('.record-back'); await wait('document.querySelector(".home-page")');
-    await preference({ startWith: 'voice' }); await click('.home-start .journal-method-toggle');
-    await wait('document.querySelector(".journal-method-popover:popover-open")');
-    await click('.journal-method-popover:popover-open a[href="/journal/new"]'); await wait('document.querySelector("#journal-content")');
+    await preference({ startWith: 'voice' }); await click('.home-start a[href="/journal/new"]'); await wait('document.querySelector("#journal-content")');
     assert.equal(await evaluate('JSON.parse(localStorage.getItem("aurajournal-preferences")).startWith'), 'voice');
     await click('.journal-editor-page .aj-back'); await wait('document.querySelector(".home-page")');
   });
 
   await context.test('popover supports arrows, Home/End, Escape focus restoration, Tab dismissal and outside clicks', async () => {
-    await evaluate('document.querySelector(".home-start .journal-method-toggle").focus()'); await press('ArrowDown');
+    await navigate('/history', '.journal-create--floating .journal-method-toggle');
+    await evaluate('document.querySelector(".journal-create--floating .journal-method-toggle").focus()'); await press('ArrowDown');
     await wait('document.activeElement.closest(".journal-method-popover:popover-open")');
     assert.equal(await evaluate('document.activeElement.getAttribute("href")'), '/record');
     await press('ArrowDown'); assert.equal(await evaluate('document.activeElement.getAttribute("href")'), '/journal/new');
@@ -122,11 +119,12 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
     assert.equal(await evaluate('document.activeElement.className'), 'journal-method-toggle');
     await press('ArrowDown'); await wait('document.activeElement.closest(".journal-method-popover:popover-open")');
     await press('End'); await press('Tab'); await wait('!document.querySelector(".journal-method-popover:popover-open")');
-    await click('.home-start .journal-method-toggle'); await wait('document.querySelector(".journal-method-popover:popover-open")');
+    await click('.journal-create--floating .journal-method-toggle'); await wait('document.querySelector(".journal-method-popover:popover-open")');
     await browser.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: 1200, y: 70, button: 'left', clickCount: 1 });
     await browser.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 1200, y: 70, button: 'left', clickCount: 1 });
     await wait('!document.querySelector(".journal-method-popover:popover-open")');
-    await wait('document.querySelector(".home-start .journal-method-toggle").getAttribute("aria-expanded")==="false"');
+    await wait('document.querySelector(".journal-create--floating .journal-method-toggle").getAttribute("aria-expanded")==="false"');
+    await navigate('/');
   });
 
   await context.test('written Resume restores all fields and save returns through Detail to Today without a remaining draft', async () => {
@@ -140,7 +138,7 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
     assert.equal(await posts(), 1); assert.match(await evaluate('document.querySelector(".entry-page .aj-back").textContent'), /Back to Today/);
     await click('.entry-page .aj-back'); await wait('document.querySelector(".home-page")');
     assert.equal(await evaluate('document.querySelector(".home-drafts")'), null);
-    assert.ok(await evaluate('Boolean(document.querySelector(".home-record-link"))'));
+    assert.ok(await evaluate('Boolean(document.querySelector(".home-start .is-primary"))'));
   });
 
   await context.test('multiple drafts are ordered by update time and recording Resume recovers text without audio or capture', async () => {
@@ -191,7 +189,7 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
     const { identifier } = await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(window,'sessionStorage',{get(){throw new DOMException('Blocked','SecurityError')}})" });
     await navigate('/'); await wait('document.querySelector(".home-recent .journal-card")');
     assert.equal(await evaluate('document.querySelector(".home-drafts")'), null);
-    assert.ok(await evaluate('Boolean(document.querySelector(".home-record-link"))'));
+    assert.ok(await evaluate('Boolean(document.querySelector(".home-start .is-primary"))'));
     await browser.call('Page.removeScriptToEvaluateOnNewDocument', { identifier }); await navigate('/');
   });
 
@@ -201,14 +199,14 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
       await navigate(path, '.floating-record'); await wait('document.querySelector(".floating-record").getAttribute("href")==="/journal/new"');
       await wait('!document.querySelector("[aria-busy=true]") && !document.querySelector(".aj-skeleton")');
       await evaluate('document.fonts.ready');
-      await evaluate('scrollTo(0,180)'); const scroll = await evaluate('scrollY');
+      await evaluate('document.querySelector(".book-right .book-scroll").scrollTo(0,180)'); const scroll = await evaluate('document.querySelector(".book-right .book-scroll").scrollTop');
       await click('.floating-record'); await wait('document.querySelector("#journal-content")');
       assert.equal(await evaluate('history.state.usr.journalOrigin.scroll'), scroll);
       await fill('A fictional page from a collection.'); await submit(); await wait('document.querySelector(".entry-text")');
       const expected = path.startsWith('/history') ? 'Journal' : path.startsWith('/dashboard') ? 'Journey' : 'Weekly recap';
       assert.match(await evaluate('document.querySelector(".entry-page .aj-back").textContent'), new RegExp(`Back to ${expected}`));
       await click('.entry-page .aj-back'); await wait(`location.pathname+location.search===${JSON.stringify(path)} && document.querySelector('.floating-record')`);
-      await wait(`Math.abs(scrollY-Math.min(${scroll},Math.max(0,document.documentElement.scrollHeight-innerHeight))) < 5`);
+      await wait(`(page => Math.abs(page.scrollTop-Math.min(${scroll},Math.max(0,page.scrollHeight-page.clientHeight))) < 5)(document.querySelector('.book-right .book-scroll'))`);
     }
     await navigate('/');
   });
@@ -236,10 +234,8 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
         for (const palette of palettes) {
           await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(mode)};document.documentElement.dataset.palette=${JSON.stringify(palette)};scrollTo(0,0)`);
           assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true, `${viewport} ${mode} ${palette}`);
-          await click('.home-start .journal-method-toggle'); await wait('document.activeElement.closest(".journal-method-popover:popover-open")');
-          const bounds = await evaluate('(()=>{const r=document.querySelector(".journal-method-popover:popover-open").getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight}})()');
-          assert.ok(bounds.left >= 0 && bounds.right <= bounds.width && bounds.top >= 0 && bounds.bottom <= bounds.height, `${viewport} ${mode} ${palette} ${JSON.stringify(bounds)}`);
-          await press('Escape'); await wait('!document.querySelector(".journal-method-popover:popover-open")');
+          const bounds = await evaluate('(()=>{const r=document.querySelector(".home-start").getBoundingClientRect();return {left:r.left,right:r.right,width:innerWidth}})()');
+          assert.ok(bounds.left >= 0 && bounds.right <= bounds.width, `${viewport} ${mode} ${palette} ${JSON.stringify(bounds)}`);
         }
       }
       await evaluate('document.documentElement.dataset.theme="light";document.documentElement.dataset.palette="aura";scrollTo(0,0)');
@@ -250,13 +246,13 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
     assert.equal(await evaluate('document.documentElement.dataset.motion'), 'reduced');
     await browser.call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
     await preference({ motion: 'system', showQuote: true });
-    assert.equal(await evaluate('getComputedStyle(document.querySelector(".home-invitation")).animationName'), 'none');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".home-quote")).animationName'), 'none');
     await clear(); await evaluate('__creation.rows=[];dispatchEvent(new Event("focus"))');
     await wait('document.querySelector(".home-empty")');
-    assert.equal(await evaluate('document.querySelector(".home-calendar")'), null); assert.equal(await evaluate('document.querySelector(".home-recent")'), null);
+    assert.equal(await evaluate('document.querySelector(".home-stats")'), null); assert.equal(await evaluate('document.querySelector(".home-recent .bk-rows")'), null);
     await browser.screenshot('/tmp/aurajournal-creation-checks/today-empty-320.png');
     await evaluate('__creation.listMode="error";dispatchEvent(new Event("focus"))'); await wait('document.querySelector(".home-page [role=alert]")');
-    assert.ok(await evaluate('Boolean(document.querySelector(".home-record-link"))'));
+    assert.ok(await evaluate('Boolean(document.querySelector(".home-start .is-primary"))'));
     await browser.screenshot('/tmp/aurajournal-creation-checks/today-error-320.png');
     await evaluate('__creation.listMode="loading";dispatchEvent(new Event("focus"))'); await wait('document.querySelector(".home-loading")');
     assert.equal(await evaluate('document.querySelector(".home-empty")'), null);

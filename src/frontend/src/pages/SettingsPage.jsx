@@ -5,7 +5,7 @@ import { getAuthEpoch, subscribeAuthChanges } from '../lib/api.js';
 import { toDateKey } from '../lib/localDate.js';
 import { DELETE_WORD, downloadFile, exportMarkdown, forgetAccountOnDevice } from '../features/settings/accountData.js';
 import { deleteAccount, fetchExport } from '../features/settings/accountApi.js';
-import PageHeader from '../components/layout/PageHeader.jsx';
+import Spread from '../components/layout/Spread.jsx';
 import SlidingPill from '../components/ui/SlidingPill.jsx';
 import AppearanceToggle from '../theme/AppearanceToggle.jsx';
 import ThemePicker from '../theme/ThemePicker.jsx';
@@ -73,7 +73,6 @@ function AiPrivacy() {
   return <section id="ai-privacy" className="settings-section" aria-labelledby="settings-ai">
     <h2 id="settings-ai" className="aj-kicker">How AI uses your journals</h2>
     <div className="settings-card settings-ai">
-      <p>AuraJournal sends your journals to these services only when you use the features below.</p>
       <div className="settings-table-wrap"><table>
         <thead><tr><th scope="col">Service</th><th scope="col">What’s sent</th><th scope="col">When</th></tr></thead>
         <tbody>{AI_SERVICES.map(([service, what, when]) => <tr key={service}><th scope="row">{service}</th><td>{what}</td><td>{when}</td></tr>)}</tbody>
@@ -142,7 +141,7 @@ function DeleteAccount({ user }) {
           spellCheck="false" disabled={busy} onChange={event => setTyped(event.target.value)} aria-invalid={Boolean(error)}
           aria-describedby={error ? 'delete-account-error' : undefined} />
         {error && <p id="delete-account-error" className="aj-error" role="alert">{error}</p>}
-        <div className="entry-actions">
+        <div className="aj-dialog-actions">
           <button type="button" className="aj-btn aj-btn-quiet" disabled={busy} onClick={close}>Cancel</button>
           <button type="submit" className="aj-btn aj-btn-danger-solid" disabled={!confirmed || busy}>{busy ? 'Deleting…' : 'Delete forever'}</button>
         </div>
@@ -165,11 +164,9 @@ function SettingsContent({ user }) {
   }
 
   return (
-    <main className="aj-page settings-page">
-      <div className="aj-inner">
-        <PageHeader />
-        <header className="aj-title"><div><h1>Settings</h1></div></header>
-
+    <Spread className="settings-page" leftRun={['Settings', 'Look and feel · Journaling']} rightRun={['Your data and privacy']}
+      left={<>
+        <h1 className="bk-h settings-title">Settings</h1>
         <Section id="settings-look" title="Look and feel">
           <Row title="Appearance" titleId="settings-appearance"><AppearanceToggle /></Row>
           <Row title="Light theme" titleId="settings-light-theme">
@@ -209,7 +206,8 @@ function SettingsContent({ user }) {
             <Switch id="settings-streak" checked={preferences.showStreak} onChange={showStreak => update({ showStreak })} />
           </Row>
         </Section>
-
+      </>}
+      right={<>
         <Section id="settings-device" title="This device">
           <Row title="Last opened journal" titleId="settings-recent">
             <div className="settings-action">
@@ -234,8 +232,7 @@ function SettingsContent({ user }) {
 
         <AiPrivacy />
         <PolicyLinks />
-      </div>
-    </main>
+      </>} />
   );
 }
 

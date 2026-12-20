@@ -1,8 +1,8 @@
 # Journal creation and draft recovery
 
-Today, the sidebar and the floating New Journal control open the same method
-chooser. The preferred method from Settings comes first. Write opens the protected
-`/journal/new` route; Record keeps the existing fullscreen `/record` workflow.
+Today shows Write and Record side by side, with the preferred method from Settings highlighted. The
+navigation menu and the floating New Journal control open the same method chooser. Write opens the protected
+`/journal/new` route; Record opens `/record` as a spread in the same book.
 Existing detail, History, Dashboard, reflection, account and gallery URLs stay valid.
 
 ## Current API boundary

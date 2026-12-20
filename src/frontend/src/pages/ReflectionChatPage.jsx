@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import PageHeader from '../components/layout/PageHeader.jsx';
+import Spread from '../components/layout/Spread.jsx';
 import NavigationIcon from '../components/layout/NavigationIcon.jsx';
 import { StatePanel } from '../components/ui/StatePanel.jsx';
 import { useAuth } from '../auth/Auth.jsx';
@@ -11,7 +11,7 @@ import ChatMessages from '../features/reflection-chat/ChatMessages.jsx';
 import ChatComposer from '../features/reflection-chat/ChatComposer.jsx';
 import { createChatWorkspace } from '../features/reflection-chat/chatWorkspace.js';
 
-const journalNotice = 'AuraJournal sends relevant messages from this chat and selected journal excerpts to Groq to answer your questions.';
+const journalNotice = 'Replies come from Groq.';
 const starters = [
   'What did I write about last week?',
   'Find a journal entry I can revisit.',
@@ -99,28 +99,26 @@ function ChatWorkspace() {
     </li>)}</ul>
     {state.cursor && <button className="aj-btn aj-btn-quiet" type="button" onClick={() => workspace.list(true)} disabled={state.listStatus === 'loading'}>Load more chats</button>}
   </>;
-  if (state.listStatus === 'disabled') return <main className="aj-page chat-page chat-page-disabled">
-    <PageHeader />
-    <header className="chat-header"><h1>Reflection Chat</h1></header>
-    <StatePanel title="Reflection Chat is turned off" action={<Link className="aj-btn aj-btn-outline" to="/reflection">Open weekly recap</Link>}>
+  if (state.listStatus === 'disabled') return <Spread className="chat-page chat-page-disabled" leftRun={['Reflection Chat']} rightRun={['Turned off']}
+    left={<h1 className="bk-h">Reflection Chat</h1>}
+    right={<StatePanel title="Reflection Chat is turned off" action={<Link className="aj-btn aj-btn-outline" to="/reflection">Open weekly recap</Link>}>
       It isn’t available on this server right now. Your journals and weekly recap still work.
-    </StatePanel>
-  </main>;
-  return <main ref={page} className="aj-page chat-page">
-    <header className="chat-header"><h1>Reflection Chat</h1>
-      <div className="chat-header-actions">
-        <button ref={historyButton} type="button" className="aj-btn aj-btn-quiet chat-history-toggle" aria-haspopup="dialog" aria-controls="chat-history-dialog" onClick={() => drawer.current?.showModal()}>Saved chats</button>
-        {newChatButton}
-        <PageHeader />
-      </div>
-    </header>
-    <div className="chat-workspace">
-      <aside className="chat-history" aria-label="Saved conversations">{newChatButton}{history}</aside>
-      <dialog ref={drawer} id="chat-history-dialog" className="chat-history-dialog" aria-label="Saved conversations" onCancel={event => { event.preventDefault(); closeHistory(); }}>
-        <button type="button" className="aj-btn aj-btn-quiet chat-history-close" onClick={closeHistory}>Close history</button>{history}
-      </dialog>
-      <section className="chat-conversation" aria-label="Reflection conversation" aria-busy={state.status === 'loading'}>
-        {detail && <div className="chat-conversation-header"><h2>{detail.chat.title}</h2>
+    </StatePanel>} />;
+  return <main ref={page} className="spread-host chat-page">
+    <Spread as="div" className="chat-workspace" leftRun={['Reflection Chat', 'Saved chats']} rightRun={[detail ? 'Keep talking' : 'New conversation']}
+      left={<>
+        <header className="chat-header"><h1 className="bk-h">Reflection Chat</h1>
+          <div className="chat-header-actions">
+            <button ref={historyButton} type="button" className="aj-btn aj-btn-quiet chat-history-toggle" aria-haspopup="dialog" aria-controls="chat-history-dialog" onClick={() => drawer.current?.showModal()}>Saved chats</button>
+          </div>
+        </header>
+        <aside className="chat-history" aria-label="Saved conversations">{newChatButton}{history}</aside>
+        <dialog ref={drawer} id="chat-history-dialog" className="chat-history-dialog" aria-label="Saved conversations" onCancel={event => { event.preventDefault(); closeHistory(); }}>
+          <button type="button" className="aj-btn aj-btn-quiet chat-history-close" onClick={closeHistory}>Close history</button>{newChatButton}{history}
+        </dialog>
+      </>}
+      right={<section className="bk-fill chat-conversation" aria-label="Reflection conversation" aria-busy={state.status === 'loading'}>
+        {detail && <div className="chat-conversation-header"><h2 className="bk-h">{detail.chat.title}</h2>
           <div className="chat-more" ref={menu} onKeyDown={event => { if (event.key === 'Escape' && menuOpen) { event.preventDefault(); closeMenu(); } }}>
             <button ref={menuButton} type="button" className="aj-btn aj-btn-quiet chat-more-toggle" aria-label="Chat options"
               aria-haspopup="true" aria-expanded={menuOpen} aria-controls="chat-more-menu" onClick={() => setMenuOpen(open => !open)}>
@@ -139,23 +137,22 @@ function ChatWorkspace() {
         {detail && <ChatMessages key={chatId} state={state} onOlder={workspace.older} renderSources={turn => <ChatSources sources={turn.sources} />} renderSupport={turn => turn.support_kind && <SupportOptions key={`${turn.turn_id}:${locale}`} kind={turn.support_kind} locale={locale} />} />}
         {start && <div className="chat-empty"><div className="chat-welcome">
           <span className="chat-avatar"><NavigationIcon name="reflection" /></span>
-          <h2>What would you like to revisit?</h2>
-          <div className="chat-starters">{starters.map(prompt => <button key={prompt} type="button" className="aj-btn aj-btn-outline" disabled={state.creating}
+          <h2 className="bk-h">What would you like to revisit?</h2>
+          <div className="chat-starters">{starters.map(prompt => <button key={prompt} type="button" className="chat-starter" disabled={state.creating}
             onClick={() => { workspace.setDraft(prompt); input.current?.focus({ preventScroll: true }); }}>{prompt}</button>)}</div>
         </div></div>}
         {canCompose && <div className="chat-footer">
           <ChatComposer state={state} locale={locale} onLocale={setLocale} onDraft={workspace.setDraft} onSend={send} onReload={workspace.refresh} inputRef={input} />
           <p className="chat-journal-note" id="chat-journal-note">{journalNotice}</p>
         </div>}
-      </section>
-      <dialog ref={deleteDialog} className="aj-dialog" aria-labelledby="chat-delete-title" aria-describedby="chat-delete-description"
-        onCancel={event => { event.preventDefault(); if (!state.deleting) closeDelete(); }}>
-        <h2 id="chat-delete-title">Delete this conversation?</h2>
-        <p id="chat-delete-description">This permanently deletes the conversation and its messages. This cannot be undone.</p>
-        {state.deleteError && <p role="alert">{state.deleteError}</p>}
-        <div className="entry-actions"><button className="aj-btn aj-btn-quiet" autoFocus disabled={state.deleting} onClick={closeDelete}>Cancel</button>
-        <button className="aj-btn aj-btn-danger-solid" disabled={state.deleting} onClick={deleteChat}>{state.deleting ? 'Deleting…' : 'Delete conversation'}</button></div>
-      </dialog>
-    </div>
+      </section>} />
+    <dialog ref={deleteDialog} className="aj-dialog" aria-labelledby="chat-delete-title" aria-describedby="chat-delete-description"
+      onCancel={event => { event.preventDefault(); if (!state.deleting) closeDelete(); }}>
+      <h2 id="chat-delete-title">Delete this conversation?</h2>
+      <p id="chat-delete-description">This permanently deletes the conversation and its messages. This cannot be undone.</p>
+      {state.deleteError && <p role="alert">{state.deleteError}</p>}
+      <div className="aj-dialog-actions"><button className="aj-btn aj-btn-quiet" autoFocus disabled={state.deleting} onClick={closeDelete}>Cancel</button>
+      <button className="aj-btn aj-btn-danger-solid" disabled={state.deleting} onClick={deleteChat}>{state.deleting ? 'Deleting…' : 'Delete conversation'}</button></div>
+    </dialog>
   </main>;
 }

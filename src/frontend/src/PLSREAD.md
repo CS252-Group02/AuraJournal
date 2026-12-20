@@ -71,7 +71,7 @@ src/frontend/
     │       ├── audioRecorder.js     # Sole capture/state/resource owner
     │       ├── useAudioRecorder.js  # React subscription and unmount cleanup
     │       ├── RecordButton.jsx     # Start/Stop/Reset and local audio playback
-    │       └── RecordBackground.jsx # Image/status presenter with fallback
+    │       └── RecordMethod.jsx     # Write/Record switch on the Record spread
     ├── styles/
     │   ├── index.css          # Ordered CSS entry imported once by main.jsx
     │   ├── global.css         # Shared document/element defaults and utilities
@@ -109,8 +109,8 @@ Feature examples: `features/journal/components/JournalCard.jsx`,
   still belongs to the journal feature when several pages use it.
 - Generic UI must not fetch journal data or know backend contracts, account
   state, recording, or calendar business rules.
-- Small helpers used by one file may stay local. `TranscriptPanel` and
-  `JournalMascot` stay in `RecordPage.jsx`. PR A moved the now-functional
+- Small helpers used by one file may stay local. `TranscriptView` stays
+  in `features/record/`. PR A moved the now-functional
   `RecordButton` into `features/record/`; `AudioPlayback` stays local to its file.
 - Auth helpers stay in `AuthLayout.jsx`: `ThemeSwitch`, `Field`, `SwitchLink`,
   `GoogleButton`, `Divider`, `useDark`, and `useShake`. Inspect before extracting
@@ -344,13 +344,9 @@ unless explicitly requested.
   compatibility for the chosen Deepgram endpoint/model. If PCM is needed, encode
   the existing live stream; do not relabel MediaRecorder data as PCM or WAV. PR A
   includes no provider client, encoder, WebSocket, transcript state, or save flow.
-- `backgroundImage` and `backgroundStatus` on `RecordPage` control a separate
-  `RecordBackground` presenter. Missing/loading/failed images use the visual
-  fallback; a ready URL must also finish loading. Background changes must never
-  key/remount recording. No AI generation endpoint is assumed.
-- `onOpenSidebar` optionally enables the existing button. Keep it disabled when
-  no callback exists. Keep recording mounted while shared layout UI opens;
-  do not build a feature-specific Sidebar or AppShell here.
+- Record renders inside the shared `Book` like every other page. Keep recording
+  mounted while shared layout UI opens; do not build a feature-specific Sidebar
+  or AppShell here.
 - `npm run test:frontend` runs both API and recording tests. For UI changes,
   also verify actual encoding/playback, permission recovery, pending permission
   cancellation/unmount, active-recording unmount, background/sidebar updates,

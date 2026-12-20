@@ -1,4 +1,5 @@
 import { internalDestination, locationDestination } from '../../lib/internalDestination.js';
+import { pageScrollTop } from '../../lib/pageScroll.js';
 
 export const CONTEXT_LIFETIME = 24 * 60 * 60 * 1000;
 const BROWSING = new Set(['/', '/history', '/dashboard', '/reflection', '/memories']);
@@ -24,7 +25,7 @@ export function resolveJournalOrigin(value, userId, now = Date.now()) {
     scroll: Number.isFinite(value.scroll) && value.scroll >= 0 ? Math.min(value.scroll, 1000000) : 0 };
 }
 
-export function journalOrigin(location, userId, { to = locationDestination(location), scroll = globalThis.scrollY || 0 } = {}) {
+export function journalOrigin(location, userId, { to = locationDestination(location), scroll = pageScrollTop() } = {}) {
   // A filtered Journal reached through a recap can keep the recap as its source.
   const inherited = resolveJournalOrigin(location.state?.journalOrigin, userId);
   return resolveJournalOrigin(inherited || { to, userId, scroll, at: Date.now() }, userId);

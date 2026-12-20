@@ -3,6 +3,7 @@ export default function NavigationIcon({ name }) {
     pixels: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 15h5v-4h5v5h4v5M8 3v5h6V3" /></>,
     settings: <><path d="M9 2h6l1 3 2 1 3-1 1 4-2 2v2l2 2-1 4-3-1-2 1-1 3H9l-1-3-2-1-3 1-1-4 2-2v-2l-2-2 1-4 3 1 2-1z" /><circle cx="12" cy="12" r="3" /></>,
     new: <><path d="M12 5v14M5 12h14" /></>,
+    write: <><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13 7 4 4" /></>,
     chat: <path d="M4 3h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6 4V4a1 1 0 0 1 1-1Z" />,
     main: <><path d="m3 10 9-7 9 7" /><path d="M5 9v12h5v-7h4v7h5V9" /></>,
     dashboard: <><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4m8-4v4M8 13h1m6 0h1m-8 4h1m6 0h1" /></>,

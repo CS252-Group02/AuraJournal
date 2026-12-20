@@ -249,7 +249,7 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     assert.equal((await keys()).length, 3);
     await navigate('/record'); await wait("document.querySelectorAll('.record-draft-recovery li').length===2");
     await click('.record-draft-recovery li:first-child a'); await review();
-    assert.match(await evaluate("document.querySelector('.record-review-tools').textContent"), /original audio.*no longer available/);
+    assert.match(await evaluate("document.querySelector('.record-review-tools').textContent"), /audio is no longer available/);
     assert.equal(await evaluate("document.querySelector('audio')"), null);
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Second recording edits.');
     const url = await evaluate('location.href'); await navigate(new URL(url).pathname + new URL(url).search, '.record-review-page');
@@ -283,7 +283,7 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     await wait('__record.releaseSave'); assert.equal((await posts()).length, 2);
     const before = dialogs.length; await click('.aj-back'); assert.equal(dialogs.length, before);
     assert.equal(await evaluate('location.pathname'), '/record');
-    await click('.record-sidebar-toggle'); await click('.is-drawer a[href="/history"]');
+    await click('.book-tabs a[href="/history"]');
     assert.equal(dialogs.length, before); assert.equal(await evaluate('location.pathname'), '/record');
     await browser.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', windowsVirtualKeyCode: 27 });
     await evaluate("__record.save='success';__record.releaseSave()"); await wait("document.querySelector('.entry-paper')");
@@ -308,7 +308,7 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
 
   await context.test('capture and review links, browser Back/Forward and account departures confirm once', async () => {
     await fresh({}); await navigate('/', '.home-page');
-    await click('.home-record-link');
+    await click('.home-start a[href="/record"]');
     await wait("document.querySelector('.record-page')"); await start();
     let before = dialogs.length; await evaluate('history.back();new Promise(resolve=>setTimeout(resolve,100))');
     assert.equal(dialogs.length, before + 1); assert.equal(await evaluate('location.pathname'), '/record');
@@ -319,7 +319,7 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     await browser.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', windowsVirtualKeyCode: 27 });
     accept = true; await evaluate('history.back()'); await wait("document.querySelector('.home-page')"); accept = false;
     await evaluate('history.forward()'); await review();
-    assert.match(await evaluate("document.querySelector('.record-review-page').textContent"), /Recovered journal text/);
+    assert.match(await evaluate("document.querySelector('.record-review-page').textContent"), /Recovered text/);
     assert.equal(await evaluate("document.querySelector('audio')"), null);
   });
 

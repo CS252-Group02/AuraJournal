@@ -13,7 +13,7 @@ function savedAt(value) {
   return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
 }
 
-export default function SavedReflection({ periodStart }) {
+export function useSavedReflection(periodStart) {
   const [state, setState] = useState({ loading: true, data: null, error: '' });
   const active = useRef(null);
   useEffect(() => {
@@ -51,15 +51,18 @@ export default function SavedReflection({ periodStart }) {
     }
   }
 
-  const { data, loading, error, errorCode } = state;
+  const { data, errorCode } = state;
   const periodEnd = data?.period_end || toDateKey(addDays(parseDateKey(periodStart), 6));
   const entriesLink = errorCode === 413
     ? <JournalLink className="aj-btn aj-btn-outline" to={`/history?start=${periodStart}&end=${periodEnd}`}>
       View this week’s entries
     </JournalLink>
     : null;
-  const range = `${shortDate(periodStart)} – ${shortDate(periodEnd)}`;
+  return { ...state, generate, entriesLink, range: `${shortDate(periodStart)} – ${shortDate(periodEnd)}` };
+}
 
+export function ReflectionSummary({ model }) {
+  const { data, loading, error, generate, entriesLink, range } = model;
   if (!data && !loading) {
     return (
       <section className="saved-reflection saved-reflection-empty" aria-labelledby="saved-reflection-heading">
@@ -91,19 +94,7 @@ export default function SavedReflection({ periodStart }) {
           <span className="aj-skeleton" aria-hidden="true" />
           <span className="aj-skeleton" aria-hidden="true" />
         </div>
-      ) : (
-        <>
-          <p className="saved-reflection-summary">{data.summary}</p>
-          <div className="saved-reflection-questions">
-            <span className="aj-kicker">Questions for you</span>
-            <ol>
-              {data.questions.map((question, index) => (
-                <li key={index}><span aria-hidden="true">{index + 1}</span>{question}</li>
-              ))}
-            </ol>
-          </div>
-        </>
-      )}
+      ) : <p className="saved-reflection-summary">{data.summary}</p>}
 
       {error && <p className="saved-reflection-error" role="alert">{error}</p>}
 
@@ -115,9 +106,23 @@ export default function SavedReflection({ periodStart }) {
               <JournalLink key={day} to={`/history?start=${day}&end=${day}`}>{shortDate(day)}</JournalLink>
             ))}
           </div>
-        ) : <span />}
+        ) : <span className="gap" />}
         {entriesLink ?? <button type="button" className="aj-btn aj-btn-outline" disabled={loading} onClick={generate}>Regenerate</button>}
       </div>
     </section>
   );
+}
+
+export function ReflectionQuestions({ model }) {
+  const { data, loading } = model;
+  if (loading || !data?.questions?.length) return null;
+  return <section className="saved-reflection-questions" aria-labelledby="reflection-questions-heading">
+    <h2 id="reflection-questions-heading" className="bk-lab">Questions for you</h2>
+    <ol>
+      {data.questions.map((question, index) => <li key={index} className="bk-q">
+        <span className="bk-meta-s" aria-hidden="true">{index + 1} / {data.questions.length}</span>
+        <p>{question}</p>
+      </li>)}
+    </ol>
+  </section>;
 }

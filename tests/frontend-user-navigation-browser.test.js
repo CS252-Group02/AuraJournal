@@ -125,15 +125,15 @@ test('user navigation preserves browsing, recording and authentication continuit
 
   await context.test('filtered Journal restores results and scroll with explicit return and browser Back/Forward', async () => {
     const path = '/history?q=coffee&sort=oldest&filter=ai';
-    await navigate(path, '.history-grid .journal-card'); await evaluate('scrollTo(0,600)');
+    await navigate(path, '.history-grid .journal-card'); await evaluate('document.querySelector(".book-right .book-scroll").scrollTo(0,600)');
     await click('.history-grid .journal-card'); await wait('document.querySelector(".entry-text")');
     assert.match(await backLabel(), /Back to Journal/);
     await evaluate('history.back()'); await wait('document.querySelector(".history-grid .journal-card")');
     assert.equal(await evaluate('location.pathname+location.search'), path);
-    await wait('scrollY >= 590');
+    await wait('document.querySelector(".book-right .book-scroll").scrollTop >= 590');
     await evaluate('history.forward()'); await wait('document.querySelector(".entry-text")');
     await click('.entry-page .aj-back'); await wait('document.querySelector(".history-grid .journal-card")');
-    assert.equal(await evaluate('location.pathname+location.search'), path); await wait('scrollY >= 590');
+    assert.equal(await evaluate('location.pathname+location.search'), path); await wait('document.querySelector(".book-right .book-scroll").scrollTop >= 590');
   });
 
   await context.test('calendar single-entry links retain the clicked date and month', async () => {
@@ -146,11 +146,11 @@ test('user navigation preserves browsing, recording and authentication continuit
 
   await context.test('previous Moments in Pixels week and Weekly recap source context remain distinct', async () => {
     await navigate('/reflection', '.reflection-page'); await click('[aria-label="Previous week"]');
-    await wait('document.querySelector(".pixel-memory-caption")'); const week = await evaluate('new URLSearchParams(location.search).get("week")');
+    await wait('document.querySelector(".week-picker-label")?.textContent!=="This week"&&document.querySelector(".pixel-memory-caption")'); const week = await evaluate('new URLSearchParams(location.search).get("week")');
     await click('.pixel-memory-caption'); await wait('document.querySelector(".entry-text")'); assert.match(await backLabel(), /Back to Moments in Pixels/);
     await click('.entry-page .aj-back'); await wait('document.querySelector(".pixel-memory-caption")');
     assert.equal(await evaluate('new URLSearchParams(location.search).get("week")'), week);
-    assert.equal(await evaluate('document.querySelector(".sidebar-link[aria-current=page]").getAttribute("aria-label")'), 'Weekly recap');
+    assert.equal(await evaluate('document.querySelector(".book-tabs a[aria-current=page]").getAttribute("aria-label")'), 'Weekly recap');
     await navigate(`/reflection?week=${week}`, '.saved-reflection-sources a'); await click('.saved-reflection-sources a');
     await wait('document.querySelector(".history-grid .journal-card")'); await click('.history-grid .journal-card'); await wait('document.querySelector(".entry-text")');
     assert.match(await backLabel(), /Back to Weekly recap/); await click('.entry-page .aj-back'); await wait('document.querySelector(".reflection-page")');
@@ -158,87 +158,50 @@ test('user navigation preserves browsing, recording and authentication continuit
     await navigate(`/memories?week=${week}`, '.pixel-memory-caption'); assert.equal(await evaluate('new URLSearchParams(location.search).get("week")'), week);
   });
 
-  await context.test('desktop titles align with navigation and Today reveals its divider on scroll', async () => {
+  await context.test('desktop spreads start under each page header, fit the window and scroll inside the page', async () => {
     await viewport(1920, 993);
-    await navigate('/history', '.history-grid .journal-card');
-    await wait('getComputedStyle(document.querySelector(".history-page .aj-title")).translate === "none"');
-    const historyTitle = await evaluate(`(() => {
-      const title = document.querySelector('.history-page .aj-title');
-      const rail = document.querySelector('.app-sidebar');
-      const toolbar = document.querySelector('.history-toolbar');
-      const titleTop = title.getBoundingClientRect().top;
-      const railTop = rail.getBoundingClientRect().top;
-      const fontSize = getComputedStyle(title.querySelector('h1')).fontSize;
-      const innerWidth = document.querySelector('.history-page .aj-inner').getBoundingClientRect().width;
-      const toolbarTop = toolbar.getBoundingClientRect().top;
-      title.style.top = 'auto';
-      const toolbarTopWithoutTitleOffset = toolbar.getBoundingClientRect().top;
-      title.style.top = '';
-      return { titleTop, railTop, fontSize, innerWidth, toolbarTop, toolbarTopWithoutTitleOffset };
-    })()`);
-    assert.ok(Math.abs(historyTitle.titleTop - historyTitle.railTop) < 1,
-      `History title starts at ${historyTitle.titleTop}px; rail starts at ${historyTitle.railTop}px`);
-    assert.equal(historyTitle.toolbarTop, historyTitle.toolbarTopWithoutTitleOffset,
-      'moving the title leaves the toolbar in its original flow position');
-    for (const [path, selector] of [['/dashboard', '.dashboard-title'], ['/reflection', '.reflection-title']]) {
+    for (const [path, selector] of [['/history', '.history-grid .journal-card'], ['/dashboard', '.calendar'], ['/reflection', '.week-picker'], ['/settings', '.settings-section']]) {
       await navigate(path, selector);
-      await wait(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).translate === "none"`);
-      const alignment = await evaluate(`(() => ({
-        title: document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().top,
-        rail: document.querySelector('.app-sidebar').getBoundingClientRect().top,
-        fontSize: getComputedStyle(document.querySelector(${JSON.stringify(selector)}).querySelector('h1')).fontSize,
-        innerWidth: document.querySelector('.${path === '/dashboard' ? 'dashboard-page' : 'reflection-page'} .aj-inner').getBoundingClientRect().width,
-        pickerTop: document.querySelector('.week-picker')?.getBoundingClientRect().top,
-        pickerBottom: document.querySelector('.week-picker')?.getBoundingClientRect().bottom,
-        headingBottom: document.querySelector('.reflection-title h1')?.getBoundingClientRect().bottom,
-        contentTop: document.querySelector('.reflection-title')?.nextElementSibling.getBoundingClientRect().top,
-        innerRight: document.querySelector('.reflection-page .aj-inner')?.getBoundingClientRect().right,
-        pickerRight: document.querySelector('.week-picker')?.getBoundingClientRect().right
-      }))()`);
-      assert.ok(Math.abs(alignment.title - alignment.rail) < 1,
-        `${path} title starts at ${alignment.title}px; rail starts at ${alignment.rail}px`);
-      assert.equal(alignment.fontSize, historyTitle.fontSize, `${path} uses the shared page-title size`);
-      if (path === '/dashboard') assert.equal(alignment.innerWidth, historyTitle.innerWidth,
-        'Journey uses the same centered content width as Journal');
-      if (path === '/reflection') {
-        assert.ok(alignment.pickerTop >= alignment.headingBottom + 12, 'week controls sit on a row below the title');
-        assert.ok(alignment.pickerBottom <= alignment.contentTop, 'week controls appear above recap content');
-        assert.ok(Math.abs(alignment.pickerRight - alignment.innerRight) < 1, 'week controls align to the content edge');
-      }
+      const layout = await evaluate(`(() => {
+        const pages = [...document.querySelectorAll('.book-spread > .page-move > .spread, .book-spread > .page-move > .spread-host > .spread')];
+        const [left, right] = ['.book-left', '.book-right'].map(side => document.querySelector(side).getBoundingClientRect());
+        const run = document.querySelector('.book-left .book-run').getBoundingClientRect();
+        const first = document.querySelector('.book-left .book-scroll').firstElementChild.getBoundingClientRect();
+        return { spreads: pages.length, sideBySide: Math.abs(left.top - right.top) < 1 && left.right <= right.left + 1, firstTop: first.top, runBottom: run.bottom };
+      })()`);
+      assert.equal(layout.spreads, 1, path);
+      assert.ok(layout.sideBySide, `${path} shows two facing pages`);
+      assert.ok(layout.firstTop >= layout.runBottom, `${path} content starts under the page header`);
     }
     await viewport(390, 844);
     await navigate('/reflection', '.week-picker');
-    const mobileWeekPicker = await evaluate(`(() => {
-      const heading = document.querySelector('.reflection-title h1').getBoundingClientRect();
+    const mobile = await evaluate(`(() => {
       const picker = document.querySelector('.week-picker').getBoundingClientRect();
-      return { width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
-        headingBottom: heading.bottom, pickerTop: picker.top, pickerRight: picker.right };
+      return { width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth, pickerRight: picker.right };
     })()`);
-    assert.equal(mobileWeekPicker.scrollWidth, mobileWeekPicker.width, 'Weekly recap fits the phone viewport');
-    assert.ok(mobileWeekPicker.pickerTop >= mobileWeekPicker.headingBottom + 12,
-      'phone week controls remain on a row below the Weekly recap title');
-    assert.ok(mobileWeekPicker.pickerRight <= mobileWeekPicker.width, 'phone week controls stay inside the viewport');
+    assert.equal(mobile.scrollWidth, mobile.width, 'Weekly recap fits the phone viewport');
+    assert.ok(mobile.pickerRight <= mobile.width, 'phone week controls stay inside the viewport');
+    const bookFit = () => evaluate(`(() => {const cover=document.querySelector('.book-cover').getBoundingClientRect();
+      const page=document.querySelector('.book-right').getBoundingClientRect();
+      return {top:cover.top,bottom:cover.bottom,left:cover.left,height:page.height,
+        fits:document.documentElement.scrollHeight<=innerHeight&&document.documentElement.scrollWidth<=innerWidth};})()`);
     await viewport(1920, 993);
-    const standardRail = await evaluate(`(() => {const r=document.querySelector('.app-sidebar').getBoundingClientRect();return {top:r.top,height:r.height,bottom:r.bottom}})()`);
-    assert.ok(standardRail.height > 720);
-    assert.ok(standardRail.top >= 24 && standardRail.bottom < 993);
+    await navigate('/', '.home-page');
+    const standardBook = await bookFit();
+    assert.ok(standardBook.fits && standardBook.top >= 0 && standardBook.bottom <= 993, 'the book fits the window');
+    assert.ok(standardBook.height > 800);
+    assert.equal(await evaluate('document.querySelector(".app-sidebar")'), null);
 
     await viewport(1920, 1467);
-    const tallRail = await evaluate('document.querySelector(".app-sidebar").getBoundingClientRect().height');
-    assert.ok(tallRail > standardRail.height);
+    await wait(`document.querySelector('.book-right').getBoundingClientRect().height > ${standardBook.height}`);
+    const tallBook = await bookFit();
+    assert.ok(tallBook.fits && tallBook.bottom <= 1467, 'the book grows with the window and still fits');
 
-    await navigate('/', '.home-page');
-    const divider = await evaluate(`(() => {const hero=document.querySelector('.home-invitation').getBoundingClientRect();
-      const section=document.querySelector('.home-journey'),line=section.getBoundingClientRect();
-      return {afterHero:line.top>=hero.bottom,beyondFold:line.top>=innerHeight,scrollY, border:getComputedStyle(section).borderTopWidth,width:line.width};})()`);
-    assert.equal(divider.afterHero, true);
-    assert.equal(divider.scrollY, 0);
-    assert.equal(divider.beyondFold, true, 'Home divider stays below the initial desktop viewport');
-    await evaluate('document.querySelector(".home-journey").scrollIntoView()');
-    assert.ok(await evaluate('scrollY > 0 && document.querySelector(".home-journey").getBoundingClientRect().top < innerHeight'),
-      'scrolling reveals the Home divider and Recent pages');
-    assert.equal(divider.border, '1px');
-    assert.ok(divider.width <= 1120);
+    await viewport(1440, 600);
+    await navigate('/settings', '.settings-section');
+    await evaluate('document.querySelector(".book-left .book-scroll").scrollTo(0, 400)');
+    assert.ok(await evaluate('document.querySelector(".book-left .book-scroll").scrollTop > 0 && scrollY === 0'),
+      'a long page scrolls inside its own page, not the window');
     await viewport(1440);
   });
 
@@ -249,24 +212,16 @@ test('user navigation preserves browsing, recording and authentication continuit
     await click('.entry-page .aj-back'); await wait('document.querySelector(".chat-sources a")'); assert.equal(await evaluate('location.pathname'), '/reflection-chat/chat-1');
   });
 
-  await context.test('desktop expansion is explicit, keeps page position and shows flat navigation destinations', async () => {
+  await context.test('desktop book tabs replace the sidebar and show flat navigation destinations', async () => {
     await navigate('/reflection-chat/chat-1', '.chat-sources a');
-    const gutter = await evaluate('getComputedStyle(document.querySelector(".shell-content")).paddingLeft');
-    await evaluate('document.querySelector(".app-sidebar").dispatchEvent(new PointerEvent("pointerenter",{pointerType:"mouse"}))');
-    assert.equal(await evaluate('document.querySelector(".app-sidebar").dataset.expanded'), 'false');
-    assert.equal(await evaluate('getComputedStyle(document.querySelector(".shell-content")).paddingLeft'), gutter);
-    await evaluate('document.querySelector(".sidebar-pin").focus()'); await browser.call('Page.bringToFront');
-    await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
-    await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
-    await wait('document.querySelector(".app-sidebar").dataset.expanded === "true"');
-    await wait('document.querySelector(".app-shell").classList.contains("navigation-expanded")');
-    await wait('parseFloat(getComputedStyle(document.querySelector(".shell-content")).paddingLeft) > 230');
-    assert.ok(await evaluate('document.querySelector(".chat-page").getBoundingClientRect().left >= document.querySelector(".app-sidebar").getBoundingClientRect().right'));
-    assert.equal(await evaluate('(()=>{const box=document.querySelector(".sidebar-utilities svg").getBBox();return Math.abs(box.x+box.width/2-12)<0.01&&Math.abs(box.y+box.height/2-12)<0.01})()'), true);
-    assert.equal(await evaluate('document.querySelectorAll(".app-sidebar nav > ul > li > ul").length'), 0);
+    assert.equal(await evaluate('document.querySelectorAll(".app-sidebar, .sidebar-pin, .shell-mobile-toggle").length'), 0);
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".shell-content")).paddingLeft'), '0px');
+    assert.ok(await evaluate('document.querySelector(".chat-conversation").getBoundingClientRect().left >= document.querySelector(".book-left").getBoundingClientRect().right'));
+    assert.equal(await evaluate('document.querySelector(".book-tabs a[aria-current=page]").getAttribute("aria-label")'), 'Reflection Chat');
     assert.equal(await evaluate('document.querySelector("a[aria-label=Reflect], a[aria-label=\\"Moments in Pixels\\"]")'), null);
+    assert.equal(await evaluate('document.querySelector(".journal-create--floating")'), null);
     for (const label of ['Today', 'Journal', 'Journey', 'Weekly recap', 'Reflection Chat', 'Settings']) {
-      assert.ok(await evaluate(`document.querySelector('.app-sidebar [aria-label=${JSON.stringify(label)}]').getBoundingClientRect().height >= 44`));
+      assert.ok(await evaluate(`document.querySelector('.book-tabs [aria-label=${JSON.stringify(label)}]').getBoundingClientRect().height >= 44`), label);
     }
   });
 
@@ -287,13 +242,13 @@ test('user navigation preserves browsing, recording and authentication continuit
 
   await context.test('opening navigation preserves active capture; declined departures protect recording and review', async () => {
     await navigate('/record', '.record-trigger'); await click('.record-trigger'); await wait('document.querySelector(".record-page")?.dataset.recordPhase === "recording"');
-    await click('.record-sidebar-toggle'); await wait('document.querySelector(".shell-navigation-dialog").open');
+    await click('.shell-mobile-toggle'); await wait('document.querySelector(".shell-navigation-dialog").open');
     assert.equal(await evaluate('__navigation.captures'), 1); assert.equal(await evaluate('__navigation.stops'), 0);
     await click('.sidebar-link[aria-label="Journal"]'); assert.equal(await evaluate('location.pathname'), '/record');
     assert.equal(await evaluate('__navigation.stream.getTracks()[0].readyState'), 'live');
     await click('.sidebar-close'); await click('.record-trigger'); await wait('document.querySelector(".record-review-page .journal-editor")');
     await wait('new URLSearchParams(location.search).has("draft")'); await fill('#journal-content', 'A fictional review correction.');
-    await click('.record-sidebar-toggle'); await click('.sidebar-link[aria-label="Journal"]');
+    await click('.shell-mobile-toggle'); await click('.sidebar-link[aria-label="Journal"]');
     assert.equal(await evaluate('document.querySelector("#journal-content").value'), 'A fictional review correction.');
     await click('.sidebar-close');
     await evaluate('dispatchEvent(new Event("aurajournal:unauthorized"))'); await wait('document.querySelector(".login-button")'); await login();
@@ -303,7 +258,7 @@ test('user navigation preserves browsing, recording and authentication continuit
 
   await context.test('unsaved text and saved edits keep guards; intentional logout clears continuation', async () => {
     await viewport(1440); await navigate('/journal/new', '#journal-content'); await fill('#journal-content', 'Fictional recoverable writing.');
-    const before = dialogs.length; await click('.sidebar-link[aria-label="Journal"]'); assert.equal(dialogs.length, before + 1); assert.equal(await evaluate('location.pathname'), '/journal/new');
+    const before = dialogs.length; await click('.book-tabs a[aria-label="Journal"]'); assert.equal(dialogs.length, before + 1); assert.equal(await evaluate('location.pathname'), '/journal/new');
     await evaluate('dispatchEvent(new Event("aurajournal:unauthorized"))'); await wait('document.querySelector(".login-button")'); await login(); await wait('document.querySelector("#journal-content")');
     assert.equal(await evaluate('document.querySelector("#journal-content").value'), 'Fictional recoverable writing.');
     await click('.account-trigger'); accept = true; await evaluate('[...document.querySelectorAll(".account-panel button")].find(button=>button.textContent==="Log out").click()'); accept = false;
@@ -349,22 +304,23 @@ test('user navigation preserves browsing, recording and authentication continuit
   await context.test('desktop and phone navigation fit light/dark themes and reduced motion', async () => {
     await mkdir('/tmp/aurajournal-navigation-checks', { recursive: true });
     for (const width of [1440, 390, 320]) {
-      await viewport(width); await navigate('/history', '.history-grid .journal-card');
+      await viewport(width); await evaluate('window.__stale = true');
+      await navigate('/history', '.history-grid .journal-card'); await wait('!window.__stale && document.querySelector(".history-grid .journal-card")');
       for (const theme of ['light', 'dark']) {
         await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)}`);
-        if (width < 768) await click('.shell-mobile-toggle'); else await click('.sidebar-pin');
+        if (width < 1180) await wait('document.querySelector(".shell-navigation-dialog").open || (document.querySelector(".shell-mobile-toggle").click(), false)');
         assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
-        assert.ok(await evaluate('parseFloat(getComputedStyle(document.querySelector(".app-sidebar")).transitionDuration) < 0.001'));
+        if (width >= 1180) assert.ok(await evaluate('document.querySelector(".book-tabs").getBoundingClientRect().width > 0'));
         await browser.screenshot(`/tmp/aurajournal-navigation-checks/navigation-${width}-${theme}.png`);
-        if (width < 768) await click('.sidebar-close'); else await click('.sidebar-pin');
+        if (width < 1180) await click('.sidebar-close');
       }
     }
   });
-  await context.test('recording header and short navigation drawers keep account and utility controls reachable', async () => {
+  await context.test('recording page and short navigation drawers keep account and utility controls reachable', async () => {
     await viewport(320); await navigate('/record', '.record-trigger');
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
     await browser.call('Emulation.setDeviceMetricsOverride', { width: 640, height: 420, deviceScaleFactor: 1, mobile: true });
-    await click('.record-sidebar-toggle'); await wait('document.querySelector(".shell-navigation-dialog").open');
+    await click('.shell-mobile-toggle'); await wait('document.querySelector(".shell-navigation-dialog").open');
     await evaluate('document.querySelector(".sidebar-link[aria-label=Settings]").focus()');
     assert.ok(await evaluate('document.activeElement.getBoundingClientRect().bottom <= innerHeight'));
     await click('.sidebar-close');

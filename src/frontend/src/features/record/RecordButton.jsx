@@ -10,8 +10,8 @@ export default function RecordButton({ model, onReset }) {
   const label = recording ? 'Stop' : capture.status === 'requesting_permission' ? 'Allow microphone'
     : phase === 'connecting' ? 'Connecting…' : phase === 'finalizing' ? 'Finalizing…' : 'Record';
   const message = {
-    ready: capabilities.transcriptionAvailable ? 'Your voice is sent to Deepgram to turn it into text. Up to five minutes.'
-      : capabilities.uploadAvailable ? 'Your recording is sent to Deepgram for transcription after Stop.' : '',
+    ready: capabilities.transcriptionAvailable ? 'Up to 5 minutes. Transcribed by Deepgram.'
+      : capabilities.uploadAvailable ? 'Transcribed by Deepgram after you stop.' : '',
     connecting: 'Connecting…',
     recording: 'Recording…',
     finalizing: 'Finishing…',

@@ -1,10 +1,11 @@
 import RecordButton from '../features/record/RecordButton.jsx';
-import RecordBackground from '../features/record/RecordBackground.jsx';
 import TranscriptView from '../features/record/TranscriptView.jsx';
 import { useRecordFlow } from '../features/record/useRecordFlow.js';
 import { useLayoutEffect } from 'react';
-import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
-import AccountMenu from '../components/layout/AccountMenu.jsx';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import Spread from '../components/layout/Spread.jsx';
+import RecordMethod from '../features/record/RecordMethod.jsx';
+import { runDate } from '../features/journal/runDate.js';
 import { journalReturn, resolveJournalOrigin } from '../features/journal/journalNavigation.js';
 import { useJournalNavigationGuard } from '../features/journal/useJournalNavigationGuard.js';
 import { useAuth } from '../auth/Auth.jsx';
@@ -12,20 +13,7 @@ import RecordedJournalReview from '../features/record/RecordedJournalReview.jsx'
 import RecordingDraftRecovery from '../features/record/RecordingDraftRecovery.jsx';
 import { isRecordingDraftId, recordingDraftId } from '../features/record/recordingDrafts.js';
 
-function JournalMascot() {
-  return (
-    <aside className="record-mascot" aria-label="Your journal companion">
-      <div className="record-mascot-art" aria-hidden="true">
-        <div className="record-mascot-face">
-          <span className="record-mascot-eyes" />
-          <span className="record-mascot-blush" />
-        </div>
-      </div>
-    </aside>
-  );
-}
-
-function RecordContent({ userId, backgroundImage, backgroundStatus = 'ready', onOpenSidebar, services }) {
+function RecordContent({ userId, services }) {
   const model = useRecordFlow(services);
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -43,8 +31,6 @@ function RecordContent({ userId, backgroundImage, backgroundStatus = 'ready', on
       setParams(next, { replace: true, state: location.state });
     }
   }, [reviewing, draftId, requestedDraft]);
-  const shell = useOutletContext();
-  const openSidebar = onOpenSidebar || shell?.openSidebar;
   function confirmDiscard() {
     if (!model.hasUnsavedWork) return true;
     const message = model.phase === 'recording'
@@ -63,33 +49,21 @@ function RecordContent({ userId, backgroundImage, backgroundStatus = 'ready', on
     setParams({}, { replace: true, state: location.state });
   }
   if (reviewing) return <RecordedJournalReview key={draftId} userId={userId} draftId={draftId} model={model}
-    recovered={recovered} onReset={resetReview} openSidebar={openSidebar} sidebarOpen={shell?.sidebarOpen} />;
-  return (
-    <main className="record-page" aria-label="Record journal" data-record-phase={model.phase} data-has-record-image={Boolean(backgroundImage)}>
-      <RecordBackground key={`${backgroundStatus}:${backgroundImage || ''}`} imageUrl={backgroundImage} status={backgroundStatus} />
-
-      <header className="record-header">
-        <button className="record-sidebar-toggle" type="button" aria-label="Open sidebar" disabled={!openSidebar} onClick={openSidebar}
-          aria-expanded={shell?.sidebarOpen} aria-controls={shell ? 'app-navigation-drawer' : undefined}>
-          <span aria-hidden="true">»</span>
-        </button>
-        <div className="record-brand">
-          <h1>{'✦  AuraJournal'}</h1>
-        </div>
-        <AccountMenu />
-      </header>
-
-      <div className="record-content">
-        <RecordButton model={model} onReset={reset} />
-        <TranscriptView model={model} />
-        {model.phase === 'ready' && <RecordingDraftRecovery userId={userId} />}
-      </div>
-
-      <JournalMascot />
-
-      <Link className="record-back" to={back.to} state={back.state}>← {back.label}</Link>
-    </main>
-  );
+    recovered={recovered} onReset={resetReview} />;
+  const live = model.phase === 'recording';
+  const status = { ready: 'Press record and start talking', connecting: 'Connecting…', recording: 'Recording · transcript updates as you talk',
+    finalizing: 'Finishing your recording…', transcribing: 'Transcribing your recording…', proofreading: 'Proofreading your words…', error: 'Recording stopped' }[model.phase] || '';
+  return <Spread as="main" className="record-page" aria-label="Record journal" data-record-phase={model.phase}
+    leftRun={['New page', runDate()]} rightRun={[live ? 'Live transcript' : 'Transcript']}
+    left={<>
+      <Link className="aj-back record-back" to={back.to} state={back.state}>← {back.label}</Link>
+      <h1 className="visually-hidden">Record a journal</h1>
+      <RecordMethod />
+      <RecordButton model={model} onReset={reset} />
+      {model.phase === 'ready' && <RecordingDraftRecovery userId={userId} />}
+    </>}
+    right={<div className="bk-fill record-sheet"><TranscriptView model={model} /></div>}
+    rightFoot={<span className="bk-meta-s record-status">{status}</span>} />;
 }
 
 export default function RecordPage(props) {

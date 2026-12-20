@@ -15,12 +15,10 @@ const anchor = (href, target = '', download = false) => ({ href, target, hasAttr
 test('floating record visibility is limited to the content routes', () => {
   for (const path of ['/dashboard', '/history', '/reflection', '/memories', '/dashboard/']) {
     assert.equal(navigationMode(path).floatingRecord, true, path);
-    assert.equal(navigationMode(path).record, false, path);
   }
   for (const path of ['/', '/journal/entry-id', '/settings', '/reflection-chat', '/record', '/record/', '/login', '/register', '/missing', '/journal', '/journal/new', '/journal/new/']) {
     assert.equal(navigationMode(path).floatingRecord, false, path);
   }
-  assert.equal(navigationMode('/record/').record, true);
 });
 
 test('same-tab navigation is guarded without intercepting new tabs, downloads, external links, or content skips', () => {
@@ -50,10 +48,11 @@ const components = loadComponents();
 const render = (Component, props = {}, path = '/') => renderToStaticMarkup(React.createElement(MemoryRouter,
   { initialEntries: [path] }, React.createElement(Component, props)));
 
-test('desktop sidebar starts collapsed with working links, accessible names, and an explicit pin control', async () => {
+test('navigation drawer lists every destination with working links, accessible names, and a close control', async () => {
   const { Sidebar } = await components;
   const html = render(Sidebar);
-  assert.match(html, /data-expanded="false"/);
+  assert.match(html, /aria-label="Close navigation"/);
+  assert.doesNotMatch(html, /Expand navigation|aria-pressed/);
   assert.match(html, /aria-label="Main navigation"/);
   for (const [label, path] of [['Today', '/'], ['Journey', '/dashboard'], ['Journal', '/history'], ['Weekly recap', '/reflection'], ['Reflection Chat', '/reflection-chat']]) {
     assert.match(html, new RegExp(`aria-label="${label}"`));
@@ -64,7 +63,6 @@ test('desktop sidebar starts collapsed with working links, accessible names, and
   assert.doesNotMatch(html, /Moments in Pixels|aria-label="Reflect"|sidebar-nested|<ul aria-label=/);
   assert.match(html, /d="M3 15h5v-4h5v5h4v5M8 3v5h6V3"/);
   assert.match(html, /sidebar-create/);
-  assert.match(html, /aria-label="Expand navigation" aria-pressed="false"/);
   assert.doesNotMatch(html, /soon|aria-disabled="true"|tabindex="-1"/);
   assert.match(html, /d="M9 2h6l1 3 2 1 3-1 1 4-2 2v2l2 2-1 4-3-1-2 1-1 3H9l-1-3-2-1-3 1-1-4 2-2v-2l-2-2 1-4 3 1 2-1z"/);
   assert.match(html, /circle cx="12" cy="12" r="3"/);
@@ -82,14 +80,6 @@ test('sidebar highlights exactly one route, including Journal for a journal deta
   }
 });
 
-test('drawer has readable labels and a keyboard-accessible close control', async () => {
-  const { Sidebar } = await components;
-  const html = render(Sidebar, { drawer: true });
-  assert.match(html, /data-expanded="true"/);
-  assert.match(html, /aria-label="Close navigation"/);
-  assert.doesNotMatch(html, /Expand navigation/);
-});
-
 test('floating control links directly to the preferred method and exposes the shared chooser', async () => {
   const { Floating } = await components;
   const html = render(Floating);
@@ -103,7 +93,7 @@ test('floating control links directly to the preferred method and exposes the sh
   assert.doesNotMatch(html, /<audio|<textarea/);
 });
 
-test('layout routes render one floating control where needed, fullscreen Record, and shell-free auth pages', async () => {
+test('layout routes render one floating control where needed, Record inside the book, and shell-free auth pages', async () => {
   const { Shell } = await components;
   for (const path of ['/', '/dashboard', '/history', '/journal/id', '/memories', '/reflection', '/record', '/login', '/register']) {
     const routes = React.createElement(Routes, {},
@@ -119,12 +109,9 @@ test('layout routes render one floating control where needed, fullscreen Record,
     } else {
       assert.match(html, /Skip to content/);
       assert.ok(html.includes(`Content ${path}`));
-      if (path === '/record') {
-        assert.match(html, /app-shell-record/);
-        assert.match(html, /<dialog[^>]*aria-label="Journal navigation"/);
-        assert.doesNotMatch(html, /<aside class="app-sidebar"/);
-        assert.doesNotMatch(html, /<dialog[^>]* open/);
-      }
+      assert.match(html, /<div class="book"[^>]*>[\s\S]*<div class="book-spread">/);
+      assert.doesNotMatch(html, /class="book-tabs"/);
+      assert.doesNotMatch(html, /aria-label="Expand navigation"|app-shell-record/);
     }
   }
 });

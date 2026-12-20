@@ -89,6 +89,7 @@ export default function Calendar({ month, todayKey, selectedKey, byDay, status, 
               onFocus: () => setFocusedKey(key),
               onKeyDown: event => moveFocus(event, date),
               'data-date': key,
+              'data-level': heatLevel(count),
             };
             const content = <><span>{date.getDate()}</span>{count > 0 && <span className="calendar-entry-dot" aria-hidden="true" />}</>;
             return (
@@ -113,7 +114,7 @@ export default function Calendar({ month, todayKey, selectedKey, byDay, status, 
           onChange={event => { if (parseDateKey(event.target.value)) onSelectDate(event.target.value); }} />
       </label>
       <ul className="calendar-legend" aria-label="Entries per day">
-        {HEATMAP.map(item => <li key={item.label}><span style={{ background: item.color }} aria-hidden="true" />{item.label}</li>)}
+        {HEATMAP.map((item, level) => <li key={item.label}><span data-level={level} style={{ '--calendar-day-color': item.color }} aria-hidden="true" />{item.label}</li>)}
       </ul>
       {children}
       <p className="visually-hidden">Use arrow keys to move between dates, Home and End within a row, and Page Up or Page Down to change months.</p>
