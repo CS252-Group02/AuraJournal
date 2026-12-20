@@ -23,7 +23,6 @@
 .policy-table-wrap th { color: var(--aj-ink); font-weight: 600; }
 .policy-table-wrap thead { background: var(--aj-soft); }
 .policy-footer { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--aj-line); }
-.login-form .policy-links { margin: 8px 0 0; justify-content: center; gap: 6px 12px; font-size: .75rem; }
 @media (max-width: 480px) {
   .policy-page { padding: 20px 16px 36px; }
   .policy-header { gap: 12px; }
