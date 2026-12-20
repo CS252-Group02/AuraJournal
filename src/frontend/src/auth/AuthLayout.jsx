@@ -1,70 +1,62 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import PolicyLinks from '../features/privacy/PolicyLinks.jsx';
 import AppearanceToggle from '../theme/AppearanceToggle.jsx';
 
-/* Login and registration share the same persisted appearance as the journal. */
 export default function AuthLayout({ children }) {
-  return <main className="login">
-    <AppearanceToggle className="auth-appearance" />
-    {children}
-  </main>;
-}
-
-/* Placeholder: Google sign-in is not wired yet. */
-export function GoogleButton() {
-  function onClick() {
-    // TODO: start the Google OAuth flow once the backend supports it.
-  }
-
-  return (
-    <button type="button" className="login-google" onClick={onClick}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1Z" />
-        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z" />
-        <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84Z" />
-        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38Z" />
-      </svg>
-      Continue with Google
-    </button>
-  );
-}
-
-export function Divider() {
-  return <div className="login-divider" aria-hidden="true">or</div>;
+  return <div className="login">
+    <header className="login-header">
+      <span className="login-brand"><span aria-hidden="true">✦</span> AuraJournal</span>
+      <AppearanceToggle />
+    </header>
+    <main className="login-main">{children}</main>
+    <footer><PolicyLinks /></footer>
+  </div>;
 }
 
 export function SwitchLink({ text, to, label }) {
-  return (
-    <p className="login-switch">
-      {text} <Link to={to}>{label}</Link>
-    </p>
-  );
+  return <p className="login-switch">{text} <Link to={to}>{label}</Link></p>;
 }
 
-/* Outlined input with an sr-only label; the placeholder doubles as the label. */
-export function Field({ id, label, error, ...props }) {
+export function Field({ id, label, type, error, ...props }) {
+  const [visible, setVisible] = useState(false);
+  const password = type === 'password';
   return (
     <div className="login-field">
-      <label htmlFor={id} className="sr-only">{label}</label>
-      <input
-        id={id}
-        className="login-input"
-        placeholder={label}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
-        {...props}
-      />
-      {error && <p id={`${id}-error`} className="login-error">{error}</p>}
+      <label htmlFor={id}>{label}</label>
+      <div className="login-control">
+        <input
+          {...props}
+          id={id}
+          name={id}
+          type={visible ? 'text' : type}
+          className="login-input"
+          required
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
+        />
+        {password && <button type="button" className="login-visibility"
+          aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+          aria-controls={id} onClick={() => setVisible(!visible)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            {visible && <path d="M3 3l18 18" />}
+          </svg>
+        </button>}
+      </div>
+      <p id={`${id}-error`} className="login-error" aria-live="polite">{error}</p>
     </div>
   );
 }
 
-/* Shakes the form when validation refuses it. */
-export function useShake() {
-  const [shake, setShake] = useState(false);
-  return {
-    shake: () => setShake(true),
-    className: shake ? ' shake' : '',
-    onAnimationEnd: (event) => event.animationName === 'shake' && setShake(false),
-  };
+export function authError(status) {
+  switch (status) {
+    case 401: return 'Invalid email or password.';
+    case 409: return 'That email is already registered.';
+    case 422: return 'Check your email and password.';
+    case 429: return 'Too many attempts. Try again later.';
+    default: return 'Could not connect. Please try again.';
+  }
 }

@@ -28,5 +28,3 @@
 .account-status:empty { display: none; }
 .account-menu .account-trigger:focus-visible, .account-panel :is(button, a):focus-visible,
 .appearance-toggle button:focus-visible { outline: 3px solid var(--aj-focus); outline-offset: 3px; }
-.auth-appearance { position: fixed; top: 16px; right: 24px; font-family: var(--aj-sans); }
-@media (max-width: 640px) { .auth-appearance { top: 12px; right: 12px; } }

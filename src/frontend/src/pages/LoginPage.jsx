@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import AuthLayout, { Field, SwitchLink, useShake } from '../auth/AuthLayout.jsx';
+import AuthLayout, { authError, Field, SwitchLink } from '../auth/AuthLayout.jsx';
 import { useAuth } from '../auth/Auth.jsx';
 import { takeAccountDeletedNotice } from '../features/settings/accountData.js';
-import PolicyLinks from '../features/privacy/PolicyLinks.jsx';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -12,7 +11,6 @@ export default function Login() {
   const { authenticate } = useAuth();
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
-  const refuse = useShake();
 
   async function submit(event) {
     event.preventDefault();
@@ -20,19 +18,19 @@ export default function Login() {
     const next = {};
     if (!email.trim()) next.email = 'Enter your email.';
     if (!password) next.password = 'Enter your password.';
+    setMessage('');
     setErrors(next);
 
     if (Object.keys(next).length > 0) {
-      refuse.shake();
+      event.currentTarget.elements.namedItem(Object.keys(next)[0]).focus();
       return;
     }
 
     setBusy(true);
-    setMessage('');
     try {
       await authenticate('login', { email, password });
     } catch (error) {
-      setMessage(error.status ? error.message : 'Could not connect. Please try again.');
+      setMessage(authError(error.status));
     } finally {
       setBusy(false);
     }
@@ -40,13 +38,14 @@ export default function Login() {
 
   return (
     <AuthLayout>
-      <form className={`login-form reveal${refuse.className}`} onSubmit={submit} onAnimationEnd={refuse.onAnimationEnd} noValidate>
-        <h1 className="login-title">AuraJournal</h1>
+      <form className="login-form" onSubmit={submit} noValidate>
+        <h1 className="login-title">Welcome back.</h1>
+        <p className="login-subtitle">A little space for everything you feel.</p>
         {deleted && <p className="login-notice" role="status">Your account and journals were deleted.</p>}
 
         <Field
           id="email"
-          label="Email"
+          label="Email address" placeholder="you@example.com"
           type="email"
           autoComplete="username"
           value={email}
@@ -63,10 +62,9 @@ export default function Login() {
           error={errors.password}
         />
 
-        <p role="alert" className="login-error">{message}</p>
+        <p role="alert" className="login-error login-message">{message}</p>
         <button type="submit" className="login-button" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
         <SwitchLink text="No account?" to="/register" label="Register" />
-        <PolicyLinks />
       </form>
     </AuthLayout>
   );
