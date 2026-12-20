@@ -10,6 +10,7 @@ export const PALETTES = [
   { id: 'catppuccin', name: 'Catppuccin', modes: ['light', 'dark'] },
   { id: 'gruvbox', name: 'Gruvbox', modes: ['light', 'dark'] },
   { id: 'rose-pine', name: 'Rosé Pine', modes: ['light', 'dark'] },
+  { id: 'white-blue', name: 'White Blue', modes: ['light'] },
   { id: 'nord', name: 'Nord', modes: ['dark'] },
   { id: 'tokyo-night', name: 'Tokyo Night', modes: ['dark'] },
   { id: 'dracula', name: 'Dracula', modes: ['dark'] },

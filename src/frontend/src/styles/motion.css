@@ -36,10 +36,6 @@
 @keyframes menu-in { from { opacity: 0; translate: 0 4px; scale: .94; } }
 @keyframes menu-out { to { opacity: 0; translate: 0 4px; scale: .96; } }
 
-.history-sort > span { transition: opacity 280ms var(--ease-drawer), translate 280ms var(--ease-drawer), filter 280ms var(--ease-drawer); }
-.history-sort > span[aria-hidden="true"] { visibility: visible; opacity: 0; translate: 0 -6px; filter: blur(4px); transition-duration: 160ms; transition-timing-function: var(--ease-exit); }
-.history-refreshing .history-grid { transition: opacity 200ms var(--ease-drawer); }
-.history-page section[aria-labelledby="all-heading"] { position: relative; }
 
 .aj-dialog, .aj-dialog::backdrop, .confirm-dialog, .confirm-dialog::backdrop {
   opacity: 0;

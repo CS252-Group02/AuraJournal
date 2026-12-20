@@ -129,14 +129,13 @@ async function loadComponents() {
 const components = loadComponents();
 const render = (Component, props) => renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(Component, props)));
 
-test('shared presentation exposes labelled title and category controls and recovery privacy', async () => {
+test('shared presentation exposes labelled title and category controls without helper copy', async () => {
   const { Editor } = await components;
   const html = render(Editor, { value: draft(), onChange() {} });
   for (const field of ['title', 'category', 'date', 'content']) assert.match(html, new RegExp(`for="journal-${field}"`));
   assert.match(html, /<select id="journal-category"/);
   assert.match(html, /<option value="" selected="">Uncategorized/);
-  assert.match(html, /even after you log out/);
-  assert.match(html, /24 hours/);
+  assert.doesNotMatch(html, /even after you log out|journal-draft-privacy/);
   assert.match(html, /A quiet moment/);
   assert.doesNotMatch(html, /maxlength=/);
   assert.doesNotMatch(html, /id="journal-title"[^>]*(?:disabled|readonly)/i);

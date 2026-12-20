@@ -142,20 +142,21 @@ test('saved journal editing and History work through the real application', { sk
       {...__manage.defaults[2], title:'', content:'Brief.', journal_date:'2026-12-01'},
       {...__manage.defaults[2], id:${JSON.stringify(id(4))}, title:'A'.repeat(100), journal_date:'2026-12-01'}
     ]); __manage.artwork[${JSON.stringify(id(1))}]='ready'; __manage.artwork[${JSON.stringify(id(3))}]='error'`);
-    await click('.sidebar-link[href="/history"]');
+    await click('.book-tabs a[href="/history"]');
     await wait("document.querySelector('.journal-card-artwork[data-state=ready] img')?.naturalWidth===128");
+    await evaluate("document.querySelector('.history-grid').scrollIntoView({ block: 'end' })");
     await wait("document.querySelector('.journal-card-artwork[data-state=error]')");
     const slots = await evaluate(`[...document.querySelectorAll('.history-grid .journal-card')].map(card => {
       const box = card.getBoundingClientRect();
       const position = selector => { const item = card.querySelector(selector).getBoundingClientRect();
         return {top:item.top-box.top,height:item.height}; };
-      return {height:box.height,date:position('time'),art:position('.journal-card-artwork'),
+      return {height:box.height,date:position('time'),art:position('.journal-card-art'),
         preview:position('.journal-card-body > p'),footer:position('.journal-card-meta')};
     })`);
     assert.equal(slots.length, 4);
     for (const slot of slots) {
       assert.ok(Math.abs(slot.height - slots[0].height) <= 1);
-      assert.equal(slot.art.height, 144);
+      assert.equal(slot.art.height, 84);
       for (const part of ['date', 'art', 'preview', 'footer']) assert.ok(Math.abs(slot[part].top - slots[0][part].top) <= 1);
     }
     assert.equal(await evaluate("document.querySelectorAll('.history-grid a a').length"), 0);
@@ -174,7 +175,7 @@ test('saved journal editing and History work through the real application', { sk
     const imageURL = await evaluate("document.querySelector('.journal-card-artwork img').src");
     await click(`.history-grid a[href="${path(1)}"]`); await wait("document.querySelector('.entry-paper')");
     assert.equal(await evaluate(`__manage.revokedImages.includes(${JSON.stringify(imageURL)})`), true);
-    await click('.sidebar-link[href="/history"]');
+    await click('.book-tabs a[href="/history"]');
     await wait("document.querySelector('.journal-card-artwork[data-state=ready] img')?.naturalWidth===128");
     const privateURL = await evaluate("document.querySelector('.journal-card-artwork img').src");
     await evaluate("import('/src/lib/api.js').then(api => api.changeAuthEpoch())");
@@ -191,7 +192,7 @@ test('saved journal editing and History work through the real application', { sk
     const url = await evaluate("document.querySelector('.entry-artwork img').src");
     for (const width of [1440, 390, 320]) {
       await browser.call('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<768});
-      assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"), true);
+      assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"), true, String(width));
       const box = await evaluate("(()=>{const r=document.querySelector('.entry-artwork img').getBoundingClientRect();return {width:r.width,height:r.height,fit:getComputedStyle(document.querySelector('.entry-artwork img')).objectFit}})()");
       assert.ok(box.width <= 256); assert.equal(box.width, box.height); assert.equal(box.fit, 'contain');
     }
@@ -208,12 +209,12 @@ test('saved journal editing and History work through the real application', { sk
 
   await context.test('detail uses its endpoint, displays journal date separately, and safely switches routes',async()=>{
     await fresh();
-    assert.equal(await evaluate("__manage.requests.some(row=>row.path==='/api/entries')"),false);
+    assert.equal(await evaluate("__manage.requests.some(row=>row.path==='/api/entries'&&!row.query.includes('start='))"),false);
     assert.equal(await evaluate("document.querySelector('.entry-title time').getAttribute('datetime')"),'2026-10-02');
     assert.match(await evaluate("document.querySelector('.entry-about').textContent"),/Created/);
-    await click('.sidebar-link[href="/history"]');await wait("document.querySelector('.history-grid')");
+    await click('.book-tabs a[href="/history"]');await wait("document.querySelector('.history-grid')");
     await evaluate(`__manage.holdReadId=${JSON.stringify(id(1))}`);await click(`.history-grid a[href="${path(1)}"]`);await wait('__manage.releaseRead');
-    await click('.sidebar-link[href="/history"]');await wait("document.querySelector('.history-grid')");
+    await click('.book-tabs a[href="/history"]');await wait("document.querySelector('.history-grid')");
     await click(`.history-grid a[href="${path(2)}"]`);await wait("document.querySelector('.entry-text')?.textContent.includes('Cà phê')");
     await evaluate('__manage.releaseRead()');await pause();
     assert.match(await evaluate("document.querySelector('.entry-text').textContent"),/Cà phê/);
@@ -279,7 +280,7 @@ test('saved journal editing and History work through the real application', { sk
     await fill('#journal-content','😀'.repeat(5001));await save();assert.equal((await mutations()).length,0);assert.equal(await evaluate("[...document.querySelector('#journal-content').value].length"),5001);
     await fill('#journal-content','A valid correction.');await evaluate("__manage.patchMode='hold';document.querySelector('.journal-editor').requestSubmit();document.querySelector('.journal-editor').requestSubmit()");
     await wait('__manage.releasePatch');assert.equal((await mutations()).length,1);
-    const before=dialogs.length;await click('.sidebar-link[href="/history"]');assert.equal(dialogs.length,before);assert.equal(await evaluate('location.pathname'),path(1));
+    const before=dialogs.length;await click('.book-tabs a[href="/history"]');assert.equal(dialogs.length,before);assert.equal(await evaluate('location.pathname'),path(1));
     await evaluate("__manage.patchMode='success';__manage.releasePatch()");await wait("document.querySelector('.entry-paper')");
     assert.equal((await mutations()).length,1);
   });
@@ -344,14 +345,12 @@ test('saved journal editing and History work through the real application', { sk
     await fresh();await navigate('/history','.history-grid');assert.deepEqual(await cardIds(),[id(3),id(2),id(1)]);
     assert.equal(await evaluate("document.querySelectorAll('.history-month').length"),2);
     assert.ok(await evaluate("__manage.requests.filter(row=>row.path==='/api/entries').every(row=>row.query.includes('sort=newest'))"));
-    assert.equal(await evaluate("document.querySelector('select[aria-label=\"Sort by journal date\"]')"),null);
-    assert.equal(await evaluate("document.querySelector('.history-filter-toggle').getAttribute('aria-expanded')"),'false');
-    await click('.history-filter-toggle');await wait("document.querySelector('#history-filter-menu')");
+    assert.equal(await evaluate("document.querySelector('.history-filters select[aria-label=\"Sort by journal date\"]').getClientRects().length>0"),true);
     await select('select[aria-label="Sort by journal date"]','oldest');await wait("new URLSearchParams(location.search).get('sort')==='oldest'");await wait(`document.querySelector('.history-grid .journal-card')?.getAttribute('href')===${JSON.stringify(path(1))}`);
     assert.deepEqual(await cardIds(),[id(1),id(2),id(3)]);
     await date('input[aria-label="From journal date"]','2026-12-01');await date('input[aria-label="To journal date"]','2026-12-01');await wait("document.querySelectorAll('.history-grid .journal-card').length===2");
     await select('select[aria-label="Show entries"]','ai');await wait("document.querySelectorAll('.history-grid .journal-card').length===1");assert.deepEqual(await cardIds(),[id(2)]);
-    assert.match(await evaluate("document.querySelector('.history-filter-count').textContent"),/4 active/);
+    assert.equal(await evaluate("document.querySelectorAll('.history-active-filters [aria-label^=Clear]').length"),4);
     assert.equal(await evaluate("document.querySelector('.history-recent')"),null);
     await button('Clear filters');await wait("document.querySelectorAll('.history-grid .journal-card').length===3");assert.equal(await evaluate('location.search'),'');
   });
@@ -424,7 +423,7 @@ test('saved journal editing and History work through the real application', { sk
 
   await context.test('edits, moved dates, recent cards and deletion are synchronized on subsequent reads',async()=>{
     await fresh();await edit();await fill('#journal-content','Moved journal. Updated content.');await date('#journal-date','2026-12-05');await save();await wait("document.querySelector('.entry-paper')");
-    await click('.sidebar-link[href="/history"]');await wait("document.querySelector('.history-grid')");
+    await click('.book-tabs a[href="/history"]');await wait("document.querySelector('.history-grid')");
     assert.equal((await cardIds())[0],id(1));assert.match(await evaluate("document.querySelector('.history-recent').textContent"),/Moved journal/);
     await navigate('/dashboard?month=2026-12&date=2026-12-05','.calendar');await wait(`document.querySelector('a[href="${path(1)}"]')`);
     await navigate(path(1));await button('Delete');await button('Delete entry');await wait("location.pathname==='/history'&&document.querySelector('.history-grid')");

@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../auth/Auth.jsx';
-import PageHeader from '../components/layout/PageHeader.jsx';
+import Spread from '../components/layout/Spread.jsx';
 import { Skeleton, StatePanel } from '../components/ui/StatePanel.jsx';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
 import WeekPixels from '../features/pixelMemories/PixelMemories.jsx';
 import { chatApi } from '../features/reflection-chat/chatApi.js';
-import SavedReflection from '../features/reflection/SavedReflection.jsx';
+import { ReflectionQuestions, ReflectionSummary, useSavedReflection } from '../features/reflection/SavedReflection.jsx';
 import { addDays, entriesByDay, parseDateKey, startOfWeek, toDateKey, weekLabel } from '../features/reflection/week.js';
 import { useLocalDay } from '../lib/useLocalDay.js';
 
@@ -92,18 +92,26 @@ export default function ReflectionPage() {
     content = <WeekPixels key={user.id} weekStart={weekKey} todayKey={todayKey} timezone={timezone} userId={user.id} />;
   }
 
+  return <WeekSpread key={`${user.id}:${weekKey}`} weekKey={weekKey} start={start} isCurrentWeek={isCurrentWeek} move={move}
+    content={content} ask={status === 'ready' && weekCount > 0 ? <AskAboutWeek label={weekLabel(start)} /> : null} />;
+}
+
+function WeekSpread({ weekKey, start, isCurrentWeek, move, content, ask }) {
+  const reflection = useSavedReflection(weekKey);
   return (
-    <main className="aj-page reflection-page">
-      <div className="aj-inner">
-        <PageHeader />
+    <Spread className="reflection-page" leftRun={['Weekly review', weekLabel(start)]} rightRun={['Questions for you']}
+      left={<>
         <header className="aj-title reflection-title">
-          <h1>Weekly recap</h1>
+          <h1 className="visually-hidden">Weekly recap</h1>
           <WeekPicker start={start} isCurrentWeek={isCurrentWeek} onMove={move} />
         </header>
+        <ReflectionSummary model={reflection} />
         {content}
-        <SavedReflection key={`${user.id}:${weekKey}`} periodStart={weekKey} />
-        {status === 'ready' && weekCount > 0 && <AskAboutWeek label={weekLabel(start)} />}
-      </div>
-    </main>
+      </>}
+      right={<div className="bk-fill reflection-right">
+        <ReflectionQuestions model={reflection} />
+        {!reflection.loading && !reflection.data?.questions?.length && <p className="bk-empty reflection-questions-empty">Generate a reflection to get questions about this week.</p>}
+        {ask && <div className="reflection-ask"><h2 className="bk-lab">Discuss this week</h2>{ask}</div>}
+      </div>} />
   );
 }

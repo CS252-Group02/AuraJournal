@@ -13,6 +13,5 @@ export default function RecordingDraftRecovery({ userId }) {
         Resume draft {index + 1} · {draft.unavailable ? 'stored draft unavailable' : draft.journalDate || 'date not set'}
       </JournalLink>
     </li>)}</ul>
-    {recovery.drafts.length > 0 && <p>Text only. Audio is no longer available after leaving the recording.</p>}
   </section>;
 }

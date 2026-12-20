@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import AccountMenu from '../../components/layout/AccountMenu.jsx';
+import { runDate } from '../journal/runDate.js';
+import RecordMethod from './RecordMethod.jsx';
 import JournalEditor from '../journal/JournalEditor.jsx';
 import { useJournalEditor } from '../journal/useJournalEditor.js';
 import AudioPlayback from './AudioPlayback.jsx';
 import { journalReturn, resolveJournalOrigin } from '../journal/journalNavigation.js';
 
-export default function RecordedJournalReview({ model, userId, draftId, recovered, onReset, openSidebar, sidebarOpen }) {
+export default function RecordedJournalReview({ model, userId, draftId, recovered, onReset }) {
   const location = useLocation();
   const back = resolveJournalOrigin(location.state?.journalOrigin, userId)
     ? journalReturn(location.state, userId) : { to: '/', state: null, label: 'Back to Today' };
@@ -33,20 +34,15 @@ export default function RecordedJournalReview({ model, userId, draftId, recovere
     if (model.capture.blob && !window.confirm('Keep your journal text and start another recording? This audio will be lost.')) return;
     onReset();
   }
-  return <main ref={page} className="aj-page journal-editor-page record-review-page" data-record-phase={model.phase} data-save-state={save.status}>
-    <div className="aj-inner">
-      <div className="record-review-header">
-        <button className="aj-btn aj-btn-quiet record-sidebar-toggle" type="button" aria-label="Open sidebar"
-          onClick={openSidebar} disabled={!openSidebar} aria-expanded={sidebarOpen} aria-controls="app-navigation-drawer">☰</button>
-        <AccountMenu />
-      </div>
-      <Link className="aj-back" to={back.to} state={back.state}>← {back.label}</Link>
-      <header className="aj-title"><h1>Review your journal</h1></header>
+  const aside = <>
+      <Link className="aj-back record-back" to={back.to} state={back.state}>← {back.label}</Link>
+      <h1 className="visually-hidden">Review your journal</h1>
+      <RecordMethod />
       <section className="record-review-tools" aria-label="Recording review tools">
         {!recovered && <p className="journal-editor-note">Recorded duration {String(Math.floor(model.elapsedSeconds / 60)).padStart(2, '0')}:{String(model.elapsedSeconds % 60).padStart(2, '0')}</p>}
         {recovered && <p className="journal-editor-note" role="status">{draft.recovery === 'restored'
-          ? 'Recovered journal text. The original audio and transcript comparisons were kept only in memory and are no longer available.'
-          : 'This recording draft could not be recovered. The original audio and transcript comparisons are no longer available.'}</p>}
+          ? 'Recovered text. The audio is no longer available.'
+          : 'This recording draft could not be recovered.'}</p>}
         {model.capture.url && <AudioPlayback key={model.capture.url} url={model.capture.url} />}
         {model.error && <p className="aj-error" role="alert">{model.error}</p>}
         {model.warning && <p role="status">{model.warning}</p>}
@@ -74,12 +70,14 @@ export default function RecordedJournalReview({ model, userId, draftId, recovere
         <button className="aj-btn aj-btn-quiet" type="button" disabled={busy || uncertain} onClick={keepAndReset}>Keep draft and record another</button>
         {keepError && <p className="aj-error" role="alert">{keepError}</p>}
       </section>
-      <JournalEditor value={draft.draft} onChange={change} onSubmit={save.submit} onDiscard={discard}
+    </>;
+  return <main ref={page} className="spread-host journal-editor-page record-review-page" data-record-phase={model.phase} data-save-state={save.status}>
+      <JournalEditor aside={aside} leftRun={[save.reviewed ? 'Review' : 'Recorded page', save.reviewed ? 'Before saving' : runDate()]}
+        rightRun={[save.reviewed ? 'Preview' : 'Transcript']} value={draft.draft} onChange={change} onSubmit={save.submit} onDiscard={discard}
         automaticTitle={!save.reviewed} automaticCategory={!save.reviewed} progressMessage={save.progressMessage}
         reviewReady={save.reviewed} reviewNotice={save.reviewNotice} submitLabel={save.reviewed ? 'Save journal' : 'Review journal'}
         status={save.status === 'idle' && draft.hasWork ? 'dirty' : save.status} errors={save.errors} message={message}
         storageStatus={draft.storageStatus} recovery={draft.recovery} onAcknowledgeUncertain={save.acknowledgeUncertain}
         saveDisabled={transcribing} discardLabel={recovered ? 'Discard draft' : 'Discard recording and draft'} />
-    </div>
   </main>;
 }

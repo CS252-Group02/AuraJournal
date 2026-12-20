@@ -76,8 +76,8 @@ export default function TranscriptView({ model }) {
               {phase === 'recording' && model.transcriptionActive ? 'Listening for your words…'
                 : phase === 'recording' ? model.uploadAfterStop
                   ? 'Recording…'
-                  : capabilities.uploadAvailable ? 'Live transcription stopped. Your audio is still recording; stop to review and choose whether to transcribe it.'
-                  : 'Live transcription is unavailable. Your audio is still recording; stop to review and write your journal.'
+                  : capabilities.uploadAvailable ? 'Live transcript stopped. Still recording.'
+                  : 'No live transcript. Still recording.'
                   : phase === 'finalizing' ? 'Finishing…'
                     : ''}
             </p>}

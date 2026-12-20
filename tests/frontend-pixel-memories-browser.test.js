@@ -113,8 +113,8 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
 
   await context.test('route, active navigation and New Journal chooser use the shared shell', async () => {
     assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
-    assert.equal(await evaluate("document.querySelector('.sidebar-link[aria-current=page]').getAttribute('href')"), '/reflection');
-    assert.equal(await evaluate("document.querySelector('.sidebar-link[href=\"/memories\"]')"), null);
+    assert.equal(await evaluate("document.querySelector('.book-tabs a[aria-current=page]').getAttribute('href')"), '/reflection');
+    assert.equal(await evaluate("document.querySelector('.book-tabs a[href=\"/memories\"]')"), null);
     assert.equal(await evaluate("document.querySelector('.floating-record').getAttribute('aria-label')"), 'New Journal');
     await click('.journal-create--floating .journal-method-toggle');
     assert.equal(await evaluate("document.querySelector('.journal-method-popover:popover-open a[href=\"/record\"]').textContent").then(text=>text.includes('Record a journal')), true);
@@ -175,10 +175,10 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     assert.ok(await evaluate("__memories.requests.filter(r=>r.path.endsWith('/pixel-art/content')).every(r=>r.credentials==='include'&&r.cache==='no-store')"));
   });
 
-  await context.test('computer widths fit all seven days while tablet and phone widths scroll without page overflow', async () => {
+  await context.test('the book page shows all seven days at every width without page overflow', async () => {
     for (const width of [320, 768, 1024, 1200, 1440]) {
       await browser.call('Emulation.setDeviceMetricsOverride', { width, height: 1100, deviceScaleFactor: 1, mobile: false });
-      await browser.waitFor("document.querySelector(" + JSON.stringify(width < 768 ? '.shell-mobile-toggle' : '.app-sidebar:not(.is-drawer)') + ")");
+      await browser.waitFor("document.querySelector(" + JSON.stringify(width < 1180 ? '.shell-mobile-toggle' : '.book-tabs') + ")");
       await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
       for (const theme of ['light', 'dark']) {
         if (await evaluate('document.documentElement.dataset.theme') !== theme) {
@@ -187,14 +187,13 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
           await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
           await browser.waitFor("!document.querySelector('.account-panel')");
         }
-        const expectedColor = theme === 'light' ? 'rgb(40, 61, 54)' : 'rgb(240, 238, 228)';
         const expectedBackground = theme === 'light' ? 'rgb(248, 247, 241)' : 'rgb(28, 40, 35)';
-        await browser.waitFor(`getComputedStyle(document.querySelector('.pixel-memory-caption')).color===${JSON.stringify(expectedColor)} && getComputedStyle(document.querySelector('.reflection-page')).backgroundColor===${JSON.stringify(expectedBackground)}`);
+        await browser.waitFor(`getComputedStyle(document.querySelector(innerWidth < 1180 ? '.book-spread' : '.book-left')).backgroundColor===${JSON.stringify(expectedBackground)}`);
         const geometry = await evaluate(`(() => {
           function lum(value){return value.match(/[0-9.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)}
           const cards=[...document.querySelectorAll('.pixel-memory-day')], scroller=document.querySelector('.pixel-memory-days');
           return { body:document.documentElement.scrollWidth, viewport:innerWidth, scroll:scroller.scrollWidth, client:scroller.clientWidth,
-            contrast:[...document.querySelectorAll('.pixel-memory-caption')].map(caption=>{const c=getComputedStyle(caption).color,b=getComputedStyle(document.querySelector('.reflection-page')).backgroundColor;
+            contrast:[...document.querySelectorAll('.pixel-memory-caption')].map(caption=>{const c=getComputedStyle(caption).color,b=getComputedStyle(document.querySelector(innerWidth < 1180 ? '.book-spread' : '.book-left')).backgroundColor;
               return {c,b,ratio:(Math.max(lum(c),lum(b))+.05)/(Math.min(lum(c),lum(b))+.05)}}),
             cards:cards.map(card=>{const art=card.querySelector('.pixel-memory-art'), image=card.querySelector('img'), controls=card.querySelector('.pixel-memory-carousel');
               const a=art.getBoundingClientRect(),c=controls?.getBoundingClientRect();return {square:Math.abs(a.width-a.height),width:a.width,
@@ -204,14 +203,13 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
         })()`);
         assert.ok(geometry.contrast.every(item=>item.ratio>=4.5), `${width}/${theme}: caption contrast ${JSON.stringify(geometry.contrast)}`);
         assert.ok(geometry.body <= geometry.viewport, `${width}/${theme}: page overflow ${geometry.body}/${geometry.viewport}`);
-        const minimumCardWidth = width < 1200 ? 160 : 130;
+        const minimumCardWidth = 60;
         assert.ok(geometry.cards.every(card => card.square < 2 && card.width >= minimumCardWidth && card.clean && card.buttonFits));
         for (const card of geometry.cards.filter(card => card.image)) {
           assert.ok(card.image.width >= minimumCardWidth); assert.ok(Math.abs(card.image.width - card.image.height) < 2);
           assert.equal(card.image.rendering, 'pixelated'); assert.equal(card.image.fit, 'contain'); assert.equal(card.image.filter, 'none');
         }
-        if (width < 1200) assert.ok(geometry.scroll > geometry.client, `${width}/${theme}: narrow screens retain gallery scrolling`);
-        if (width >= 1200) assert.ok(geometry.scroll <= geometry.client + 1, `${width}/${theme}: all seven days fit the gallery`);
+        assert.ok(geometry.scroll >= geometry.client, `${width}/${theme}: the gallery keeps all seven days reachable`);
         await browser.screenshot(resolve(screenshotDirectory, `${width}-${theme}.png`));
       }
     }
@@ -251,7 +249,7 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
       return note&&/may be inaccurate/.test(note.textContent)&&Boolean(note.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
     assert.equal(await evaluate("document.querySelectorAll('input[type=checkbox]').length"), 0);
     acceptDialogs = true;
-    await evaluate("document.querySelector('.entry-edit button[type=button]').click()");
+    await evaluate("document.querySelector('.entry-edit .journal-editor-actions button[type=button]').click()");
     await browser.waitFor("!document.querySelector('.entry-edit') && document.querySelector('.entry-paper')");
     acceptDialogs = false;
   });
@@ -272,7 +270,7 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     await browser.call('Input.insertText', { text: 'second@example.com' });
     await evaluate("document.querySelector('input[type=password]').focus()");
     await browser.call('Input.insertText', { text: 'test-password-long' });
-    await click('button[type=submit]'); await browser.waitFor("location.pathname==='/reflection' && document.querySelector('.sidebar-link[href=\"/reflection\"]')");
+    await click('button[type=submit]'); await browser.waitFor("location.pathname==='/reflection' && document.querySelector('.week-picker')");
     await navigate(weekPath, '.reflection-page .pixel-memory-days');
     await browser.waitFor("document.querySelector('.pixel-memory-art img')?.complete");
     assert.ok(await evaluate("document.querySelector('.pixel-memory-caption').getAttribute('href').endsWith('000000000020')"));

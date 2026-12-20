@@ -62,21 +62,12 @@ test('Dashboard works for populated and empty accounts, narrow screens and every
       const tiles = [...grid.children];
       const outer = getComputedStyle(document.querySelector('.dashboard-activity'));
       return { count: tiles.length, columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
-        outerFrame: parseFloat(outer.borderTopWidth) > 0,
-        centered: tiles.every(tile => {
-          const style = getComputedStyle(tile);
-          return style.alignContent === 'center' && style.justifyItems === 'center' && style.textAlign === 'center'
-            && parseFloat(style.borderTopWidth) === 0 && style.backgroundColor === 'rgba(0, 0, 0, 0)';
-        }) };
+        ruled: parseFloat(getComputedStyle(grid).borderTopWidth) > 0 && parseFloat(outer.borderTopWidth) === 0,
+        plain: tiles.every(tile => parseFloat(getComputedStyle(tile).borderTopWidth) === 0 && getComputedStyle(tile).backgroundColor === 'rgba(0, 0, 0, 0)') };
     })()`);
-    assert.deepEqual(activityLayout, { count: 4, columns: 2, outerFrame: true, centered: true });
-    const activityAlignment = await evaluate(`(() => {
-      const calendar = document.querySelector('.calendar').getBoundingClientRect();
-      const activity = document.querySelector('.dashboard-activity').getBoundingClientRect();
-      return { calendarBottom: calendar.bottom, activityBottom: activity.bottom };
-    })()`);
-    assert.ok(Math.abs(activityAlignment.calendarBottom - activityAlignment.activityBottom) < 1,
-      `activity ends at ${activityAlignment.activityBottom}px; calendar ends at ${activityAlignment.calendarBottom}px`);
+    assert.deepEqual(activityLayout, { count: 4, columns: 4, ruled: true, plain: true });
+    assert.ok(await evaluate('Boolean(document.querySelector(".book-left .calendar") && document.querySelector(".book-right .dashboard-activity"))'),
+      'the calendar fills the left page and activity sits on the right page');
     for (const kept of ['Longest streak', 'This week', '4+ entries']) assert.ok(body.includes(kept), kept);
     assert.equal(await evaluate('document.querySelector(".dashboard-title button")'), null);
     for (const removed of ['Recent memories', 'Your journal companion', 'No current streak', 'Nothing dated today', 'dated today', 'fewer than last week']) assert.ok(!body.includes(removed), removed);
@@ -95,7 +86,7 @@ test('Dashboard works for populated and empty accounts, narrow screens and every
 
   await context.test('Journey fetches fresh entries on route entry and browser reload', async () => {
     const beforeNavigation = await evaluate('__dash.requests.filter(request => request.path === "/api/entries" && request.method === "GET").length');
-    await click('.sidebar-link[aria-label="Journey"]');
+    await click('.book-tabs a[aria-label="Journey"]');
     await wait('location.pathname === "/dashboard" && document.querySelector(".dashboard-page")');
     await wait(`__dash.requests.filter(request => request.path === "/api/entries" && request.method === "GET").length > ${beforeNavigation}`);
 
@@ -155,15 +146,10 @@ test('Dashboard works for populated and empty accounts, narrow screens and every
           .filter(element => { const box = element.getBoundingClientRect(); return box.width && (box.left < -1 || box.right > width + 1); })
           .map(element => element.className || element.tagName);
         const grid = document.querySelector('.dashboard-activity dl'), tiles = [...grid.children];
-        const centered = tiles.length === 4 && tiles.every(tile => {
-          const style = getComputedStyle(tile);
-          return style.alignContent === 'center' && style.justifyItems === 'center' && style.textAlign === 'center'
-            && parseFloat(style.borderTopWidth) === 0 && style.backgroundColor === 'rgba(0, 0, 0, 0)';
-        });
         return { scroll: document.documentElement.scrollWidth - width, overflow: overflow.slice(0, 5),
-          columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length, count: tiles.length, centered };
+          columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length, count: tiles.length };
       })()`);
-      assert.deepEqual(layout, { scroll: 0, overflow: [], columns: 2, count: 4, centered: true });
+      assert.deepEqual(layout, { scroll: 0, overflow: [], columns: 2, count: 4 });
       const day = await dayKey(2);
       await navigate(`/dashboard?month=${day.slice(0, 7)}`);
       await click(`button.calendar-day[data-date="${day}"]`);
@@ -172,54 +158,32 @@ test('Dashboard works for populated and empty accounts, narrow screens and every
     } finally { await desktop(); }
   });
 
-  await context.test('short laptop layouts center Journey, align streaks, and avoid floating controls', async () => {
+  await context.test('short laptop layouts keep Journey on its two pages and avoid floating controls', async () => {
     try {
       for (const [width, height] of [[1280, 720], [1366, 768]]) {
         await browser.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
         await navigate('/dashboard');
         const layout = await evaluate(`(() => {
-          const page = document.querySelector('.dashboard-page');
-          const pageRect = page.getBoundingClientRect();
-          const pageStyle = getComputedStyle(page);
-          const inner = document.querySelector('.dashboard-page .aj-inner').getBoundingClientRect();
-          const rail = document.querySelector('.app-sidebar').getBoundingClientRect();
+          const run = document.querySelector('.book-left .book-run').getBoundingClientRect();
           const card = document.querySelector('.dashboard-activity').getBoundingClientRect();
           const calendar = document.querySelector('.calendar').getBoundingClientRect();
+          const left = document.querySelector('.book-left').getBoundingClientRect();
           const action = document.querySelector('.journal-create--floating').getBoundingClientRect();
           return {
             width: document.documentElement.clientWidth,
             scrollWidth: document.documentElement.scrollWidth,
-            titleTop: document.querySelector('.dashboard-title').getBoundingClientRect().top,
-            railTop: rail.top,
-            innerWidth: inner.width,
-            leftSlack: inner.left - pageRect.left - parseFloat(pageStyle.paddingLeft),
-            rightSlack: pageRect.right - parseFloat(pageStyle.paddingRight) - inner.right,
-            columns: getComputedStyle(document.querySelector('.dashboard-primary')).gridTemplateColumns.split(' ').length,
-            dayHeight: document.querySelector('.calendar-day').getBoundingClientRect().height,
             calendarTop: calendar.top,
-            calendarBottom: calendar.bottom,
-            calendarHeight: calendar.height,
-            activityTop: card.top,
-            activityBottom: card.bottom,
-            floatingTop: action.top,
+            runBottom: run.bottom,
+            calendarInLeft: calendar.left >= left.left && calendar.right <= left.right,
             floatingOverlap: Math.min(card.right, action.right) > Math.max(card.left, action.left)
               && Math.min(card.bottom, action.bottom) > Math.max(card.top, action.top)
           };
         })()`);
         await browser.screenshot(`${screenshots}/dashboard-laptop-${width}.png`);
         assert.equal(layout.scrollWidth, layout.width, `${width}x${height} has no horizontal overflow`);
-        assert.ok(Math.abs(layout.titleTop - layout.railTop) < 1,
-          `${width}x${height} title starts at ${layout.titleTop}px; rail starts at ${layout.railTop}px`);
-        assert.equal(layout.innerWidth, 1120);
-        assert.ok(Math.abs(layout.leftSlack - layout.rightSlack) < 1,
-          `${width}x${height} content is centered in its page: ${layout.leftSlack}px / ${layout.rightSlack}px`);
-        assert.equal(layout.columns, 2);
-        assert.equal(layout.dayHeight, 44);
-        assert.ok(Math.abs(layout.calendarBottom - layout.activityBottom) < 1,
-          `${width}x${height} streak card and calendar bottoms align`);
-        assert.ok(layout.calendarBottom <= layout.floatingTop - 4,
-          `${width}x${height} calendar ${layout.calendarTop}-${layout.calendarBottom} (${layout.calendarHeight}px), `
-          + `activity ${layout.activityTop}-${layout.activityBottom}px, controls start at ${layout.floatingTop}px`);
+        assert.ok(layout.calendarTop >= layout.runBottom,
+          `${width}x${height} calendar starts at ${layout.calendarTop}px; book page header ends at ${layout.runBottom}px`);
+        assert.ok(layout.calendarInLeft, `${width}x${height} calendar stays on the left page`);
         assert.equal(layout.floatingOverlap, false);
       }
     } finally { await desktop(); }

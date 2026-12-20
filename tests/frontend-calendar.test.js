@@ -218,7 +218,7 @@ test('selected day shows exact entry links, empty feedback and bounded initial c
   const { SelectedDayEntries } = await components;
   const rows = Array.from({ length: 25 }, (_, i) => entry(`day-${i}`, 2026, 10, 2));
   const html = render(SelectedDayEntries, { dateKey: '2026-10-02', entries: rows });
-  assert.equal((html.match(/class="journal-card /g) || []).length, 20);
+  assert.equal((html.match(/class="bk-row journal-card"/g) || []).length, 20);
   assert.match(html, /href="\/journal\/day-0"/);
   assert.match(html, /href="\/journal\/day-19"/);
   assert.match(html, /25 journals/);

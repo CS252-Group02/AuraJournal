@@ -54,7 +54,7 @@ test('Home activity uses existing distinct-day streak rules, including yesterday
 
 async function loadComponents() {
   const result = await build({
-    stdin: { contents: 'export { default as Home } from "./pages/JournalPage.jsx"; export { default as Preview } from "./features/calendar/CalendarPreview.jsx";',
+    stdin: { contents: 'export { default as Home } from "./pages/JournalPage.jsx";',
       resolveDir: fileURLToPath(new URL('../src/frontend/src/', import.meta.url)), loader: 'jsx' },
     bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
     plugins: [{ name: 'home-context', setup(builder) {
@@ -68,7 +68,7 @@ async function loadComponents() {
         contents: 'export const useLocalDay = () => ({todayKey: "2026-11-16", timezone: "Asia/Ho_Chi_Minh"});', loader: 'js',
       }));
       builder.onLoad({ filter: /[\\/]lib[\\/]api\.js$/ }, () => ({
-        contents: 'export const api = () => { throw new Error("No requests during render"); }; export const getAuthEpoch = () => 0; export const subscribeAuthChanges = () => () => {};', loader: 'js',
+        contents: 'export const api = () => { throw new Error("No requests during render"); }; export const apiPng = api; export const getAuthEpoch = () => 0; export const subscribeAuthChanges = () => () => {};', loader: 'js',
       }));
     } }],
   });
@@ -83,45 +83,18 @@ function setup(entries = [], status = 'ready', error = '') {
   globalThis.__homeEntries = { entries, status, error, reload() {}, setEntries() {} };
 }
 
-test('calendar preview has real counts, today, and direct/single versus Dashboard/multiple links', async () => {
-  const { Preview } = await components;
-  const index = groupEntriesByDay([entry('single', 16), entry('a', 15), entry('b', 15)]);
-  const html = render(Preview, { todayKey: '2026-11-16', byDay: index.byDay, status: 'ready' });
-  assert.match(html, /November 2026/);
-  assert.match(html, /aria-current="date"/);
-  assert.match(html, /href="\/journal\/single"/);
-  assert.match(html, /href="\/dashboard\?month=2026-11&amp;date=2026-11-15"/);
-  assert.match(html, /November 15, 2026, 2 journals/);
-  assert.equal((html.match(/home-calendar-day/g) || []).length, 30);
-  assert.equal((html.match(/class="home-activity-dot"/g) || []).length, 2);
-  assert.doesNotMatch(html, /role="grid"|Heatmap|Previous month|mood unavailable/);
-});
-
-test('preview does not expose stale activity or entry links during loading and errors', async () => {
-  const { Preview } = await components;
-  for (const status of ['loading', 'error']) {
-    const html = render(Preview, { todayKey: '2026-11-16', byDay: groupEntriesByDay([entry('private', 16)]).byDay, status });
-    assert.match(html, /activity unavailable/);
-    assert.match(html, /aria-current="date"/);
-    assert.doesNotMatch(html, /href="\/journal\/|has-entries/);
-  }
-});
-
-test('Home welcomes the real account, links to existing routes, and shows three API-ordered journals', async () => {
+test('Home welcomes the real account, links to existing routes, and lists today’s journals', async () => {
   const { Home } = await components;
   setup([entry('newest', 16), entry('second', 15), entry('third', 14), entry('fourth', 13)]);
   const html = render(Home);
-  for (const route of ['/record', '/dashboard', '/history', '/journal/newest', '/journal/second', '/journal/third']) {
+  for (const route of ['/record', '/history', '/journal/new', '/journal/newest']) {
     assert.ok(html.includes(`href="${route}"`), route);
   }
-  assert.doesNotMatch(html.slice(html.indexOf('class="home-recent"'), html.indexOf('class="home-calendar"')), /href="\/journal\/fourth"/);
+  assert.match(html, /Earlier today/);
+  assert.doesNotMatch(html, /href="\/journal\/second"/);
   assert.match(html, /journal@example.test/);
-  assert.match(html, /Your account/);
   assert.match(html, /class="account-trigger"[^>]*aria-label="Your account"/);
-  assert.match(html, /4-day streak/);
-  assert.match(html, /aria-label="New Journal"/);
-  assert.match(html, /href="\/journal\/new"/);
-  assert.match(html, /aria-haspopup="dialog" aria-expanded="false"/);
+  assert.match(html, /Streak<\/dt><dd class="big">4 <small>days/);
   assert.match(html, /dateTime="2026-11-16"|datetime="2026-11-16"/);
   assert.doesNotMatch(html, /Delete entry|Edit entry|<textarea|<audio|Settings|Music Player/);
 });
@@ -132,7 +105,7 @@ test('empty Home encourages a first entry without invented activity or streaks',
   const html = render(Home);
   assert.match(html, /No journals yet/);
   assert.match(html, /Your story starts here/);
-  assert.doesNotMatch(html, /class="home-calendar"|class="home-recent"/);
+  assert.doesNotMatch(html, /class="bk-rows"|home-stats/);
   assert.doesNotMatch(html, /-day streak|has-entries/);
 });
 

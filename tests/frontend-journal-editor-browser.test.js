@@ -89,8 +89,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
   const posts = () => evaluate("__editor.requests.filter(r=>r.path==='/api/entries'&&r.method==='POST').length");
   const discard = async () => { accept = true; await click('.journal-editor-actions button[type=button]'); await wait("location.pathname==='/'"); accept = false; };
   const start = async () => {
-    await click('.home-start .journal-method-toggle'); await wait("document.querySelector('.journal-method-popover:popover-open')");
-    await click('.journal-method-popover:popover-open a[href="/journal/new"]'); await wait("document.querySelector('.journal-editor')");
+    await click('.home-start a[href="/journal/new"]'); await wait("document.querySelector('.journal-editor')");
   };
 
   await context.test('written review shows editable suggestions and survives refresh without saving or regenerating', async () => {
@@ -133,19 +132,20 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
   });
 
   await context.test('Today and floating creation controls offer both methods and honor the saved preference', async () => {
-    await navigate('/', '.home-page'); await click('.home-start .journal-method-toggle');
-    assert.equal(await evaluate("document.querySelector('.journal-method-popover:popover-open a').getAttribute('href')"), '/record');
-    await click('.journal-method-popover:popover-open a[href="/journal/new"]');
+    await navigate('/', '.home-page');
+    assert.equal(await evaluate("document.querySelector('.home-start a').getAttribute('href')"), '/journal/new');
+    assert.ok(await evaluate("Boolean(document.querySelector('.home-start a[href=\"/record\"]'))"));
+    await click('.home-start a[href="/journal/new"]');
     await wait("document.querySelector('#journal-content')");
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), '');
     assert.equal(await evaluate("!document.querySelector('#journal-title').readOnly && !document.querySelector('#journal-category').disabled"), true);
-    assert.equal(await evaluate("document.querySelector('[aria-current=page]').getAttribute('aria-label')"), 'New Journal');
+    assert.equal(await evaluate("document.querySelector('.journal-editor-method [aria-current=page]').textContent"), 'Write');
     assert.equal(await evaluate("document.querySelector('.floating-record')"), null);
     await evaluate("localStorage.setItem('aurajournal-preferences',JSON.stringify({startWith:'writing'}))");
     await navigate('/history', '.history-page'); await click('.journal-create--floating .journal-method-toggle');
     assert.equal(await evaluate("document.querySelector('.journal-method-popover:popover-open a').getAttribute('href')"), '/journal/new');
     await click('.journal-method-popover:popover-open a[href="/record"]'); await wait("document.querySelector('.record-page')");
-    assert.equal(await evaluate("document.querySelector('.app-shell-record')!==null"), true);
+    assert.equal(await evaluate("document.querySelector('.book .record-page .record-trigger')!==null"), true);
     assert.equal(await evaluate("document.querySelector('.record-page').dataset.recordPhase"), 'ready');
   });
 
@@ -174,7 +174,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     assert.equal(await evaluate("__editor.requests.some(row=>row.path==='/api/ai/suggest-title')"), false);
     assert.match(await evaluate("document.querySelector('.entry-about').textContent"), /Personal/);
     assert.equal(await evaluate("Object.keys(sessionStorage).filter(key=>key.startsWith('aurajournal:journal-draft:')).length"), 0);
-    await click('.sidebar-link[href="/history"]'); await wait("document.querySelector('.history-grid')");
+    await click('.book-tabs a[href="/history"]'); await wait("document.querySelector('.history-grid')");
     assert.equal(await evaluate("document.querySelectorAll('.history-grid .journal-card').length"), 1);
     assert.equal(await evaluate("document.querySelector('.history-grid .journal-card h3').textContent"), 'A long journal');
   });
@@ -182,7 +182,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
   await context.test('link, account and browser Back protections cancel cleanly and allow recoverable departure', async () => {
     await navigate('/', '.home-page'); await start(); await fill('#journal-content', 'Keep my private writing.');
     const before = dialogs.length;
-    await click('.sidebar-link[href="/history"]');
+    await click('.book-tabs a[href="/history"]');
     assert.equal(dialogs.length, before + 1); assert.equal(await evaluate('location.pathname'), '/journal/new');
     await evaluate('history.back();new Promise(resolve=>setTimeout(resolve,100))');
     await wait("location.pathname==='/journal/new'");
@@ -208,7 +208,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'A recoverable journal.');
     await evaluate("__editor.next='hold';document.querySelector('.journal-editor').requestSubmit();document.querySelector('.journal-editor').requestSubmit()");
     await wait('__editor.release'); assert.equal(await posts(), 2);
-    const before = dialogs.length; await click('.sidebar-link[href="/history"]'); await evaluate('history.back();new Promise(resolve=>setTimeout(resolve,100))');
+    const before = dialogs.length; await click('.book-tabs a[href="/history"]'); await evaluate('history.back();new Promise(resolve=>setTimeout(resolve,100))');
     await wait("location.pathname==='/journal/new'");
     assert.equal(dialogs.length, before);
     await evaluate('__editor.release()'); await wait("document.querySelector('.entry-paper')");
@@ -311,7 +311,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     });
     await navigate('/journal/new'); await fill('#journal-content', 'Still in memory.');
     assert.match(await evaluate("document.querySelector('.journal-editor').textContent"), /recovery cannot be guaranteed/);
-    const before = dialogs.length; await click('.sidebar-link[href="/history"]'); assert.equal(dialogs.length, before + 1);
+    const before = dialogs.length; await click('.book-tabs a[href="/history"]'); assert.equal(dialogs.length, before + 1);
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'Still in memory.');
     await browser.call('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   });
@@ -322,7 +322,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await navigate('/journal/new');
     await fill('#journal-content', 'Mình đọc sách ở thư viện sau giờ học.');
     await evaluate("const category=document.querySelector('#journal-category');category.value='study';category.dispatchEvent(new Event('change',{bubbles:true}));");
-    assert.equal(await evaluate("document.querySelector('#journal-title').placeholder"), 'Leave blank for an AI title');
+    assert.equal(await evaluate("document.querySelector('#journal-title').placeholder"), 'Title');
     assert.match(await evaluate("document.querySelector('#journal-title-hint').textContent"), /Groq/);
     await evaluate("__editor.titleMode='503'"); await submit();
     await wait("document.querySelector('.entry-paper')");

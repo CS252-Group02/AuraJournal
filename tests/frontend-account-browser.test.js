@@ -177,7 +177,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await browser.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 400, y: 400, button: 'left', clickCount: 1 });
     assert.equal(await evaluate("document.querySelector('.account-panel')"), null);
     await openMenu();
-    await evaluate("document.querySelector('.sidebar-link').focus()");
+    await evaluate("document.querySelector('.book-tabs a').focus()");
     assert.equal(await evaluate("document.querySelector('.account-panel')"), null);
   });
 
@@ -259,17 +259,16 @@ test('account menu, appearance, and existing guards work in a real browser', {
   });
 
   await context.test('dark surfaces, text, data cells, focus, stacking, and mobile placement remain readable', async () => {
-    await navigate('/dashboard', '.calendar');
+    await navigate('/dashboard', '.dashboard-activity dt');
     const contrast = await evaluate(`(() => {
       function rgb(s){return s.match(/[\\d.]+/g).slice(0,3).map(Number)}
       function luminance(c){return rgb(c).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)}
       function ratio(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
-      const page=getComputedStyle(document.querySelector('.dashboard-page'));
+      const page=getComputedStyle(document.querySelector('.book-left'));
       const cell=getComputedStyle(document.querySelector('.calendar-day'));
-      const surface=getComputedStyle(document.querySelector('.calendar'));
-      const muted=getComputedStyle(document.querySelector('.calendar-navigation p'));
-      const heading=getComputedStyle(document.querySelector('.dashboard-title h1'));
-      return {text:ratio(page.color,page.backgroundColor),muted:ratio(muted.color,surface.backgroundColor),data:ratio(cell.color,cell.backgroundColor),heading:ratio(heading.color,page.backgroundColor)};
+      const muted=getComputedStyle(document.querySelector('.dashboard-activity dt'));
+      const heading=getComputedStyle(document.querySelector('.calendar-heading h2'));
+      return {text:ratio(page.color,page.backgroundColor),muted:ratio(muted.color,page.backgroundColor),data:ratio(cell.color,page.backgroundColor),heading:ratio(heading.color,page.backgroundColor)};
     })()`);
     for (const [name, ratio] of Object.entries(contrast)) assert.ok(ratio >= 4.5, `${name}: ${ratio}`);
     await openMenu();
@@ -297,7 +296,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await browser.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   });
 
-  await context.test('Record keeps its fullscreen design, active-take confirmations, and save-time navigation block', async () => {
+  await context.test('Record sits in the book with active-take confirmations, and save-time navigation block', async () => {
     acceptDialogs = false;
     await navigate('/record', '.record-page');
     await click('.record-trigger');
@@ -307,8 +306,8 @@ test('account menu, appearance, and existing guards work in a real browser', {
     assert.equal(dialogs.length, start + 1);
     assert.equal(await evaluate("document.querySelector('.record-page').dataset.recordPhase"), 'recording');
     assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
-    await click('.record-sidebar-toggle');
-    await click('.is-drawer a[href="/history"]');
+    assert.equal(await evaluate("document.querySelector('.book .book-left .record-trigger')!==null"), true);
+    await click('.book-tabs a[href="/history"]');
     assert.equal(dialogs.length, start + 2);
     assert.equal(await evaluate('location.pathname'), '/record');
     await key('Escape');
@@ -318,13 +317,13 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await evaluate('__fixture.holdSave = true'); await click('.journal-editor button[type=submit]');
     await browser.waitFor('__fixture.releaseSave');
     assert.equal(await evaluate("document.querySelector('.journal-editor button[type=submit]').disabled"), true);
-    await click('.record-sidebar-toggle'); await click('.is-drawer a[href="/history"]');
+    await click('.book-tabs a[href="/history"]');
     assert.equal(dialogs.length, start + 2);
     assert.equal(await evaluate('location.pathname'), '/record');
     await key('Escape'); await evaluate('__fixture.releaseSave()');
     await browser.waitFor("document.querySelector('.entry-paper')");
     assert.match(await evaluate('location.pathname'), /^\/journal\//);
-    await click('.sidebar-link[href="/"]'); await browser.waitFor("document.querySelector('.home-page')");
+    await click('.book-tabs a[href="/"]'); await browser.waitFor("document.querySelector('.home-page')");
   });
 
   await context.test('Journal editor logout and links confirm once, respect cancellation, and block during save', async () => {
@@ -334,7 +333,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
     assert.equal(dialogs.length, start + 1);
     assert.equal(await logoutCalls(), 0);
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'An unsaved journal draft');
-    await key('Escape'); await click('.sidebar-link[href="/history"]');
+    await key('Escape'); await click('.book-tabs a[href="/history"]');
     assert.equal(dialogs.length, start + 2);
     assert.equal(await evaluate('location.pathname'), '/journal/new');
     await click('.journal-editor button[type="submit"]'); await browser.waitFor("document.querySelector('.journal-editor-review')");
@@ -364,7 +363,8 @@ test('account menu, appearance, and existing guards work in a real browser', {
     assert.equal(await theme(), 'light');
     await clickText('Dark');
     await browser.screenshot(`${screenshots}/register-dark.png`);
-    await click('.login-switch a'); await fill('#email', 'journal@example.test'); await fill('#password', 'a password for fixtures');
+    await click('.login-switch a'); await browser.waitFor("location.pathname === '/login' && !document.querySelector('#confirm')");
+    await fill('#email', 'journal@example.test'); await fill('#password', 'a password for fixtures');
     await click('.login-button'); await browser.waitFor("document.querySelector('.home-page')");
     assert.equal(await theme(), 'dark');
     await navigate('/journal/11111111-1111-4111-8111-111111111111', '.entry-paper');

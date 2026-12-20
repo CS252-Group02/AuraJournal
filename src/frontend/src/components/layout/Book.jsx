@@ -1,0 +1,43 @@
+import { Component, createRef } from 'react';
+import { Link } from 'react-router-dom';
+import { BOOK_TABS, bookSection, bookThickness, turnDirection } from './bookPages.js';
+import { capturePages, turnPage } from './pageTurn.js';
+import { BookContext } from './bookContext.js';
+
+export default class Book extends Component {
+  book = createRef();
+  host = createRef();
+  stop = null;
+
+  getSnapshotBeforeUpdate(previous) {
+    if (previous.turnKey === this.props.turnKey) return null;
+    return capturePages(this.book.current, turnDirection(previous.path, this.props.path));
+  }
+
+  componentDidUpdate(_previous, _state, snapshot) {
+    if (!snapshot) return;
+    queueMicrotask(() => {
+      this.stop?.();
+      this.stop = this.book.current && this.host.current ? turnPage(this.book.current, this.host.current, snapshot) : null;
+    });
+  }
+
+  componentWillUnmount() { this.stop?.(); }
+
+  render() {
+    const { path, active, menu, action, spread, children } = this.props, section = bookSection(path);
+    return <div className="book" ref={this.book} style={bookThickness(section.order)}>
+      <div className="book-cover" aria-hidden="true" />
+      <BookContext.Provider value={{ menu, spread }}>
+        <div className="book-spread">{children}</div>
+      </BookContext.Provider>
+      <div className="book-turn-host" ref={this.host} />
+      {action}
+      {spread && <nav className="book-tabs" aria-label="Book sections">{BOOK_TABS.map(tab => {
+        const current = active === (tab.name || tab.label);
+        return <Link key={tab.to} to={tab.to} aria-label={tab.name || tab.label} aria-current={current ? 'page' : undefined}
+          className={`tone-${tab.tone}${current ? ' is-current' : ''}`}>{tab.label}</Link>;
+      })}</nav>}
+    </div>;
+  }
+}

@@ -14,7 +14,6 @@ export function registerPopNavigationGuard(callback) {
 export function navigationMode(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';
   return {
-    record: path === '/record',
     // Today owns its prominent action. Editors, recording, chat and Settings
     // are focused workflows; saved detail can become an editor in place.
     floatingRecord: ['/dashboard', '/history', '/reflection', '/memories'].includes(path),

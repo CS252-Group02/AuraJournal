@@ -1,39 +1,29 @@
-/* The compact gutter changes only after an explicit desktop expansion. */
 html:has(.app-shell) { scrollbar-gutter: stable; scroll-padding-bottom: 110px; }
 .app-shell { min-height: 100svh; background: var(--aj-bg); color: var(--aj-ink); }
-.shell-content { min-width: 0; padding-left: 92px; }
-.navigation-expanded .shell-content { padding-left: 256px; }
+.shell-content { min-width: 0; }
 .shell-content:focus { outline: none; }
-.has-floating-record .shell-content { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
-.app-shell-record .shell-content { padding: 0; }
-.shell-skip { position: fixed; top: 12px; left: 100px; transform: translateY(-180%); z-index: 50; padding: 12px 18px; background: var(--aj-surface); color: var(--aj-ink); border-radius: 4px; }
+.shell-skip { position: fixed; top: 12px; left: 16px; transform: translateY(-180%); z-index: 50; padding: 12px 18px; background: var(--aj-surface); color: var(--aj-ink); border-radius: 4px; }
 .shell-skip:focus { transform: none; }
 .app-sidebar {
-  position: fixed; z-index: 30; left: 10px; top: max(24px, 6svh);
-  display: flex; flex-direction: column; width: 66px; height: min(88svh, calc(100svh - 48px));
-  padding: 20px 9px; border-radius: 6px; background: color-mix(in srgb, var(--aj-soft) 88%, transparent);
+  position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0;
+  padding: 20px 9px; background: color-mix(in srgb, var(--aj-soft) 88%, transparent);
   color: var(--aj-accent); font: 400 14px 'AuraJournal Record Inter', sans-serif;
-  transition: width 180ms ease-out, box-shadow 180ms ease-out;
 }
-.app-sidebar[data-expanded="true"] { width: 230px; box-shadow: 6px 10px 28px color-mix(in srgb, var(--aj-shadow) 7%, transparent); }
 .sidebar-brand { display: flex; align-items: center; gap: 18px; min-height: 44px; padding-left: 14px; white-space: nowrap; }
 .sidebar-brand > span:first-child { flex: 0 0 20px; font-size: 25px; }
 .sidebar-brand .sidebar-label { font-family: 'AuraJournal Record Cormorant', Georgia, serif; font-size: 24px; }
-.sidebar-label { overflow: hidden; width: 0; opacity: 0; white-space: nowrap; transition: opacity 140ms ease-out; pointer-events: none; }
-.app-sidebar[data-expanded="true"] .sidebar-label { width: auto; opacity: 1; }
+.sidebar-label { overflow: hidden; white-space: nowrap; pointer-events: none; }
 .app-sidebar nav { margin-top: 18px; overflow-y: auto; overflow-x: hidden; min-height: 0; }
 .app-sidebar nav, .app-sidebar li { min-width: 0; }
 .app-sidebar ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .sidebar-link { display: flex; align-items: center; gap: 20px; min-width: 0; overflow: hidden; height: 44px; padding: 0 12px; border-radius: 4px; text-decoration: none; color: var(--aj-accent); }
-.sidebar-link svg, .sidebar-pin svg { flex: 0 0 24px; }
+.sidebar-link svg { flex: 0 0 24px; }
 .sidebar-link .sidebar-label { color: var(--aj-ink); font-size: 14px; }
 .sidebar-link:hover { background: color-mix(in srgb, var(--aj-surface) 65%, transparent); }
 .sidebar-link.is-active { background: color-mix(in srgb, var(--aj-surface) 85%, transparent); color: var(--aj-accent-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aj-accent) 13%, transparent); }
 .app-sidebar .sidebar-secondary { margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--aj-accent) 12%, transparent); }
-.app-sidebar .sidebar-pin { margin-top: auto; min-width: 0; overflow: hidden; min-height: 44px; padding: 10px 12px; display: flex; align-items: center; gap: 20px; background: transparent; color: var(--aj-accent); font: inherit; border-radius: 4px; }
-.sidebar-pin[aria-pressed="true"] svg { transform: rotate(180deg); }
 .app-sidebar .sidebar-close { position: absolute; top: 16px; right: 10px; width: 44px; height: 44px; padding: 10px; background: transparent; color: var(--aj-accent); border-radius: 4px; }
-.sidebar-close:hover, .sidebar-pin:hover { background: color-mix(in srgb, var(--aj-surface) 65%, transparent); }
+.sidebar-close:hover { background: color-mix(in srgb, var(--aj-surface) 65%, transparent); }
 .sidebar-note { margin: auto 12px 6px; color: var(--aj-muted); font: 600 18px / 1.4 'AuraJournal Record Cormorant', Georgia, serif; }
 .shell-navigation-dialog {
   position: fixed; top: max(16px, env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px));
@@ -42,11 +32,10 @@ html:has(.app-shell) { scrollbar-gutter: stable; scroll-padding-bottom: 110px; }
   overflow-y: auto; background: var(--aj-bg); color: var(--aj-ink);
 }
 .shell-navigation-dialog::backdrop { background: color-mix(in srgb, var(--aj-shadow) 25%, transparent); }
-.app-sidebar.is-drawer { position: relative; left: auto; top: auto; width: 100%; height: 100%; min-height: 0; border-radius: 0; box-shadow: none; }
 .app-sidebar.is-drawer .sidebar-brand { padding-right: 40px; }
 .app-sidebar.is-drawer .sidebar-brand .sidebar-label { font-size: 22px; }
 .app-sidebar.is-drawer nav { margin-top: 18px; }
-.shell-mobile-toggle { position: absolute; z-index: 20; top: max(12px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); width: 44px; height: 44px; padding: 10px; background: var(--aj-soft); color: var(--aj-accent); border-radius: 4px; }
+.shell-mobile-toggle { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 10px; background: var(--aj-soft); color: var(--aj-accent); border-radius: 4px; }
 .journal-create--floating {
   position: fixed; z-index: 15; right: max(28px, env(safe-area-inset-right, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   display: flex; align-items: center; gap: 8px;
@@ -60,24 +49,21 @@ html:has(.app-shell) { scrollbar-gutter: stable; scroll-padding-bottom: 110px; }
 .floating-record:hover { background: var(--aj-accent-strong); transform: translateY(-2px); }
 .floating-record:active { transform: translateY(0); }
 body:has(dialog[open]) .journal-create--floating { visibility: hidden; }
-.app-shell :is(.sidebar-link, .sidebar-pin, .sidebar-close, .shell-mobile-toggle, .floating-record):focus-visible { outline: 3px solid var(--aj-focus); outline-offset: 4px; }
+.app-shell :is(.sidebar-link, .sidebar-close, .shell-mobile-toggle, .floating-record):focus-visible { outline: 3px solid var(--aj-focus); outline-offset: 4px; }
 .floating-record:focus-visible { outline-offset: 5px; }
 @media (max-width: 767px) {
-  .shell-content { padding-left: 0; padding-top: calc(64px + env(safe-area-inset-top, 0px)); }
-  .app-shell-record .shell-content { padding: 0; }
   .journal-create--floating { right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
   .floating-record { width: 56px; height: 56px; }
-  .shell-skip { left: 72px; }
 }
 @media (max-height: 540px) {
-  .app-sidebar { padding-block: 10px; top: 10px; height: calc(100svh - 20px); }
+  .app-sidebar { padding-block: 10px; }
   .app-sidebar nav { margin-top: 12px; }
   .app-sidebar ul { gap: 4px; }
   .sidebar-link { height: 44px; }
   .app-sidebar .sidebar-secondary { margin-top: 4px; padding-top: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-sidebar, .sidebar-label, .floating-record { transition: none; }
+  .floating-record { transition: none; }
   .floating-record:hover { transform: none; }
 }
 
@@ -98,16 +84,14 @@ body:has(dialog[open]) .journal-create--floating { visibility: hidden; }
 .journal-create--floating .journal-method-toggle { border: 1px solid var(--aj-line); border-radius: 50%; width: 44px; height: 44px; background: var(--aj-surface); }
 .journal-create--sidebar { flex-shrink: 0; margin-top: 18px; flex-direction: column; align-items: stretch; }
 .journal-create--sidebar .journal-method-toggle { background: transparent; }
-.app-sidebar[data-expanded="true"] .journal-create--sidebar { flex-direction: row; gap: 4px; }
-.app-sidebar[data-expanded="true"] .sidebar-create { flex: 1; gap: 10px; padding-inline: 8px; }
-/* All destinations remain available in the rail and drawer without hover. */
+.app-sidebar .journal-create--sidebar { flex-direction: row; gap: 4px; }
+.app-sidebar .sidebar-create { flex: 1; gap: 10px; padding-inline: 8px; }
 .app-sidebar nav ul ul { gap: 2px; margin: 2px 0 6px; }
 .sidebar-link.is-parent-active { color: var(--aj-accent-strong); box-shadow: inset 3px 0 var(--aj-accent); }
-.app-sidebar[data-expanded="true"] .sidebar-nested { gap: 12px; padding-left: 22px; }
+.app-sidebar .sidebar-nested { gap: 12px; padding-left: 22px; }
 .sidebar-nested svg { width: 20px; height: 20px; flex-basis: 20px; }
-.app-sidebar[data-expanded="true"] .sidebar-nested .sidebar-label { font-size: 12px; }
+.app-sidebar .sidebar-nested .sidebar-label { font-size: 12px; }
 .sidebar-utilities { margin-top: auto; padding-top: 12px; }
-.app-sidebar .sidebar-pin { margin-top: 4px; flex-shrink: 0; }
 .app-sidebar .sidebar-create { flex-shrink: 0; background: var(--aj-accent); color: var(--aj-on-accent); }
 .app-sidebar .sidebar-create .sidebar-label { color: inherit; }
 .app-sidebar .sidebar-create:hover, .app-sidebar .sidebar-create.is-active { background: var(--aj-accent-strong); }
