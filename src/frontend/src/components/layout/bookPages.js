@@ -1,6 +1,7 @@
 const SECTIONS = [
   { test: path => path === '/', title: 'Today' },
-  { test: path => path === '/journal/new' || path === '/record', title: 'A new page' },
+  { test: path => path === '/journal/new', title: 'A new page' },
+  { test: path => path === '/record', title: 'A new page' },
   { test: path => path === '/history', title: 'History' },
   { test: path => /^\/journal\//.test(path), title: 'A saved page' },
   { test: path => path === '/dashboard', title: 'Journey' },
@@ -11,6 +12,8 @@ const SECTIONS = [
 
 export const BOOK_LENGTH = SECTIONS.length;
 
+export const CREATION_PAGES = ['/journal/new', '/record'];
+
 export const BOOK_TABS = [
   { to: '/', label: 'Today', tone: 'sage' },
   { to: '/history', label: 'History', tone: 'butter' },
@@ -20,14 +23,21 @@ export const BOOK_TABS = [
 export function bookTabIndex(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') return 0;
-  if (path === '/history' || path === '/dashboard' || path === '/record' || /^\/journal\//.test(path)) return 1;
+  if (path === '/journal/new' || path === '/record') return -1;
+  if (path === '/history' || path === '/dashboard' || /^\/journal\//.test(path)) return 1;
   if (path === '/reflection' || path === '/memories' || /^\/reflection-chat(?:\/|$)/.test(path)) return 2;
   return -1;
 }
 
 export function adjacentBookSection(pathname, step) {
-  const index = bookTabIndex(pathname);
-  if (index < 0 || !step) return null;
+  if (!step) return null;
+  const path = pathname.replace(/\/+$/, '') || '/';
+  const creationIndex = CREATION_PAGES.indexOf(path);
+  if (creationIndex >= 0) {
+    return CREATION_PAGES[creationIndex + (step > 0 ? 1 : -1)] || null;
+  }
+  const index = bookTabIndex(path);
+  if (index < 0) return null;
   const next = index + (step > 0 ? 1 : -1);
   return BOOK_TABS[next]?.to || null;
 }
@@ -61,11 +71,16 @@ function stack(pages, side) {
   return layers.join(', ');
 }
 
-export function bookThickness(order) {
-  const left = Math.round(3 + order * 1.6), right = Math.max(3, Math.round(16 - order * 1.6));
-  const deepest = Math.max(left, right) * 2 + 1;
-  return {
-    '--book-left-stack': stack(left, -1), '--book-right-stack': stack(right, 1),
-    '--book-lw': `${left * 2 + 1}px`, '--book-rw': `${right * 2 + 1}px`, '--book-rb': `${(deepest * .4).toFixed(1)}px`,
-  };
+const FIXED_PAGES = 6;
+const FIXED_DEPTH = FIXED_PAGES * 2 + 1;
+const FIXED_THICKNESS = Object.freeze({
+  '--book-left-stack': stack(FIXED_PAGES, -1),
+  '--book-right-stack': stack(FIXED_PAGES, 1),
+  '--book-lw': `${FIXED_DEPTH}px`,
+  '--book-rw': `${FIXED_DEPTH}px`,
+  '--book-rb': `${(FIXED_DEPTH * .4).toFixed(1)}px`,
+});
+
+export function bookThickness() {
+  return FIXED_THICKNESS;
 }
