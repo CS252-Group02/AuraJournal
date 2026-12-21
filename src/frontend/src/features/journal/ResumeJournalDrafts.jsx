@@ -15,7 +15,7 @@ function Draft({ draft }) {
         <b>{draft.attempt === 'uncertain' ? 'Review save status' : 'Continue unfinished journal'}</b>
         <p>{kind}{date && ` · ${date}`} · last edited <time dateTime={edited.toISOString()}>
           {edited.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time></p>
-        {draft.attempt === 'uncertain' && <p className="home-draft-meta">The save may have completed. Check Journal before saving again.</p>}
+        {draft.attempt === 'uncertain' && <p className="home-draft-meta">The save may have completed. Check History before saving again.</p>}
       </span>
       <span className="bk-go" aria-hidden="true">→</span>
     </JournalLink>

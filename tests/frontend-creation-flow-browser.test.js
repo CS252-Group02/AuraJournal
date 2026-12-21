@@ -203,7 +203,7 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
       await click('.floating-record'); await wait('document.querySelector("#journal-content")');
       assert.equal(await evaluate('history.state.usr.journalOrigin.scroll'), scroll);
       await fill('A fictional page from a collection.'); await submit(); await wait('document.querySelector(".entry-text")');
-      const expected = path.startsWith('/history') ? 'Journal' : path.startsWith('/dashboard') ? 'Journey' : 'Weekly recap';
+      const expected = path.startsWith('/history') ? 'History' : path.startsWith('/dashboard') ? 'Journey' : 'Weekly recap';
       assert.match(await evaluate('document.querySelector(".entry-page .aj-back").textContent'), new RegExp(`Back to ${expected}`));
       await click('.entry-page .aj-back'); await wait(`location.pathname+location.search===${JSON.stringify(path)} && document.querySelector('.floating-record')`);
       await wait(`(page => Math.abs(page.scrollTop-Math.min(${scroll},Math.max(0,page.scrollHeight-page.clientHeight))) < 5)(document.querySelector('.book-right .book-scroll'))`);

@@ -62,7 +62,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
     {storageStatus === 'unavailable' && <p className="aj-error" role="alert">Browser storage is unavailable or the stored draft could not be read. Copy your writing before leaving; recovery cannot be guaranteed.</p>}
     {uncertainFeedback || (status === 'uncertain' && <div className="journal-save-uncertain" role="alert">
       <p>The save result is unknown. This journal may already be saved. Your draft is still here.</p>
-      <Link to="/history" target="_blank" rel="noopener noreferrer">Check Journal in a new tab ↗</Link>
+      <Link to="/history" target="_blank" rel="noopener noreferrer">Check History in a new tab ↗</Link>
       <button type="button" className="aj-btn aj-btn-outline" onClick={onAcknowledgeUncertain}>I checked Journal — allow another save</button>
     </div>)}
     {status === 'session-expired' && <p className="aj-error" role="alert">Your session expired. Sign in to the same account in this tab to recover your draft.</p>}

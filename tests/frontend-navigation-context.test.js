@@ -21,7 +21,7 @@ test('continuations accept known internal routes and reject URL normalization, r
 });
 
 test('journal returns retain URL-backed browsing state and use destination-specific labels', () => {
-  for (const [to, label] of [['/', 'Today'], ['/history?q=coffee&sort=oldest&start=2026-01-01&filter=ai&category=study', 'Journal'],
+  for (const [to, label] of [['/', 'Today'], ['/history?q=coffee&sort=oldest&start=2026-01-01&filter=ai&category=study', 'History'],
     ['/dashboard?month=2026-10&date=2026-10-12', 'Journey'], ['/reflection?week=2026-10-12', 'Weekly recap'],
     ['/reflection?week=2026-10-12&section=pixels#pixel-memories-heading', 'Moments in Pixels'], ['/reflection-chat/chat-1', 'Reflection Chat']]) {
     const back = journalReturn({ journalOrigin: origin(to) }, userId);
@@ -34,7 +34,7 @@ test('context is account-bound, expires, rejects loops and falls back predictabl
     origin('/history', { userId: 'another-account' }), origin('/history', { at: now - CONTEXT_LIFETIME }),
     origin('/history', { at: now + 60000 }), origin('/history', { at: 'yesterday' })]) {
     assert.equal(resolveJournalOrigin(value, userId, now), null);
-    assert.deepEqual(journalReturn({ journalOrigin: value }, userId), { to: '/history', label: 'Back to Journal', state: null });
+    assert.deepEqual(journalReturn({ journalOrigin: value }, userId), { to: '/history', label: 'Back to History', state: null });
   }
   assert.equal(resolveJournalOrigin(origin('/history', { scroll: Infinity }), userId, now).scroll, 0);
 });
@@ -47,6 +47,27 @@ test('links carry only validated context and preserve an inherited recap through
   const calendar = journalOrigin({ pathname: '/dashboard', search: '?month=2026-09' }, userId,
     { to: '/dashboard?month=2026-10&date=2026-10-12', scroll: 400 });
   assert.equal(calendar.to, '/dashboard?month=2026-10&date=2026-10-12');
+});
+
+test('History calendar context survives entry and day returns without retaining arbitrary state', () => {
+  const history = origin('/history?view=calendar&month=2026-12&date=2026-12-01&q=walk&filter=ai');
+  const day = journalOrigin({ pathname: '/journal/day/2026-12-01', search: '?entry=entry-1',
+    state: { journalOrigin: history, draft: 'private journal' } }, userId, { scroll: 20 });
+  assert.equal(day.to, '/journal/day/2026-12-01?entry=entry-1');
+  assert.deepEqual(day.history, history);
+  assert.equal('draft' in day, false);
+  const toDay = journalReturn({ journalOrigin: day }, userId);
+  assert.equal(toDay.label, 'Back to Day review');
+  assert.deepEqual(toDay.state.journalOrigin, history);
+  const toHistory = journalReturn(toDay.state, userId);
+  assert.equal(toHistory.to, history.to);
+  assert.equal(toHistory.label, 'Back to History');
+  for (const invalid of [origin('/history', { userId: 'someone-else' }), origin('/history', { at: now - CONTEXT_LIFETIME }),
+    origin('//evil.test'), origin('/reflection')]) {
+    assert.equal('history' in resolveJournalOrigin({ ...day, at: now, history: invalid }, userId, now), false);
+  }
+  const nested = resolveJournalOrigin({ ...day, at: now, history: { ...history, history: day, content: 'private' } }, userId, now);
+  assert.deepEqual(nested.history, history);
 });
 
 function setup() {
@@ -84,7 +105,7 @@ test('auth fails safely with unavailable storage, stale context and tampered des
 });
 
 test('active destinations distinguish top-level links and keep saved journals in Journal', () => {
-  for (const [pathname, search, active] of [['/journal/entry-1', '', 'Journal'], ['/record', '', 'creation'],
+  for (const [pathname, search, active] of [['/journal/entry-1', '', 'History'], ['/record', '', 'creation'],
     ['/reflection', '?section=pixels', 'Reflect'], ['/reflection', '', 'Reflect'],
     ['/reflection-chat/chat-1', '', 'Reflect']]) assert.equal(activeDestination({ pathname, search }), active);
 });

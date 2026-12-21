@@ -1,7 +1,7 @@
 const SECTIONS = [
   { test: path => path === '/', title: 'Today' },
   { test: path => path === '/journal/new' || path === '/record', title: 'A new page' },
-  { test: path => path === '/history', title: 'Your journal' },
+  { test: path => path === '/history', title: 'History' },
   { test: path => /^\/journal\//.test(path), title: 'A saved page' },
   { test: path => path === '/dashboard', title: 'Journey' },
   { test: path => path === '/reflection' || path === '/memories', title: 'Weekly recap' },
@@ -13,7 +13,7 @@ export const BOOK_LENGTH = SECTIONS.length;
 
 export const BOOK_TABS = [
   { to: '/', label: 'Today', tone: 'sage' },
-  { to: '/history', label: 'Journal', tone: 'butter' },
+  { to: '/history', label: 'History', tone: 'butter' },
   { to: '/reflection', label: 'Reflect', tone: 'lavender' },
 ];
 

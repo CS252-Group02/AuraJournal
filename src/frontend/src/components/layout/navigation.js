@@ -22,16 +22,16 @@ export function navigationMode(pathname) {
 
 export const NAVIGATION = [
   { to: '/', label: 'Today', icon: 'main' },
-  { to: '/history', label: 'Journal', icon: 'history' },
+  { to: '/history', label: 'History', icon: 'history' },
   { to: '/reflection', label: 'Reflect', icon: 'pixels' },
 ];
 
 export function activeDestination(location) {
   const path = location.pathname.replace(/\/+$/, '') || '/';
   if (['/record', '/journal/new'].includes(path)) return 'creation';
-  if (path === '/history' || /^\/journal\//.test(path)) return 'Journal';
+  if (path === '/history' || /^\/journal\//.test(path)) return 'History';
   if (path === '/memories' || (path === '/reflection' && new URLSearchParams(location.search).get('section') === 'pixels')) return 'Reflect';
-  if (path === '/dashboard') return 'Journal';
+  if (path === '/dashboard') return 'History';
   if (path === '/reflection') return 'Reflect';
   if (/^\/reflection-chat(?:\/|$)/.test(path)) return 'Reflect';
   if (path === '/settings') return 'Settings';

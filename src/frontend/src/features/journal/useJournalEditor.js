@@ -50,7 +50,7 @@ export function useJournalEditor({ userId, draftId, initialValue, additionalWork
   function discard() {
     if (save.locked.current) return;
     if ((additionalWork || draft.hasWork || save.status === 'uncertain') && !window.confirm(save.status === 'uncertain'
-      ? 'Discard this draft? It may already be saved on the server. Check Journal before creating another journal.'
+      ? 'Discard this draft? It may already be saved on the server. Check History before creating another journal.'
       : discardMessage)) return;
     if (!draft.clear()) { setDiscardError('Could not remove the device draft. Check browser storage settings and try again.'); return; }
     leaving.current = true;

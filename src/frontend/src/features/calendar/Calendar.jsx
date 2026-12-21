@@ -94,7 +94,7 @@ export default function Calendar({ month, todayKey, selectedKey, byDay, status, 
             const content = <><span>{date.getDate()}</span>{count > 0 && <span className="calendar-entry-dot" aria-hidden="true" />}</>;
             return (
               <td key={key} role="gridcell" aria-selected={key === selectedKey}>
-                {(dayLinks || count === 1)
+                {((dayLinks && ready) || count === 1)
                   ? <JournalLink {...properties} originTo={(() => {
                     const params = new URLSearchParams(location.search); params.set('month', displayedMonth); params.set('date', key);
                     return `${dayLinks ? "/history" : "/dashboard"}?${params}`;

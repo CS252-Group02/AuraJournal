@@ -2,6 +2,9 @@
 
 See [Connected journal flow](connected-journal-flow.md) for the new entry → day → week navigation, chat scope and deployment migration. The earlier navigation design below is retained as historical context.
 
+Current destinations are **Today · History · Reflect**. History contains **List / Calendar**
+views of the same saved journals, with shared filters and return navigation that retains the view.
+
 # Application navigation
 
 AuraJournal retains its existing routes. Navigation groups express user intent:
