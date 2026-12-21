@@ -1,6 +1,7 @@
 """Read-only public status projection; never schedules, repairs or calls providers."""
 from app.schemas.pixel_art import PixelGenerationStatus
 from app.services.journal_images import has_owned_image_reference
+from app.services.pixellab import PixelArtError
 
 
 def artwork_retry_available(state):
@@ -23,10 +24,10 @@ def generation_status(storage, image, job, *, retry_available: bool):
         code = "invalid_reference"
         if has_owned_image_reference(image):
             try:
-                if storage.path(image.image_url).is_file():
+                if storage.exists(image.image_url):
                     return PixelGenerationStatus(status="ready", updated_at=job.updated_at if job else image.created_at)
                 code = "image_missing"
-            except (OSError, ValueError):
+            except (OSError, ValueError, PixelArtError):
                 code = "storage_unavailable"
         return PixelGenerationStatus(status="failed", error_code=code, updated_at=job.updated_at if job else None)
     if job is None:

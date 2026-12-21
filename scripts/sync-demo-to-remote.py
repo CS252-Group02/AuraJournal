@@ -1,0 +1,190 @@
+"""Copy the local demo journal account and its generated PNGs to a remote PostgreSQL DB.
+
+Usage:
+  TARGET_DATABASE_URL="postgresql+psycopg://..." ./.venv/bin/python scripts/sync-demo-to-remote.py --reset
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "backend"))
+
+from dotenv import load_dotenv
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.config import database_url, journal_image_storage_dir
+from app.database import make_engine
+from app.models import (
+    JournalEntry,
+    JournalImage,
+    JournalImageBlob,
+    PixelArtJob,
+    User,
+    WeeklyReflection,
+)
+from app.services.image_storage import ImageStorage
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_EMAIL = "roommates.demo2026@gmail.com"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Sync local demo account and PNGs to remote DB.")
+    parser.add_argument("--email", default=DEFAULT_EMAIL)
+    parser.add_argument("--target-url", default="")
+    parser.add_argument("--reset", action="store_true", help="Replace existing remote user data.")
+    args = parser.parse_args()
+
+    load_dotenv(ROOT / ".env")
+    source_url = database_url()
+    target_url = args.target_url.strip() or os.environ.get("TARGET_DATABASE_URL", "").strip()
+    if not target_url:
+        raise SystemExit("TARGET_DATABASE_URL or --target-url is required.")
+
+    src_engine = make_engine(source_url)
+    dst_engine = make_engine(target_url)
+    storage = ImageStorage(journal_image_storage_dir())
+
+    try:
+        with Session(src_engine) as src:
+            user = src.scalar(select(User).where(User.email == args.email))
+            if user is None:
+                raise SystemExit("Source demo user not found in local database.")
+            entries = list(src.scalars(
+                select(JournalEntry).where(JournalEntry.user_id == user.id)
+                .order_by(JournalEntry.journal_date, JournalEntry.created_at, JournalEntry.id)
+            ))
+            entry_ids = [e.id for e in entries]
+            images = list(src.scalars(
+                select(JournalImage).where(JournalImage.entry_id.in_(entry_ids))
+            )) if entry_ids else []
+            jobs = list(src.scalars(
+                select(PixelArtJob).where(PixelArtJob.entry_id.in_(entry_ids))
+            )) if entry_ids else []
+            reflections = list(src.scalars(
+                select(WeeklyReflection).where(WeeklyReflection.user_id == user.id)
+            ))
+
+            user_data = {
+                "id": user.id,
+                "email": user.email,
+                "password_hash": user.password_hash,
+                "created_at": user.created_at,
+                "updated_at": user.updated_at,
+            }
+            entry_rows = [
+                {
+                    "id": e.id,
+                    "user_id": e.user_id,
+                    "journal_date": e.journal_date,
+                    "category": e.category,
+                    "title": e.title,
+                    "content": e.content,
+                    "ai_summary": e.ai_summary,
+                    "ai_reflection_question": e.ai_reflection_question,
+                    "ai_summarized_at": e.ai_summarized_at,
+                    "content_version": e.content_version,
+                    "created_at": e.created_at,
+                    "updated_at": e.updated_at,
+                }
+                for e in entries
+            ]
+            reflection_rows = [
+                {
+                    "user_id": r.user_id,
+                    "period_start": r.period_start,
+                    "summary": r.summary,
+                    "questions": r.questions,
+                    "source_dates": r.source_dates,
+                    "created_at": r.created_at,
+                    "updated_at": r.updated_at,
+                }
+                for r in reflections
+            ]
+            image_rows = []
+            blob_rows = []
+            for img in images:
+                data = storage.read(img.image_url)
+                if data is None:
+                    continue
+                image_rows.append({
+                    "id": img.id,
+                    "entry_id": img.entry_id,
+                    "image_url": img.image_url,
+                    "file_format": img.file_format,
+                    "created_at": img.created_at,
+                })
+                blob_rows.append({
+                    "storage_key": img.image_url,
+                    "data": data,
+                    "created_at": img.created_at,
+                })
+            job_rows = [
+                {
+                    "id": j.id,
+                    "entry_id": j.entry_id,
+                    "source_version": j.source_version,
+                    "status": j.status,
+                    "attempts": j.attempts,
+                    "error_code": j.error_code,
+                    "attempt_token": j.attempt_token,
+                    "submitted_at": j.submitted_at,
+                    "lease_expires_at": j.lease_expires_at,
+                    "available_at": j.available_at,
+                    "created_at": j.created_at,
+                    "updated_at": j.updated_at,
+                }
+                for j in jobs
+            ]
+
+        with Session(dst_engine) as dst:
+            existing = dst.scalar(select(User).where(User.email == args.email))
+            if existing is not None:
+                if not args.reset:
+                    raise SystemExit("Remote user already exists. Re-run with --reset to replace.")
+                existing_entry_ids = list(dst.scalars(
+                    select(JournalEntry.id).where(JournalEntry.user_id == existing.id)
+                ))
+                if existing_entry_ids:
+                    old_keys = list(dst.scalars(
+                        select(JournalImage.image_url).where(JournalImage.entry_id.in_(existing_entry_ids))
+                    ))
+                    if old_keys:
+                        dst.execute(delete(JournalImageBlob).where(JournalImageBlob.storage_key.in_(old_keys)))
+                dst.delete(existing)
+                dst.flush()
+
+            dst.add(User(**user_data))
+            dst.flush()
+            for row in entry_rows:
+                dst.add(JournalEntry(**row))
+            dst.flush()
+            for row in reflection_rows:
+                dst.add(WeeklyReflection(**row))
+            for row in image_rows:
+                dst.add(JournalImage(**row))
+            for row in blob_rows:
+                dst.merge(JournalImageBlob(**row))
+            for row in job_rows:
+                dst.add(PixelArtJob(**row))
+            dst.commit()
+
+        print(
+            f"Synced demo account: entries={len(entry_rows)} "
+            f"weekly_reflections={len(reflection_rows)} "
+            f"journal_images={len(image_rows)} "
+            f"journal_image_blobs={len(blob_rows)} "
+            f"pixel_art_jobs={len(job_rows)}"
+        )
+        return 0
+    finally:
+        src_engine.dispose()
+        dst_engine.dispose()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

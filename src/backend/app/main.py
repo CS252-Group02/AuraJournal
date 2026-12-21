@@ -1,11 +1,14 @@
 from contextlib import asynccontextmanager
+import base64
+import hashlib
+import re
 from threading import BoundedSemaphore
 import asyncio
 import os
 
-from fastapi import Depends, FastAPI, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -30,9 +33,16 @@ from app.services.ai_metadata import JournalMetadataGenerator
 from app.auth import require_browser_request
 from app.deployment import production, validate_settings, validate_database
 from app.request_limits import RequestSizeLimit
-from app.config import journal_image_storage_dir, pixellab_enabled, pixel_worker_concurrency, pixel_worker_enabled
+from app.config import (
+    frontend_dist_dir,
+    journal_image_storage_backend,
+    journal_image_storage_dir,
+    pixellab_enabled,
+    pixel_worker_concurrency,
+    pixel_worker_enabled,
+)
 from app.routers.pixel_art import router as pixel_art_router
-from app.services.image_storage import ImageStorage
+from app.services.image_storage import DatabaseImageStorage, ImageStorage
 from app.services.pixel_art import MomentExtractor
 from app.services.pixellab import PixelLabClient
 from app.services.pixel_jobs import PixelArtWorkers
@@ -76,7 +86,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.state.deepgram_recording_client = DeepgramRecordedClient()
     app.state.moment_extractor = MomentExtractor()
     app.state.pixellab_client = PixelLabClient()
-    app.state.image_storage = ImageStorage(journal_image_storage_dir())
+    if journal_image_storage_backend() == "database":
+        app.state.image_storage = DatabaseImageStorage(app.state.session_factory)
+    else:
+        app.state.image_storage = ImageStorage(journal_image_storage_dir())
     app.state.pixel_art_enabled = pixellab_enabled()
     app.state.pixel_art_concurrency = pixel_worker_concurrency()
     app.state.pixel_art_capacity = BoundedSemaphore(app.state.pixel_art_concurrency)
@@ -90,7 +103,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
     @app.middleware("http")
     async def private_responses(request, call_next):
         response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
+        if request.url.path.startswith("/assets/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         if production():
@@ -135,6 +151,35 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.include_router(pixel_art_router)
     app.include_router(transcriptions_router)
     app.include_router(transcription_upload_router)
+
+    dist_dir = frontend_dist_dir()
+    if dist_dir is not None and (dist_dir / "index.html").is_file():
+        index_path = dist_dir / "index.html"
+        html = index_path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        scripts = re.findall(r"<script>([\s\S]*?)</script>", html)
+        script_src = "'self'"
+        if len(scripts) == 1:
+            digest = base64.b64encode(hashlib.sha256(scripts[0].encode("utf-8")).digest()).decode("ascii")
+            script_src = f"'self' 'sha256-{digest}'"
+        csp = (
+            f"default-src 'self'; script-src {script_src}; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "img-src 'self' blob: data:; media-src 'self' blob:; "
+            "font-src 'self' https://fonts.gstatic.com; "
+            "connect-src 'self' wss: https:; frame-ancestors 'none'; "
+            "base-uri 'self'; form-action 'self'"
+        )
+
+        @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+        def serve_frontend(full_path: str):
+            if full_path == "api" or full_path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="Not Found")
+            if full_path:
+                candidate = (dist_dir / full_path).resolve()
+                if candidate.is_relative_to(dist_dir) and candidate.is_file() and not candidate.is_symlink():
+                    return FileResponse(candidate)
+            return FileResponse(index_path, headers={"Content-Security-Policy": csp})
+
     return app
 
 

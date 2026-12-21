@@ -1,8 +1,12 @@
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import sessionmaker
 
-from app.services.image_storage import ImageStorage
+from app.models import JournalEntry, JournalImage, User
+from app.services.image_lifecycle import reconcile_images
+from app.services.image_storage import DatabaseImageStorage, ImageStorage
 from app.services.pixellab import PixelArtError
 from test_pixellab import png
 
@@ -69,3 +73,33 @@ def test_existing_temporary_file_is_never_deleted(tmp_path):
     with pytest.raises(PixelArtError):
         storage.save(entry_id, image_id, png())
     assert temporary.read_bytes() == b"another active writer"
+
+
+def test_database_storage_persistence_and_reconcile(migrated_engine):
+    Session = sessionmaker(bind=migrated_engine, expire_on_commit=False)
+    storage = DatabaseImageStorage(Session)
+    with Session() as session:
+        user = User(email="blob@example.com", password_hash="!disabled")
+        session.add(user)
+        session.flush()
+        entry = JournalEntry(user_id=user.id, category="work", content="Stored in postgres")
+        session.add(entry)
+        session.commit()
+        entry_id = entry.id
+
+    image_id = uuid4()
+    key = storage.save(entry_id, image_id, png())
+    assert storage.exists(key) is True
+    assert storage.read(key) == png()
+    with pytest.raises(PixelArtError):
+        storage.save(entry_id, image_id, b"overwrite")
+
+    with Session() as session:
+        session.add(JournalImage(id=image_id, entry_id=entry_id, image_url=key, file_format="png"))
+        session.commit()
+    orphan_key = storage.save(entry_id, uuid4(), png())
+    assert reconcile_images(migrated_engine, storage) == 1
+    assert storage.exists(key) is True
+    assert storage.exists(orphan_key) is False
+    assert storage.read("../bad.png") is None
+    assert storage.delete("../bad.png") is False

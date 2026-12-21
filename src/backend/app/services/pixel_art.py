@@ -18,6 +18,8 @@ those objects. Prefer the entry's specific activity, setting or expressed theme.
 For grounded output, moment is a concise factual description in the journal's
 language (including Vietnamese), evidence is an exact short quotation from the
 source, and scene is a concise English visual description (at most 450 characters).
+Copy evidence verbatim character-for-character from the entry without changing
+tense, spelling, or capitalization.
 Choose a meaningful completed event or current observation; an ordinary activity
 is sufficient. Short, informal or unfinished entries can still contain a usable
 moment: a first day at university is enough to depict a student at a university.
@@ -119,7 +121,7 @@ class MomentExtractor:
         text = validate_journal_text(text)
         result = self._ai.generate(
             text, system_prompt=SYSTEM_PROMPT, response_model=SignificantMoment,
-            max_completion_tokens=600,
+            max_completion_tokens=1600,
         )
         validate_moment_source(result, text)
         return result
