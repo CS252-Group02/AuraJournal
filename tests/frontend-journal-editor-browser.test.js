@@ -66,6 +66,11 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
   });
   const evaluate = browser.evaluate, wait = browser.waitFor;
   const click = async selector => { await wait(`document.querySelector(${JSON.stringify(selector)})`); await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`); };
+  const press = async key => {
+    const windowsVirtualKeyCode = { ArrowLeft: 37, ArrowRight: 39 }[key];
+    await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode });
+    await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode });
+  };
   const fill = async (selector, value) => {
     await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus();document.querySelector(${JSON.stringify(selector)}).select()`);
     await browser.call('Input.insertText', { text: value });
@@ -147,6 +152,27 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await click('.journal-method-popover:popover-open a[href="/record"]'); await wait("document.querySelector('.record-page')");
     assert.equal(await evaluate("document.querySelector('.book .record-page .record-trigger')!==null"), true);
     assert.equal(await evaluate("document.querySelector('.record-page').dataset.recordPhase"), 'ready');
+  });
+
+  await context.test('focused Write/Record switch arrows change methods and respect the draft guard', async () => {
+    await navigate('/journal/new');
+    await evaluate("document.querySelector('.journal-editor-method [aria-current=page]').focus()");
+    await press('ArrowRight'); await wait("location.pathname==='/record' && document.querySelector('.journal-editor-method [aria-current=page]')?.textContent==='Record'");
+    assert.equal(await evaluate("document.querySelector('.journal-editor-method [aria-current=page]').textContent"), 'Record');
+
+    await evaluate("document.querySelector('.journal-editor-method [aria-current=page]').focus()");
+    await press('ArrowLeft'); await wait("location.pathname==='/journal/new' && document.querySelector('.journal-editor-method [aria-current=page]')?.textContent==='Write'");
+    assert.equal(await evaluate("document.querySelector('.journal-editor-method [aria-current=page]').textContent"), 'Write');
+
+    await fill('#journal-content', 'Keep this fictional draft.');
+    await press('ArrowRight');
+    assert.equal(await evaluate('location.pathname'), '/journal/new');
+    const before = dialogs.length;
+    await evaluate("document.querySelector('.journal-editor-method [aria-current=page]').focus()");
+    await press('ArrowRight');
+    assert.equal(dialogs.length, before + 1);
+    assert.equal(await evaluate('location.pathname'), '/journal/new');
+    await discard();
   });
 
   await context.test('blank validation, exact length limit and refreshing keep all writing', async () => {

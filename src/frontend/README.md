@@ -28,6 +28,9 @@ src/frontend/
     ├── lib/
     │   └── api.js
     ├── features/
+    │   ├── journal/
+    │   │   ├── JournalMethodSwitch.jsx
+    │   │   └── journalMethodNavigation.js
     │   └── record/
     │       ├── audioRecorder.js
     │       ├── useAudioRecorder.js
@@ -52,6 +55,7 @@ src/frontend/
 | `auth/Auth.jsx` | `AuthProvider`, `useAuth`, `PrivatePage`, and `GuestPage`; initial session check, authentication, logout, and unauthorized events. |
 | `auth/AuthLayout.jsx` | Shared login/register shell and theme selection; existing `ThemeSwitch`, `Field`, `SwitchLink`, `GoogleButton`, `Divider`, `useDark`, and `useShake` remain here. |
 | `lib/` | Shared infrastructure. `api.js` handles request configuration, errors, and session-epoch protection. |
+| `features/journal/` | Journal creation and editing flows, including the shared Write/Record method switch. |
 | `features/record/` | Local microphone lifecycle, audio playback, and independent background presentation. `RecordPage.jsx` composes the screen. |
 | `styles/` | The ordered stylesheet entry, shared defaults, and existing page styles. |
 | `assets/` | Bundled fonts and their license. Keep asset references relative to the importing source file. |

@@ -20,6 +20,24 @@ export const BOOK_TABS = [
   { to: '/settings', label: 'Settings', tone: 'paper' },
 ];
 
+export function bookTabIndex(pathname) {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  if (path === '/') return 0;
+  if (path === '/history' || path === '/journal/new' || path === '/record' || /^\/journal\//.test(path)) return 1;
+  if (path === '/dashboard') return 2;
+  if (path === '/reflection' || path === '/memories') return 3;
+  if (/^\/reflection-chat(?:\/|$)/.test(path)) return 4;
+  if (path === '/settings') return 5;
+  return -1;
+}
+
+export function adjacentBookSection(pathname, step) {
+  const index = bookTabIndex(pathname);
+  if (index < 0 || !step) return null;
+  const next = index + (step > 0 ? 1 : -1);
+  return BOOK_TABS[next]?.to || null;
+}
+
 export function pageNumber(pathname) {
   return bookSection(pathname).order * 12 + 1;
 }

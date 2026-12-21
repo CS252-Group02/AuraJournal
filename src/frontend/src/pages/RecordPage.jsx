@@ -4,7 +4,7 @@ import { useRecordFlow } from '../features/record/useRecordFlow.js';
 import { useLayoutEffect } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import Spread from '../components/layout/Spread.jsx';
-import RecordMethod from '../features/record/RecordMethod.jsx';
+import JournalMethodSwitch from '../features/journal/JournalMethodSwitch.jsx';
 import { runDate } from '../features/journal/runDate.js';
 import { journalReturn, resolveJournalOrigin } from '../features/journal/journalNavigation.js';
 import { useJournalNavigationGuard } from '../features/journal/useJournalNavigationGuard.js';
@@ -58,7 +58,7 @@ function RecordContent({ userId, services }) {
     left={<>
       <Link className="aj-back record-back" to={back.to} state={back.state}>← {back.label}</Link>
       <h1 className="visually-hidden">Record a journal</h1>
-      <RecordMethod />
+      <JournalMethodSwitch />
       <RecordButton model={model} onReset={reset} />
       {model.phase === 'ready' && <RecordingDraftRecovery userId={userId} />}
     </>}
