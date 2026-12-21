@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAt
@@ -25,3 +25,10 @@ class JournalImage(CreatedAt, Base):
         String, nullable=False, default="png", server_default="png"
     )
     entry: Mapped[JournalEntry] = relationship(back_populates="image")
+
+
+class JournalImageBlob(CreatedAt, Base):
+    __tablename__ = "journal_image_blobs"
+
+    storage_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)

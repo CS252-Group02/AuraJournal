@@ -4,10 +4,11 @@ import hashlib
 from uuid import UUID
 
 from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.models import JournalImage, PixelArtJob
-from app.services.image_storage import ImageStorage
+from app.models import JournalImage, JournalImageBlob, PixelArtJob
+from app.services.image_storage import DatabaseImageStorage, ImageStorage, validate_storage_key
 from app.services.pixellab import PixelArtError, PixelArtRateLimited
 
 
@@ -61,7 +62,40 @@ def generation_locks(engine, entry_id: UUID, user_id: UUID | None = None, *, cap
                 raise
 
 
-def reconcile_images(engine, storage: ImageStorage) -> int:
+def _reconcile_database_images(engine, storage: DatabaseImageStorage) -> int:
+    removed = 0
+    try:
+        with Session(engine) as session:
+            keys = list(session.scalars(select(JournalImageBlob.storage_key)))
+        for key in keys:
+            try:
+                entry_id, image_id = validate_storage_key(key)
+            except ValueError:
+                continue
+            try:
+                with generation_locks(engine, entry_id):
+                    with Session(engine) as session:
+                        referenced = session.scalar(select(JournalImage.id).where(JournalImage.image_url == key))
+                        recoverable = session.scalar(select(PixelArtJob.id).where(
+                            PixelArtJob.id == image_id, PixelArtJob.entry_id == entry_id,
+                            PixelArtJob.status.in_(["processing", "uncertain"]),
+                            PixelArtJob.submitted_at.is_not(None),
+                        ))
+                    if not referenced and not recoverable:
+                        if storage.delete(key):
+                            removed += 1
+                        else:
+                            raise PixelArtError()
+            except GenerationConflict:
+                continue
+    except SQLAlchemyError as error:
+        raise PixelArtError() from error
+    return removed
+
+
+def reconcile_images(engine, storage: ImageStorage | DatabaseImageStorage) -> int:
+    if isinstance(storage, DatabaseImageStorage):
+        return _reconcile_database_images(engine, storage)
     removed = 0
     directory = storage.root / "pixel-art"
     if not directory.exists():

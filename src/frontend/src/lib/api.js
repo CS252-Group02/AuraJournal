@@ -1,4 +1,7 @@
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const configuredApiUrl = import.meta.env.VITE_API_URL;
+export const API_URL = configuredApiUrl === 'same-origin'
+  ? window.location.origin
+  : (configuredApiUrl || 'http://localhost:8000');
 let epoch = 0;
 const authListeners = new Set();
 export function changeAuthEpoch() {

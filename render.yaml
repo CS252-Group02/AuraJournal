@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: aurajournal
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: FRONTEND_DIST_DIR
+        value: /app/frontend-dist
+      - key: JOURNAL_IMAGE_STORAGE_BACKEND
+        value: database
+      - key: REFLECTION_CHAT_ENABLED
+        value: "true"
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: PIXELLAB_ENABLED
+        value: "false"
+      - key: PIXEL_ART_WORKER_ENABLED
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DEEPGRAM_API_KEY
+        sync: false
+      - key: PIXELLAB_API_KEY
+        sync: false

@@ -14,7 +14,11 @@ def database_url() -> str:
 
 
 def frontend_origin() -> str:
-    return os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173")
+    return (
+        os.environ.get("FRONTEND_ORIGIN")
+        or os.environ.get("RENDER_EXTERNAL_URL")
+        or "http://localhost:5173"
+    ).rstrip("/")
 
 
 def groq_api_key() -> str | None:
@@ -40,6 +44,18 @@ def pixellab_api_key() -> str | None:
 def journal_image_storage_dir() -> Path:
     default = Path(__file__).resolve().parents[3] / "var" / "journal-images"
     return Path(os.environ.get("JOURNAL_IMAGE_STORAGE_DIR", "").strip() or default)
+
+
+def journal_image_storage_backend() -> str:
+    backend = os.environ.get("JOURNAL_IMAGE_STORAGE_BACKEND", "filesystem").strip().lower() or "filesystem"
+    if backend not in {"filesystem", "database"}:
+        raise ValueError("JOURNAL_IMAGE_STORAGE_BACKEND must be filesystem or database.")
+    return backend
+
+
+def frontend_dist_dir() -> Path | None:
+    raw = os.environ.get("FRONTEND_DIST_DIR", "").strip()
+    return Path(raw).resolve() if raw else None
 
 
 def pixel_worker_enabled() -> bool:

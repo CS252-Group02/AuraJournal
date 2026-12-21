@@ -30,6 +30,12 @@ def validate_settings(database_url: str, frontend_origin: str):
         raise ValueError("Production DATABASE_URL must use sslmode=verify-full and a trusted CA.")
 
 
+def _client_tls(connection) -> bool:
+    raw = getattr(connection.connection, "driver_connection", None) or connection.connection
+    pgconn = getattr(raw, "pgconn", None)
+    return bool(getattr(pgconn, "ssl_in_use", False))
+
+
 def database_posture(connection) -> dict:
     role = connection.execute(text(
         "SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolreplication "
@@ -47,7 +53,7 @@ def database_posture(connection) -> dict:
                 "WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user))")),
             "schema_create": connection.scalar(text("SELECT has_schema_privilege(current_schema(),'CREATE')")),
             "database_create": connection.scalar(text("SELECT has_database_privilege(current_database(),'CREATE')")),
-            "tls": connection.scalar(text("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()"))}
+            "tls": bool(connection.scalar(text("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()"))) or _client_tls(connection)}
 
 
 def validate_database(engine):
