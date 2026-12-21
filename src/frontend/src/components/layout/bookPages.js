@@ -20,11 +20,8 @@ export const BOOK_TABS = [
 export function bookTabIndex(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') return 0;
-  if (path === '/history' || path === '/journal/new' || path === '/record' || /^\/journal\//.test(path)) return 1;
-  if (path === '/dashboard') return 2;
-  if (path === '/reflection' || path === '/memories') return 3;
-  if (/^\/reflection-chat(?:\/|$)/.test(path)) return 4;
-  if (path === '/settings') return 5;
+  if (path === '/history' || path === '/dashboard' || path === '/record' || /^\/journal\//.test(path)) return 1;
+  if (path === '/reflection' || path === '/memories' || /^\/reflection-chat(?:\/|$)/.test(path)) return 2;
   return -1;
 }
 
