@@ -152,8 +152,7 @@ function SavedEntry({ entry, userId, source, top }) {
         <div className="entry-text bk-prose bk-ruled">{entry.content}</div>
         <EntryArtwork entryId={entry.id} title={presentation.title} />
         <Reflection entry={entry} onSummarize={summarize} state={summary} />
-        <div className="entry-actions"><button className="aj-btn aj-btn-outline" onClick={() => setDiscuss(true)}>Discuss</button>
-        <JournalLink to={`/journal/day/${journalDateKey(entry)}`}>View day</JournalLink></div>
+        <div className="book-actions entry-reflection-actions"><button className="aj-btn aj-btn-outline" onClick={() => setDiscuss(true)}>Discuss</button></div>
       </article>}
       rightFoot={<div className="entry-actions entry-foot">
         <span className="bk-meta-s">{presentation.words} words · {presentation.minutes} min read</span><span className="gap" />

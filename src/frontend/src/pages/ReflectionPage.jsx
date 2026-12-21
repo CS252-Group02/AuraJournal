@@ -90,10 +90,10 @@ function WeekSpread({ weekKey, start, isCurrentWeek, move, content }) {
         {content}
       </>}
       right={discussing ? <ContextDiscussion key={`${weekKey}:${params.get('question')}`} context={`week:${weekKey}`} label={weekLabel(start)} question={question} onBack={() => discussion(false)} /> : <div className="bk-fill reflection-right">
-        <Link to="/reflection-chat" className="aj-btn aj-btn-quiet">Conversations</Link>
+        <nav className="book-actions reflection-navigation" aria-label="Saved conversations"><Link to="/reflection-chat" className="aj-btn aj-btn-quiet">Conversations</Link></nav>
         <ReflectionQuestions model={reflection} onDiscuss={index => discussion(true,index)} />
         {!reflection.loading && !reflection.data?.questions?.length && <p className="bk-empty reflection-questions-empty">No reflection yet.</p>}
-        <button type="button" className="aj-btn aj-btn-outline" onClick={() => discussion(true)}>Discuss week</button>
+        <div className="book-actions reflection-discussion-actions"><button type="button" className="aj-btn aj-btn-outline" onClick={() => discussion(true)}>Discuss week</button></div>
       </div>} />
   );
 }
