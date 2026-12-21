@@ -117,6 +117,8 @@ def test_accounts_only_see_their_own_entries(application):
         register(b, "bob@example.com")
         entry_a = a.post("/api/entries", json={"content": "Alice private"}).json()
         entry_b = b.post("/api/entries", json={"content": "Bob private"}).json()
+        entry_a.pop("streak_event", None)
+        entry_b.pop("streak_event", None)
         assert a.get("/api/entries").json() == [entry_a]
         assert b.get("/api/entries").json() == [entry_b]
         assert b.post("/api/entries", json={"content": "spoof", "user_id": account_a["id"]}).status_code == 422

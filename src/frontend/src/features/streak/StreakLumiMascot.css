@@ -1,0 +1,245 @@
+/* Fire-fused Lumi Mascot animations for Streak Celebration */
+.aj-lumi-stage {
+  position: relative;
+  width: 280px;
+  height: 256px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aj-lumi-svg {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.aj-lumi-painted {
+  position: relative;
+  z-index: 2;
+  width: 230px;
+  height: 230px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: bottom center;
+}
+
+.aj-lumi-painted img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 14px 24px rgba(255, 138, 31, 0.32));
+}
+
+.aj-lumi-painted-glow {
+  position: absolute;
+  inset: 8px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 209, 102, 0.78), rgba(255, 107, 26, 0.34), transparent 72%);
+  filter: blur(22px);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+
+.aj-lumi-painted-glow.is-lit {
+  opacity: 1;
+}
+
+/* Roaring Fire Aura behind Lumi */
+.aj-fire-halo,
+.aj-fire-aura {
+  opacity: 0;
+  transform-origin: 124px 180px;
+  transform: scale(0.65);
+  transition: opacity 0.42s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aj-fire-halo.is-roaring,
+.aj-fire-aura.is-roaring {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@keyframes ajFirePulseOuter {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  33%      { transform: scale(1.04, 1.07) skewX(-2deg); }
+  66%      { transform: scale(0.97, 1.03) skewX(2deg); }
+}
+
+@keyframes ajFirePulseInner {
+  0%, 100% { transform: scale(1, 1) translateY(0); }
+  50%      { transform: scale(1.05, 1.09) translateY(-3px); }
+}
+
+.aj-fire-aura.is-roaring .aj-flame-tongue--outer {
+  transform-origin: 124px 190px;
+  animation: ajFirePulseOuter 1.3s ease-in-out infinite;
+}
+
+.aj-fire-aura.is-roaring .aj-flame-tongue--mid {
+  transform-origin: 124px 190px;
+  animation: ajFirePulseInner 0.95s ease-in-out infinite;
+}
+
+@keyframes ajEmberRise {
+  0%   { transform: translateY(18px) scale(0.8); opacity: 0; }
+  25%  { opacity: 0.95; }
+  100% { transform: translateY(-42px) scale(0.25); opacity: 0; }
+}
+
+.aj-fire-aura.is-roaring .aj-ember--1 { animation: ajEmberRise 1.6s ease-out infinite; }
+.aj-fire-aura.is-roaring .aj-ember--2 { animation: ajEmberRise 1.9s 0.3s ease-out infinite; }
+.aj-fire-aura.is-roaring .aj-ember--3 { animation: ajEmberRise 1.5s 0.6s ease-out infinite; }
+.aj-fire-aura.is-roaring .aj-ember--4 { animation: ajEmberRise 2.1s 0.2s ease-out infinite; }
+.aj-fire-aura.is-roaring .aj-ember--5 { animation: ajEmberRise 1.7s 0.8s ease-out infinite; }
+
+/* Chubby mochi squash-and-leap */
+@keyframes ajChubbyLeap {
+  0%   { transform: translate(8px, 18px) scale(1, 1); }
+  20%  { transform: translate(8px, 28px) scale(1.22, 0.76); }
+  48%  { transform: translate(8px, -14px) scale(0.9, 1.14); }
+  72%  { transform: translate(8px, 15px) scale(1.1, 0.91); }
+  88%  { transform: translate(8px, 6px) scale(0.98, 1.03); }
+  100% { transform: translate(8px, 10px) scale(1, 1); }
+}
+
+@keyframes ajChubbyJoy {
+  0%, 100% { transform: translate(8px, 10px) scale(1, 1) rotate(0deg); }
+  50%      { transform: translate(8px, 3px) scale(0.98, 1.03) rotate(-1.5deg); }
+}
+
+@keyframes ajChubbyBreathe {
+  0%, 100% { transform: translate(8px, 10px) scale(1, 1); }
+  50%      { transform: translate(8px, 13px) scale(1.045, 0.96); }
+}
+
+@keyframes ajChubbyListen {
+  0%, 100% { transform: translate(8px, 10px) rotate(-4deg); }
+  50%      { transform: translate(8px, 6px) rotate(4deg); }
+}
+
+.aj-rig-root {
+  transform-origin: 120px 194px;
+}
+
+.aj-anim-leap    { animation: ajChubbyLeap 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.aj-anim-joy     { animation: ajChubbyJoy 1.9s ease-in-out infinite; }
+.aj-anim-breathe { animation: ajChubbyBreathe 3.2s ease-in-out infinite; }
+.aj-anim-listen  { animation: ajChubbyListen 1.8s ease-in-out infinite; }
+
+@keyframes ajCapPop {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35%      { transform: translateY(-7px) rotate(-5deg); }
+  68%      { transform: translateY(2px) rotate(3deg); }
+}
+
+.aj-leaf-hat { transform-origin: 112px 72px; }
+.aj-leaf-hat.is-pop { animation: ajCapPop 0.75s 0.06s cubic-bezier(0.22, 1, 0.36, 1); }
+
+.aj-arm-left {
+  transform-origin: 68px 128px;
+  transform: rotate(-18deg);
+  transition: transform 0.48s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+.aj-arm-left.is-up { transform: rotate(34deg) translate(-3px, -6px); }
+
+.aj-arm-lantern {
+  transform-origin: 156px 128px;
+  transform: rotate(22deg);
+  transition: transform 0.52s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+.aj-arm-lantern.is-up { transform: rotate(-14deg) translate(2px, -6px); }
+
+.aj-foot-right {
+  transform-origin: 136px 176px;
+  transition: transform 0.45s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+.aj-foot-right.is-kick { transform: rotate(-28deg) translate(4px, -6px); }
+
+@keyframes ajLanternSway {
+  0%, 100% { transform: rotate(-8deg); }
+  50%      { transform: rotate(9deg); }
+}
+.aj-lantern-hang { transform-origin: 194px 66px; }
+.aj-lantern-hang.is-sway { animation: ajLanternSway 2.1s ease-in-out infinite; }
+
+@keyframes ajFlameLive {
+  0%, 100% { transform: scale(1, 1); }
+  50%      { transform: scale(1.16, 0.88); }
+}
+.aj-flame-live { transform-origin: 194px 104px; animation: ajFlameLive 0.65s ease-in-out infinite; }
+
+@keyframes ajBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96%           { transform: scaleY(0.1); }
+}
+.aj-blink { transform-origin: 112px 112px; animation: ajBlink 3.6s infinite; }
+
+/* Sunburst + Twin Shockwaves */
+@keyframes ajSpinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.aj-sunburst {
+  position: absolute;
+  inset: -42px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.35);
+  transition: opacity 0.4s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.aj-sunburst.is-lit {
+  opacity: 0.78;
+  transform: scale(1);
+}
+.aj-sunburst svg {
+  width: 100%;
+  height: 100%;
+  animation: ajSpinSlow 24s linear infinite;
+}
+
+@keyframes ajShockRing {
+  0%   { transform: scale(0.25); opacity: 0.95; border-width: 8px; }
+  100% { transform: scale(2.8); opacity: 0; border-width: 1px; }
+}
+.aj-shock-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 96px;
+  height: 96px;
+  margin-left: -48px;
+  margin-top: -48px;
+  border-radius: 999px;
+  border: 6px solid #ff9f1c;
+  opacity: 0;
+  pointer-events: none;
+}
+.aj-shock-ring--outer {
+  border-color: #ffd166;
+}
+.aj-shock-ring.is-fire {
+  animation: ajShockRing 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.aj-shock-ring--outer.is-fire {
+  animation: ajShockRing 0.98s 0.12s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aj-lumi-stage *,
+  .aj-lumi-stage *::before,
+  .aj-lumi-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+html[data-motion="reduced"] .aj-lumi-stage *,
+html[data-motion="reduced"] .aj-lumi-stage *::before,
+html[data-motion="reduced"] .aj-lumi-stage *::after {
+  animation: none !important;
+  transition: none !important;
+}

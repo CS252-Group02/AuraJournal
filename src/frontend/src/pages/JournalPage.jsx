@@ -13,6 +13,7 @@ import { journalDateLabel } from '../features/journal/formatEntryDate.js';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
 import { dailyReflection } from '../features/journal/homeContent.js';
 import { usePreferences } from '../features/settings/usePreferences.js';
+import { useLumiSignal } from '../components/lumi/lumiContext.js';
 import ResumeJournalDrafts from '../features/journal/ResumeJournalDrafts.jsx';
 import { useRecoverableDrafts } from '../features/journal/useRecoverableDrafts.js';
 
@@ -41,6 +42,11 @@ function HomeContent() {
   const [preferences] = usePreferences();
   const ready = status === 'ready';
   const todays = byDay.get(todayKey) || [];
+  useLumiSignal({
+    streakDays: ready ? streak.count : 0,
+    hasEntryToday: ready && todays.length > 0,
+    hasRecapData: ready && entries.length > 0,
+  });
   const shown = todays.length ? todays : entries.slice(0, 3);
   const month = today.toLocaleDateString(undefined, { month: 'long' });
   const last = entries[0] && entryTime(entries[0]);

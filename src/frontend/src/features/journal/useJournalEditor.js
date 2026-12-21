@@ -5,6 +5,7 @@ import { useJournalDraft } from './useJournalDraft.js';
 import { useJournalSave } from './useJournalSave.js';
 import { useJournalNavigationGuard } from './useJournalNavigationGuard.js';
 import { validateJournalDraft } from './journalValidation.js';
+import { useLumi } from '../../components/lumi/lumiContext.js';
 
 export function useJournalEditor({ userId, draftId, initialValue, additionalWork = false,
   onSaved, onDiscard, leaveMessage, canSave, persistEmpty, autoReview = false,
@@ -13,10 +14,12 @@ export function useJournalEditor({ userId, draftId, initialValue, additionalWork
   const origin = resolveJournalOrigin(location.state?.journalOrigin, userId);
   const draft = useJournalDraft({ userId, draftId, initialValue, persistEmpty });
   const leaving = useRef(false);
+  const lumi = useLumi();
   const [discardError, setDiscardError] = useState('');
   const save = useJournalSave({ draft, userId, canSave, onSaved(entry, { draftCleared }) {
     leaving.current = true;
     onSaved?.(entry);
+    if (entry?.streak_event?.extended_today) lumi?.celebrateStreak?.(entry.streak_event);
     // The detail and subsequent lists read fresh server data on mount. Replace
     // the completed editor so browser Back cannot reopen a saved submission.
     const notice = draftCleared

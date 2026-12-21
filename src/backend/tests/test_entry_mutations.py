@@ -13,7 +13,9 @@ from test_api import app, application_for, request  # noqa: F401 - shared authen
 def create_entry(app):
     response = asyncio.run(request(app, "POST", "/api/entries", json={"content": "Original"}))
     assert response.status_code == 201
-    return response.json()
+    data = response.json()
+    data.pop("streak_event", None)
+    return data
 
 
 @pytest.mark.parametrize("method", ["PATCH", "DELETE"])

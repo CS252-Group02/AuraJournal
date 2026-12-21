@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from app.models.journal_entry import PRIMARY_CATEGORIES
+from app.schemas.recap import StreakEvent
 
 
 def _calendar_date(value):
@@ -93,3 +94,7 @@ class EntryResponse(BaseModel):
     ai_summarized_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class EntryCreateResponse(EntryResponse):
+    streak_event: StreakEvent | None = None

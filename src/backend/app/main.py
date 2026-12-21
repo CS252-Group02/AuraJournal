@@ -140,7 +140,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
         ]})
 
     from app.routers.calendar import router as calendar_router
+    from app.routers.recap import router as recap_router
     app.include_router(calendar_router)
+    app.include_router(recap_router)
     app.include_router(journal_qa_router)
     app.include_router(entries_router)
     app.include_router(summaries_router)

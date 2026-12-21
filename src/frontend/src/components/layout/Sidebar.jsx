@@ -27,7 +27,12 @@ export default function Sidebar({ onClose, onNavigate }) {
         {link(item, false, parentActive)}
         {item.children && <ul aria-label={item.label}>{item.children.map(child => <li key={child.label}>{link(child, true)}</li>)}</ul>}
       </li>;
-    })}</ul></nav>
+    })}
+      <li><Link to="/recap" aria-label="Annual Recap" title="Annual Recap" className="sidebar-link"
+        onClick={event => {
+          if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onNavigate?.();
+        }}><span aria-hidden="true">✦</span><span className="sidebar-label">Recap</span></Link></li>
+    </ul></nav>
     <div className="sidebar-utilities">{link({ to: '/settings', label: 'Settings', icon: 'settings' })}</div>
   </aside>;
 }

@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="lumi-guide-title lumi-guide-desc">
+  <title id="lumi-guide-title">Lumi — First-Time Guide</title>
+  <desc id="lumi-guide-desc">Lumi walking forward holding a warm glowing lantern to welcome new users.</desc>
+  <defs>
+    <radialGradient id="lumi-guide-mochi" cx="44%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="68%" stop-color="#f9f1e2" />
+      <stop offset="100%" stop-color="#ead9be" />
+    </radialGradient>
+    <radialGradient id="lumi-guide-cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f1a68d" stop-opacity="0.72" />
+      <stop offset="65%" stop-color="#f1a68d" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#f1a68d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-guide-cap-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#769d81" />
+      <stop offset="100%" stop-color="#4c7258" />
+    </linearGradient>
+    <linearGradient id="lumi-guide-cap-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8bb194" />
+      <stop offset="100%" stop-color="#5d8569" />
+    </linearGradient>
+    <linearGradient id="lumi-guide-cap-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9cc0a4" />
+      <stop offset="100%" stop-color="#70977b" />
+    </linearGradient>
+    <radialGradient id="lumi-guide-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe285" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#ffaa33" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffaa33" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-guide-lantern-lit" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff1b8" />
+      <stop offset="55%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#f5a536" />
+    </linearGradient>
+    <linearGradient id="lumi-guide-lantern-dim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#efe8d8" />
+      <stop offset="100%" stop-color="#d8ccb7" />
+    </linearGradient>
+    <linearGradient id="lumi-guide-paper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffdf7" />
+      <stop offset="100%" stop-color="#efe2c9" />
+    </linearGradient>
+    
+  </defs>
+  <style>
+    .lumi-guide-stroke { stroke: #765c47; stroke-linecap: round; stroke-linejoin: round; }
+    .lumi-guide-cap-stroke { stroke: #3f5d49; stroke-linecap: round; stroke-linejoin: round; }
+    
+    @keyframes lumi-guide-bob {
+      0%, 100% { transform: translateY(0) scale(1, 1); }
+      50% { transform: translateY(-5px) scale(0.985, 1.02); }
+    }
+    @keyframes lumi-guide-sway {
+      0%, 100% { transform: rotate(-6deg); }
+      50% { transform: rotate(7deg); }
+    }
+    @keyframes lumi-guide-arm {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-10deg); }
+    }
+    @keyframes lumi-guide-flame {
+      0%, 100% { transform: scale(1, 1); }
+      50% { transform: scale(1.12, 0.9); }
+    }
+    @keyframes lumi-guide-spark {
+      0%, 100% { opacity: 0.35; transform: scale(0.75); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+    .lumi-guide-rig { transform-origin: 102px 206px; animation: lumi-guide-bob 2.4s ease-in-out infinite; }
+    .lumi-guide-arm-r { transform-origin: 140px 142px; animation: lumi-guide-arm 2.4s ease-in-out infinite; }
+    .lumi-guide-lantern { animation: lumi-guide-sway 2.4s ease-in-out infinite; }
+    .lumi-guide-flame { animation: lumi-guide-flame 0.85s ease-in-out infinite; }
+    .lumi-guide-sp1 { transform-origin: 162px 72px; animation: lumi-guide-spark 1.9s ease-in-out infinite; }
+    .lumi-guide-sp2 { transform-origin: 214px 104px; animation: lumi-guide-spark 2.2s 0.6s ease-in-out infinite; }
+    
+    @media (prefers-reduced-motion: reduce) {
+      .lumi-guide-anim, .lumi-guide-anim * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+  <g class="lumi-guide-anim">
+    
+    <ellipse cx="104" cy="212" rx="48" ry="9" fill="#8b7762" opacity="0.16" />
+    <g class="lumi-guide-rig">
+      <path d="M78 186 C76 198 78 209 88 209 C97 209 98 198 96 188 Z" fill="url(#lumi-guide-mochi)" class="lumi-guide-stroke" stroke-width="3.1" />
+      <path d="M114 186 C117 197 125 206 134 203 C142 200 138 188 130 182 Z" fill="url(#lumi-guide-mochi)" class="lumi-guide-stroke" stroke-width="3.1" />
+      <path d="M68 134 C50 142 42 156 50 164 C58 170 72 158 76 146 Z" fill="url(#lumi-guide-mochi)" class="lumi-guide-stroke" stroke-width="3.1" />
+      <g class="lumi-guide-arm-r">
+        <path d="M148 164 L164 82 C166 74 176 70 190 66" fill="none" stroke="#865f40" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M161 95 L154 81" fill="none" stroke="#865f40" stroke-width="4" stroke-linecap="round" />
+        <path d="M136 134 C150 128 160 135 157 146 C154 155 142 154 134 146 Z" fill="url(#lumi-guide-mochi)" class="lumi-guide-stroke" stroke-width="3.1" />
+        
+    <g class="lumi-guide-lantern" style="transform-origin:188px 67px">
+      <circle cx="188" cy="101" r="42" fill="url(#lumi-guide-halo)" opacity="0.88" class="lumi-guide-halo" />
+      <path d="M182 81 C181 69 195 69 194 81" fill="none" stroke="#6c513c" stroke-width="2.2" />
+      <rect x="177" y="80" width="22" height="5.5" rx="2.5" fill="#8b6343" stroke="#5f432d" stroke-width="2.2" />
+      <path d="M175 85.5 L201 85.5 L205.5 101 L200 118 L176 118 L170.5 101 Z"
+            fill="url(#lumi-guide-lantern-lit)" stroke="#6b4e38" stroke-width="2.5" stroke-linejoin="round" />
+      <path d="M182 85.5 L179 101 L182 118 M194 85.5 L197 101 L194 118"
+            fill="none" stroke="#8b6343" stroke-width="1.4" opacity="0.55" />
+      <rect x="177.5" y="118" width="21" height="5" rx="2.2" fill="#8b6343" stroke="#5f432d" stroke-width="2.2" />
+      <g class="lumi-guide-flame" style="transform-origin:188px 112px" opacity="1">
+        <path d="M188 92 C188 92 196.0 101 195.5 108 C195.0 113 192.0 115.5 188 115.5 C184.0 115.5 181.0 113 180.5 108 C180.0 101 188 92 188 92 Z"
+              fill="#ff871f" />
+        <path d="M188 100 C188 100 192.2 105 192.0 109.5 C191.8 112.5 190.0 114 188 114 C186.0 114 184.2 112.5 184.0 109.5 C183.8 105 188 100 188 100 Z"
+              fill="#fff4b8" />
+      </g>
+    </g>
+        <path class="lumi-guide-sp1" d="M162 66.5 Q162 72 167.5 72 Q162 72 162 77.5 Q162 72 156.5 72 Q162 72 162 66.5 Z" fill="#f5a623" />
+        <path class="lumi-guide-sp2" d="M214 99.5 Q214 104 218.5 104 Q214 104 214 108.5 Q214 104 209.5 104 Q214 104 214 99.5 Z" fill="#f5a623" />
+      </g>
+      
+    <path d="M64 112
+             C61 86 78 74 102 74
+             C126 74 143 86 140 112
+             C150 130 152 156 144 174
+             C137 188 120 192 102 192
+             C84 192 67 188 60 174
+             C52 156 54 130 64 112 Z"
+          fill="url(#lumi-guide-mochi)" class="lumi-guide-stroke" stroke-width="3.2" />
+    <ellipse cx="77" cy="124" rx="12" ry="7.5" fill="url(#lumi-guide-cheek)" />
+    <ellipse cx="127" cy="124" rx="12" ry="7.5" fill="url(#lumi-guide-cheek)" />
+    
+      <path d="M81 120 Q87 113 93 120" fill="none" stroke="#534031" stroke-width="3.2" stroke-linecap="round" />
+      <path d="M111 120 Q117 113 123 120" fill="none" stroke="#534031" stroke-width="3.2" stroke-linecap="round" />
+      <path d="M96 126 Q102 132 108 126" fill="none" stroke="#534031" stroke-width="2.8" stroke-linecap="round" />
+      
+    <g class="lumi-guide-cap" transform="rotate(-2 102 82)">
+      <g transform="">
+        <path d="M101 50 C95 34 82 28 73 33 C77 45 89 51 101 50 Z"
+              fill="url(#lumi-guide-cap-light)" class="lumi-guide-cap-stroke" stroke-width="2.6" />
+        <path d="M79 36 Q90 42 100 49" fill="none" stroke="#3f5d49" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
+        <path d="M101 50 C103 41 106 35 110 33 C113 36 111 43 106 50 Z"
+              fill="url(#lumi-guide-cap-dark)" class="lumi-guide-cap-stroke" stroke-width="2.4" />
+      </g>
+      <path d="M42 94 Q102 106 162 94 L154 86 L50 86 Z"
+            fill="#446850" class="lumi-guide-cap-stroke" stroke-width="2.2" />
+      <path d="M102 50 C74 56 53 72 41 93 C55 95 67 92 77 86 Z"
+            fill="url(#lumi-guide-cap-dark)" class="lumi-guide-cap-stroke" stroke-width="2.7" />
+      <path d="M102 50 C130 56 151 72 163 93 C149 95 137 92 127 86 Z"
+            fill="url(#lumi-guide-cap-dark)" class="lumi-guide-cap-stroke" stroke-width="2.7" />
+      <path d="M102 50 C82 62 66 78 60 94 C74 95 86 91 95 86 Z"
+            fill="url(#lumi-guide-cap-mid)" class="lumi-guide-cap-stroke" stroke-width="2.6" />
+      <path d="M102 50 C122 62 138 78 144 94 C130 95 118 91 109 86 Z"
+            fill="url(#lumi-guide-cap-mid)" class="lumi-guide-cap-stroke" stroke-width="2.6" />
+      <path d="M102 50 C90 66 81 80 80 92 L102 100 L124 92 C123 80 114 66 102 50 Z"
+            fill="url(#lumi-guide-cap-light)" class="lumi-guide-cap-stroke" stroke-width="2.6" />
+      <path d="M102 52 L102 98
+               M102 68 L91 78
+               M102 68 L113 78
+               M102 80 L88 89
+               M102 80 L116 89
+               M86 66 L69 89
+               M118 66 L135 89"
+            fill="none" stroke="#3f5d49" stroke-width="1.35" opacity="0.48" stroke-linecap="round" />
+    </g>
+    </g>
+  </g>
+</svg>
