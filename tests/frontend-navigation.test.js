@@ -89,33 +89,27 @@ test('journal method arrows activate the adjacent link and stop at either end', 
   assert.deepEqual(selected, ['record', 'write', 'focus-write']);
 });
 
-test('book section helpers map routes and step across all six sections without wrapping', () => {
-  assert.equal(bookTabIndex('/'), 0);
-  assert.equal(bookTabIndex('/history/'), 1);
-  assert.equal(bookTabIndex('/journal/new'), 1);
-  assert.equal(bookTabIndex('/record'), 1);
-  assert.equal(bookTabIndex('/journal/entry-1'), 1);
-  assert.equal(bookTabIndex('/dashboard'), 2);
-  assert.equal(bookTabIndex('/reflection'), 3);
-  assert.equal(bookTabIndex('/memories'), 3);
-  assert.equal(bookTabIndex('/reflection-chat/chat-1'), 4);
-  assert.equal(bookTabIndex('/settings'), 5);
-  assert.equal(bookTabIndex('/login'), -1);
-
-  assert.equal(adjacentBookSection('/', -1), null);
-  assert.equal(adjacentBookSection('/', 1), '/history');
-  assert.equal(adjacentBookSection('/history', 1), '/dashboard');
-  assert.equal(adjacentBookSection('/journal/new', -1), '/');
-  assert.equal(adjacentBookSection('/journal/new', 1), '/dashboard');
-  assert.equal(adjacentBookSection('/record', -1), '/');
-  assert.equal(adjacentBookSection('/record', 1), '/dashboard');
-  assert.equal(adjacentBookSection('/journal/entry-1', 1), '/dashboard');
-  assert.equal(adjacentBookSection('/dashboard', 1), '/reflection');
-  assert.equal(adjacentBookSection('/reflection', 1), '/reflection-chat');
-  assert.equal(adjacentBookSection('/reflection-chat/chat-1', 1), '/settings');
-  assert.equal(adjacentBookSection('/settings', 1), null);
-  assert.equal(adjacentBookSection('/settings', -1), '/reflection-chat');
-  assert.equal(adjacentBookSection('/unknown', 1), null);
+test('book section helpers follow Today, Journal and Reflect without wrapping', () => {
+  const groups = [
+    ['/'],
+    ['/history/', '/journal/new', '/record', '/journal/entry-1', '/journal/day/2026-12-21', '/dashboard'],
+    ['/reflection', '/memories', '/reflection-chat', '/reflection-chat/chat-1'],
+  ];
+  const previous = [null, '/', '/history'];
+  const next = ['/history', '/reflection', null];
+  for (const [index, paths] of groups.entries()) {
+    for (const path of paths) {
+      assert.equal(bookTabIndex(path), index, path);
+      assert.equal(adjacentBookSection(path, -1), previous[index], path);
+      assert.equal(adjacentBookSection(path, 1), next[index], path);
+      assert.equal(adjacentBookSection(path, 0), null, path);
+    }
+  }
+  for (const path of ['/settings', '/login', '/unknown']) {
+    assert.equal(bookTabIndex(path), -1, path);
+    assert.equal(adjacentBookSection(path, -1), null, path);
+    assert.equal(adjacentBookSection(path, 1), null, path);
+  }
 });
 
 test('normalizeWheelDelta handles pixel, Firefox line, and page delta modes', () => {
@@ -214,8 +208,8 @@ test('book wheel controller turns one section per gesture, respects scrollable r
     return { handled: controller.handleWheel(event, book), event };
   };
 
-  // Traverse forward through all 6 sections, one gesture at a time, and stop at Settings.
-  for (const expected of ['/history', '/dashboard', '/reflection', '/reflection-chat', '/settings']) {
+  // Traverse the three primary tabs, one gesture at a time, and stop at Reflect.
+  for (const expected of ['/history', '/reflection']) {
     const res = wheel(header, { deltaY: 1, deltaMode: 1 }); // Firefox line tick
     assert.equal(res.handled, true);
     assert.equal(res.event.defaultPrevented, true);
@@ -225,11 +219,11 @@ test('book wheel controller turns one section per gesture, respects scrollable r
   const atEnd = wheel(header, { deltaY: 60 });
   assert.equal(atEnd.handled, false);
   assert.equal(atEnd.event.defaultPrevented, false);
-  assert.equal(currentPath, '/settings');
+  assert.equal(currentPath, '/reflection');
 
   // Traverse back to Today and stop at Today.
   clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
-  for (const expected of ['/reflection-chat', '/reflection', '/dashboard', '/history', '/']) {
+  for (const expected of ['/history', '/']) {
     assert.equal(wheel(header, { deltaY: -40 }).handled, true);
     assert.equal(currentPath, expected);
     clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
@@ -241,7 +235,7 @@ test('book wheel controller turns one section per gesture, respects scrollable r
   currentPath = '/journal/new';
   clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
   assert.equal(wheel(header, { deltaY: 50 }).handled, true);
-  assert.equal(currentPath, '/dashboard');
+  assert.equal(currentPath, '/reflection');
 
   currentPath = '/record';
   clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
@@ -322,7 +316,7 @@ test('book wheel controller turns one section per gesture, respects scrollable r
   allowed = true;
   clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
   assert.equal(wheel(header, { deltaY: 50 }).handled, true);
-  assert.equal(currentPath, '/dashboard');
+  assert.equal(currentPath, '/reflection');
 });
 
 async function loadComponents() {

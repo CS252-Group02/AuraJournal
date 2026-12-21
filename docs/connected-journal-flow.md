@@ -26,6 +26,8 @@ Day discussions introduce no daily-summary generation endpoint.
 `/reflection` uses `week`, `discuss`, and optional zero-based `question`. Selecting a question
 prefills the composer. Sources return to the discussion through the existing journal-origin state.
 `/dashboard` redirects to Journal's calendar or its selected day; old chat URLs remain usable.
+Wheel navigation follows Today, Journal and Reflect. Entry/day and creation routes belong to
+Journal; saved chat routes belong to Reflect. Settings remains outside the wheel sequence.
 The saved weekly summary with two questions is the visible weekly generator. Older recap APIs remain.
 
 ## Verification
