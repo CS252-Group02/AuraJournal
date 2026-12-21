@@ -129,6 +129,22 @@ async function loadComponents() {
 const components = loadComponents();
 const render = (Component, props) => renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(Component, props)));
 
+test('journal creation uses product labels and keeps privacy available without technical hints', async () => {
+  const { Editor } = await components;
+  const html = render(Editor, { value: draft(), onChange() {}, automaticTitle: true, automaticCategory: true });
+  assert.doesNotMatch(html, /Groq|PixelLab|Deepgram|journal-title-hint|journal-category-hint|left blank|Choose automatically/);
+  assert.match(html, /AI artwork/);
+  assert.match(html, /href="\/privacy"/);
+  assert.match(html, /<label for="journal-category">Category<\/label>/);
+  assert.match(html, /<label class="visually-hidden" for="journal-title">Title<\/label>/);
+  for (const [, references] of html.matchAll(/aria-describedby="([^"]+)"/g)) {
+    for (const id of references.split(' ')) assert.ok(html.includes(`id="${id}"`), id);
+  }
+  const invalid = render(Editor, { value: draft(), errors: { title: 'Review title.', category: 'Review category.' }, onChange() {} });
+  assert.match(invalid, /aria-describedby="journal-title-error"/);
+  assert.match(invalid, /aria-describedby="journal-category-error"/);
+});
+
 test('shared presentation exposes labelled title and category controls without helper copy', async () => {
   const { Editor } = await components;
   const html = render(Editor, { value: draft(), onChange() {} });

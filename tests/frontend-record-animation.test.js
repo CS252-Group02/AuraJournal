@@ -215,7 +215,7 @@ test('record controls retain visible Start/Stop labels and disclose HTTP process
   const model = { capture: { status: 'ready' }, capabilities: { uploadAvailable: true }, elapsedSeconds: 0, flow: {} };
   const render = updates => renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(Button, { model: { ...model, ...updates } })));
   assert.match(render({ phase: 'ready' }), /record-trigger/);
-  assert.match(render({ phase: 'ready' }), /Transcribed by Deepgram after you stop/);
+  assert.match(render({ phase: 'ready' }), /Up to 5 minutes/);
   assert.match(render({ phase: 'ready' }), /href="\/settings#ai-privacy"/);
   assert.doesNotMatch(render({ phase: 'recording', capture: { status: 'recording' } }), /ai-privacy/);
   const recording = render({ phase: 'recording', capture: { status: 'recording' }, elapsedSeconds: 12 });

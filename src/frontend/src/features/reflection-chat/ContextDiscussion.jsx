@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createChatWorkspace } from './chatWorkspace.js';
 import { chatApi } from './chatApi.js';
@@ -34,7 +35,7 @@ export default function ContextDiscussion({ context, label, question = '', onBac
       {!state.detail.chat.use_journals ? <button type="button" onClick={workspace.confirmJournalAccess}>Continue with journals</button> :
         <ChatComposer state={state} locale={locale} onLocale={setLocale} onDraft={workspace.setDraft}
           onSend={workspace.send} onReload={workspace.refresh} inputRef={input} />}
-      <p id="chat-journal-note" className="bk-meta-s">Replies come from Groq.</p>
+      <p id="chat-journal-note" className="bk-meta-s"><Link to="/privacy">Privacy</Link></p>
     </>}
   </section>;
 }

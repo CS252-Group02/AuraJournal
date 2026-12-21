@@ -237,7 +237,7 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
   await context.test('written saves and content edits disclose external artwork processing before submission', async () => {
     await navigate('/journal/new', '.journal-editor');
     assert.ok(await evaluate(`(() => {const note=document.querySelector('#journal-art-disclosure'),save=document.querySelector('.journal-editor button[type=submit]');
-      return note&&/Groq.*PixelLab/.test(note.textContent)&&Boolean(note.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
+      return note&&/AI artwork/.test(note.textContent)&&Boolean(note.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
     await navigate('/journal/00000000-0000-4000-8000-000000000001', '.entry-paper');
     await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Edit').click()");
     await browser.waitFor("document.querySelector('.entry-edit .journal-editor')");
