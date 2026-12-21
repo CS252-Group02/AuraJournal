@@ -8,7 +8,8 @@ import LumiCompanionWidget from '../lumi/LumiCompanionWidget.jsx';
 import { LumiContext } from '../lumi/lumiContext.js';
 import StreakCelebrationModal from '../../features/streak/StreakCelebrationModal.jsx';
 import { usePreferences } from '../../features/settings/usePreferences.js';
-import { CREATION_PAGES } from './bookPages.js';
+import { CREATION_PAGES, turnDirection } from './bookPages.js';
+import { suggestScenicTheme } from '../../features/scenic-record/scenicThemes.js';
 import { SPREAD_QUERY } from './pageTurn.js';
 import { activeDestination, navigationMode, shouldGuardLink } from './navigation.js';
 import { usePageDirection } from '../../lib/motion.js';
@@ -25,7 +26,9 @@ export default function AppShell() {
   const [preferences] = usePreferences();
   const [lumiSignal, setLumiSignalState] = useState({});
   const [streakModal, setStreakModal] = useState(null);
+  const [scenicIndex, setScenicIndex] = useState(0);
   const dialog = useRef(null), opener = useRef(null), guard = useRef(null), restoreFocus = useRef(true);
+  const handledStreakKeys = useRef(new Set());
   const drawerMode = !spread;
   const setSignal = useCallback(next => {
     setLumiSignalState(prev => ({ ...prev, ...(next || {}) }));
@@ -58,6 +61,14 @@ export default function AppShell() {
     return () => query.removeEventListener('change', resize);
   }, [closeSidebar]);
   useEffect(() => { closeSidebar(false); }, [location.key, closeSidebar]);
+  useEffect(() => {
+    const streakEvent = location.state?.streakEvent;
+    if (!streakEvent) return;
+    const eventKey = location.key || `${location.pathname}:${streakEvent.current_streak ?? ''}`;
+    if (handledStreakKeys.current.has(eventKey)) return;
+    handledStreakKeys.current.add(eventKey);
+    celebrateStreak(streakEvent);
+  }, [location.key, location.pathname, location.state, celebrateStreak]);
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -74,6 +85,15 @@ export default function AppShell() {
     }
   }, [open, drawerMode]);
   const pageKey = /^\/reflection-chat(?:\/|$)/.test(location.pathname) ? '/reflection-chat' : location.pathname;
+  const previousTurnRef = useRef({ path: location.pathname, turnKey: pageKey, dir: 'none' });
+  const computedTurnDir = previousTurnRef.current.turnKey === pageKey
+    ? previousTurnRef.current.dir
+    : turnDirection(previousTurnRef.current.path, location.pathname);
+  useEffect(() => {
+    previousTurnRef.current = { path: location.pathname, turnKey: pageKey, dir: computedTurnDir };
+  }, [location.pathname, pageKey, computedTurnDir]);
+  const isRecordPage = (location.pathname.replace(/\/+$/, '') || '/') === '/record';
+  const suggestedTheme = suggestScenicTheme(scenicIndex);
   const page = <div key={pageKey} className="page-move" data-direction={direction}>
     <Outlet context={{ openSidebar, sidebarOpen: open, registerNavigationGuard, confirmNavigation }} />
   </div>;
@@ -86,6 +106,11 @@ export default function AppShell() {
   const year = new Date().getFullYear();
   const companion = <LumiCompanionWidget
     turnKey={pageKey}
+    turnDirection={computedTurnDir}
+    isRecordPage={isRecordPage}
+    suggestedTheme={suggestedTheme}
+    onAcceptScenicTheme={id => navigate(`/record/scenic?theme=${encodeURIComponent(id)}`, { state: location.state })}
+    onCycleScenicTheme={() => setScenicIndex(i => i + 1)}
     isRecording={Boolean(lumiSignal.isRecording)}
     isWriting={Boolean(lumiSignal.isWriting)}
     isReflecting={Boolean(lumiSignal.isReflecting)}

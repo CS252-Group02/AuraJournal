@@ -26,7 +26,8 @@ export function useJournalEditor({ userId, draftId, initialValue, additionalWork
       ? 'Your journal is saved.'
       : 'Your journal is saved. The device draft could not be cleared. Reopen New Journal and discard the retained copy.';
     navigate(`/journal/${entry.id}`, { replace: true, state: { journalOrigin: origin,
-      journalNotice: notice } });
+      journalNotice: notice,
+      ...(entry?.streak_event?.extended_today ? { streakEvent: entry.streak_event } : {}) } });
   } });
   const autoReviewStarted = useRef(false);
   useEffect(() => {

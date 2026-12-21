@@ -1,23 +1,28 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { LumiMascot } from './LumiMascot';
-import { useLumi } from './lumiContext';
-import { DEFAULT_QUOTES, nextLumiStage, resolveLumiPose } from './lumiPoses';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { LumiBlanketSleepSvg } from './LumiBlanketSleepSvg.jsx';
+import { LumiEffortFlipSvg } from './LumiEffortFlipSvg.jsx';
+import { LumiMascot } from './LumiMascot.jsx';
+import { useLumi } from './lumiContext.js';
+import {
+  DEFAULT_QUOTES,
+  randomIdleSleepDelayMs,
+  resolveLumiPose,
+} from './lumiPoses.js';
 
-const RECAP_DISMISS_KEY = 'aurajournal_lumi_recap_dismissed';
-const FIRST_MOVE_DELAY_MS = 2500;
-const STAGE_INTERVAL_MS = 8000;
-const WALK_STEP_INTERVAL_MS = 1800;
-const HOP_DURATION_MS = 560;
 const DESKTOP_MEDIA_QUERY = '(min-width: 1180px)';
-const DESKTOP_SIZE = 152;
-const MOBILE_SIZE = 104;
-const WALK_RATIOS = [0, 0.5, 1, 0.5];
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+const DESKTOP_SIZE = 136;
+const MOBILE_SIZE = 92;
+const FLIP_DURATION_MS = 850;
+const DROWSY_DURATION_MS = 1800;
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'focusin'];
 
 function isReducedMotionActive() {
   if (typeof window === 'undefined') return false;
   return Boolean(
-    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-      || document.documentElement?.getAttribute('data-motion') === 'reduced',
+    window.matchMedia?.(REDUCED_MOTION_QUERY)?.matches
+      || (typeof document !== 'undefined'
+        && document.documentElement?.getAttribute('data-motion') === 'reduced'),
   );
 }
 
@@ -74,62 +79,50 @@ function measureLayout() {
   };
 }
 
-function computeStagePosition({ stage, size, layout, walkStep, cardOpen }) {
+export function computeCompanionPosition({ flippingSide, size, layout }) {
   const { viewportW, viewportH, book } = layout;
-  let x = -Math.round(size * 0.46);
-  let y = viewportH - size - 28;
+  const pad = viewportW < 1180 ? 8 : 12;
 
-  if (stage === 'walk-bottom-rim') {
-    const leftX = Math.max(12, Math.round(book.left + book.width * 0.10));
-    const rightX = Math.max(
-      leftX + 48,
-      Math.min(viewportW - size - 12, Math.round(book.right - book.width * 0.10 - size)),
+  if (flippingSide === 'right') {
+    const x = Math.max(
+      pad,
+      Math.min(viewportW - size - pad, Math.round(book.right - size * 0.34)),
     );
-    const ratio = WALK_RATIOS[walkStep % WALK_RATIOS.length];
-    x = Math.round(leftX + (rightX - leftX) * ratio);
-    y = Math.max(4, Math.min(viewportH - size - 4, Math.round(book.bottom - size + 16)));
-  } else if (stage === 'peek-top-rim') {
-    x = Math.round(book.left + book.width * 0.24);
-    y = -Math.round(size * 0.44);
-  } else if (stage === 'peek-right-recap') {
-    x = viewportW - Math.round(size * 0.54);
-    y = Math.max(96, Math.min(viewportH - size - 16, Math.round(book.top + 190)));
+    const y = Math.max(
+      pad,
+      Math.min(viewportH - size - pad, Math.round(book.top + book.height * 0.62 - size * 0.5)),
+    );
+    return { x, y, alignRight: true, placeCardBelow: y < 220 };
   }
 
-  if (!cardOpen) {
-    return { x, y, alignRight: false, placeCardBelow: false };
+  if (flippingSide === 'left') {
+    const x = Math.max(
+      pad,
+      Math.min(viewportW - size - pad, Math.round(book.left - size * 0.66)),
+    );
+    const y = Math.max(
+      pad,
+      Math.min(viewportH - size - pad, Math.round(book.top + book.height * 0.62 - size * 0.5)),
+    );
+    return { x, y, alignRight: false, placeCardBelow: y < 220 };
   }
 
-  const alignRight = x > viewportW / 2;
-  const placeCardBelow = y < 240;
-  const cardWidth = viewportW < 1180 ? Math.min(260, viewportW - 32) : 272;
-
-  const clampedX = alignRight
-    ? Math.max(cardWidth - size + 16, Math.min(x, viewportW - size - 16))
-    : Math.max(16, Math.min(x, viewportW - cardWidth - 16));
-
-  const clampedY = placeCardBelow
-    ? Math.max(16, Math.min(y, Math.max(16, viewportH - size - 240)))
-    : Math.max(
-        Math.min(240, Math.max(16, viewportH - size - 20)),
-        Math.min(y, viewportH - size - 20),
-      );
-
-  return { x: clampedX, y: clampedY, alignRight, placeCardBelow };
-}
-
-function readRecapDismissed() {
-  if (typeof sessionStorage === 'undefined') return false;
-  try {
-    return sessionStorage.getItem(RECAP_DISMISS_KEY) === '1';
-  } catch {
-    return false;
-  }
+  // Calm grounded bottom-left perch beside the open book (always fully visible)
+  const x = Math.max(
+    pad,
+    Math.min(viewportW - size - pad, Math.round(book.left - size * 0.85)),
+  );
+  const y = Math.max(
+    pad,
+    Math.min(viewportH - size - pad, Math.round(book.bottom - size + 8)),
+  );
+  return { x, y, alignRight: false, placeCardBelow: y < 220 };
 }
 
 /**
- * Lifeful 3D spatial Lumi companion anchored to the physical book/screen edges.
- * Never overlaps journal text and keeps pages clean when closed.
+ * Grounded Lumi companion perched calmly beside the bottom-left edge of the open book.
+ * Performs a grimacing page-edge heave on page flips, falls asleep under a cozy
+ * quilted blanket after a random idle interval, and offers scenic prompts on /record.
  */
 export function LumiCompanionWidget({
   assetBasePath = '/lumi',
@@ -140,6 +133,11 @@ export function LumiCompanionWidget({
   hasEntryToday: hasEntryTodayProp,
   hasRecapData: hasRecapDataProp,
   turnKey,
+  turnDirection = 'none',
+  isRecordPage = false,
+  suggestedTheme = null,
+  onAcceptScenicTheme,
+  onCycleScenicTheme,
   quotes = DEFAULT_QUOTES,
   onStartEntry,
   onOpenRecap,
@@ -154,114 +152,171 @@ export function LumiCompanionWidget({
   const hasEntryToday = hasEntryTodayProp ?? Boolean(signal.hasEntryToday);
   const hasRecapData = hasRecapDataProp ?? Boolean(signal.hasRecapData);
 
-  const isBusy = isRecording || isWriting || isReflecting;
-
   const [cardOpen, setCardOpen] = useState(false);
   const [mode, setMode] = useState('quote');
   const [quoteIdx, setQuoteIdx] = useState(0);
-  const [stage, setStage] = useState('peek-left');
-  const [hasMovedOnce, setHasMovedOnce] = useState(false);
-  const [walkState, setWalkState] = useState({ step: 0, facingLeft: false });
-  const [isHopping, setIsHopping] = useState(false);
+  const [scenicDismissed, setScenicDismissed] = useState(false);
+  const [flipState, setFlipState] = useState({ side: null, seq: 0 });
+  const [sleepPhase, setSleepPhase] = useState('awake');
   const [mascotSize, setMascotSize] = useState(readMascotSize);
   const [layout, setLayout] = useState(measureLayout);
-  const [recapDismissed, setRecapDismissed] = useState(readRecapDismissed);
+  const [reducedMotion, setReducedMotion] = useState(isReducedMotionActive);
 
   const rootRef = useRef(null);
   const prevTurnKeyRef = useRef(turnKey);
-  const hopTimerRef = useRef(null);
+  const flipTimerRef = useRef(null);
+  const idleTimerRef = useRef(null);
+  const drowsyTimerRef = useRef(null);
 
+  const flippingSide = flipState.side;
+
+  const clearSleepTimers = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (idleTimerRef.current) {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+    if (drowsyTimerRef.current) {
+      window.clearTimeout(drowsyTimerRef.current);
+      drowsyTimerRef.current = null;
+    }
+  }, []);
+
+  // Track responsive mascot size, .book geometry, and reduced-motion preference
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const syncMetrics = () => {
       setMascotSize(readMascotSize());
       setLayout(measureLayout());
+      setReducedMotion(isReducedMotionActive());
     };
     syncMetrics();
 
-    const mq = window.matchMedia?.(DESKTOP_MEDIA_QUERY);
+    const sizeMq = window.matchMedia?.(DESKTOP_MEDIA_QUERY);
+    const motionMq = window.matchMedia?.(REDUCED_MOTION_QUERY);
     window.addEventListener('resize', syncMetrics);
-    if (mq?.addEventListener) {
-      mq.addEventListener('change', syncMetrics);
-    } else if (mq?.addListener) {
-      mq.addListener(syncMetrics);
+
+    const bindMq = (mq) => {
+      if (mq?.addEventListener) mq.addEventListener('change', syncMetrics);
+      else if (mq?.addListener) mq.addListener(syncMetrics);
+    };
+    const unbindMq = (mq) => {
+      if (mq?.removeEventListener) mq.removeEventListener('change', syncMetrics);
+      else if (mq?.removeListener) mq.removeListener(syncMetrics);
+    };
+    bindMq(sizeMq);
+    bindMq(motionMq);
+
+    let observer = null;
+    if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.documentElement) {
+      observer = new MutationObserver(syncMetrics);
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-motion'],
+      });
     }
 
     return () => {
       window.removeEventListener('resize', syncMetrics);
-      if (mq?.removeEventListener) {
-        mq.removeEventListener('change', syncMetrics);
-      } else if (mq?.removeListener) {
-        mq.removeListener(syncMetrics);
-      }
+      unbindMq(sizeMq);
+      unbindMq(motionMq);
+      observer?.disconnect();
     };
   }, []);
 
+  // Reset scenic suggestion dismissal when leaving the audio record page
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    setLayout(measureLayout());
+    if (!isRecordPage) setScenicDismissed(false);
+  }, [isRecordPage]);
+
+  // Clear active flip cleanly if reduced motion is enabled mid-animation
+  useEffect(() => {
+    if (!reducedMotion) return undefined;
+    if (flipTimerRef.current && typeof window !== 'undefined') {
+      window.clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+    }
+    setFlipState((prev) => (prev.side ? { ...prev, side: null } : prev));
     return undefined;
-  }, [stage]);
+  }, [reducedMotion]);
 
-  useEffect(() => {
-    if (isReducedMotionActive()) {
-      setStage('peek-left');
-      return undefined;
-    }
-    if (isBusy) {
-      setStage('walk-bottom-rim');
-      return undefined;
-    }
-    if (cardOpen) return undefined;
-
-    if (!hasMovedOnce) {
-      const firstTimer = window.setTimeout(() => {
-        setHasMovedOnce(true);
-        setStage((prev) => nextLumiStage(prev, { hasRecapData, recapDismissed, isBusy: false }));
-      }, FIRST_MOVE_DELAY_MS);
-      return () => window.clearTimeout(firstTimer);
-    }
-
-    const timer = window.setInterval(() => {
-      setStage((prev) => nextLumiStage(prev, { hasRecapData, recapDismissed, isBusy: false }));
-    }, STAGE_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [isBusy, cardOpen, hasRecapData, recapDismissed, hasMovedOnce]);
-
-  useEffect(() => {
-    if (stage !== 'walk-bottom-rim' || cardOpen || isReducedMotionActive()) {
-      setWalkState({ step: 0, facingLeft: false });
-      return undefined;
-    }
-    const walkTimer = window.setInterval(() => {
-      setWalkState(({ step }) => {
-        const next = (step + 1) % WALK_RATIOS.length;
-        return { step: next, facingLeft: next === 3 || next === 0 };
-      });
-    }, WALK_STEP_INTERVAL_MS);
-    return () => window.clearInterval(walkTimer);
-  }, [stage, cardOpen]);
-
+  // Page-flip effort animation synced to pageTurn.js (850ms)
   useEffect(() => {
     if (prevTurnKeyRef.current === turnKey) return undefined;
     prevTurnKeyRef.current = turnKey;
-    if (isReducedMotionActive()) return undefined;
 
-    setIsHopping(true);
-    if (hopTimerRef.current) window.clearTimeout(hopTimerRef.current);
-    hopTimerRef.current = window.setTimeout(() => {
-      setIsHopping(false);
-      hopTimerRef.current = null;
-    }, HOP_DURATION_MS);
+    if (typeof window === 'undefined') return undefined;
+    if (reducedMotion || isReducedMotionActive()) return undefined;
+    if (turnDirection !== 'forward' && turnDirection !== 'back') return undefined;
+
+    const side = turnDirection === 'forward' ? 'right' : 'left';
+    clearSleepTimers();
+    setSleepPhase('awake');
+    setCardOpen(false);
+    setLayout(measureLayout());
+    setFlipState((prev) => ({ side, seq: prev.seq + 1 }));
+
+    if (flipTimerRef.current) window.clearTimeout(flipTimerRef.current);
+    flipTimerRef.current = window.setTimeout(() => {
+      setFlipState((prev) => ({ ...prev, side: null }));
+      flipTimerRef.current = null;
+    }, FLIP_DURATION_MS);
+
     return undefined;
-  }, [turnKey]);
+  }, [turnKey, turnDirection, reducedMotion, clearSleepTimers]);
 
+  // Clear flip timer on unmount
   useEffect(() => () => {
-    if (hopTimerRef.current && typeof window !== 'undefined') {
-      window.clearTimeout(hopTimerRef.current);
+    if (flipTimerRef.current && typeof window !== 'undefined') {
+      window.clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
     }
-  }, []);
+    clearSleepTimers();
+  }, [clearSleepTimers]);
 
+  // Random idle -> drowsy (1.8s) -> sleeping under blanket, waking on real user activity
+  const sleepPaused = isRecording || isWriting || cardOpen || Boolean(flippingSide) || reducedMotion;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    if (sleepPaused) {
+      clearSleepTimers();
+      setSleepPhase('awake');
+      return undefined;
+    }
+
+    const scheduleIdleSleep = () => {
+      clearSleepTimers();
+      const delay = randomIdleSleepDelayMs();
+      idleTimerRef.current = window.setTimeout(() => {
+        idleTimerRef.current = null;
+        setSleepPhase('drowsy');
+        drowsyTimerRef.current = window.setTimeout(() => {
+          drowsyTimerRef.current = null;
+          setSleepPhase('sleeping');
+        }, DROWSY_DURATION_MS);
+      }, delay);
+    };
+
+    const handleActivity = () => {
+      setSleepPhase((prev) => (prev === 'awake' ? prev : 'awake'));
+      scheduleIdleSleep();
+    };
+
+    scheduleIdleSleep();
+    for (const eventName of ACTIVITY_EVENTS) {
+      window.addEventListener(eventName, handleActivity, { passive: true });
+    }
+
+    return () => {
+      clearSleepTimers();
+      for (const eventName of ACTIVITY_EVENTS) {
+        window.removeEventListener(eventName, handleActivity);
+      }
+    };
+  }, [sleepPaused, clearSleepTimers]);
+
+  // Close click card on Escape or outside pointerdown
   useEffect(() => {
     if (!cardOpen || typeof document === 'undefined') return undefined;
     const handleKeyDown = (event) => {
@@ -280,59 +335,103 @@ export function LumiCompanionWidget({
     };
   }, [cardOpen]);
 
-  const effectiveMode = stage === 'peek-right-recap' && !cardOpen && !isBusy ? 'recap' : mode;
-  const activePose = resolveLumiPose({
+  const basePose = resolveLumiPose({
     isRecording,
     isWriting,
     isReflecting,
-    mode: effectiveMode,
+    mode,
     cardOpen,
     hasEntryToday,
     streakDays,
   });
+  const activePose = sleepPhase === 'drowsy' ? 'sleepy' : basePose;
 
   const safeQuotes = quotes.length > 0 ? quotes : DEFAULT_QUOTES;
   const activeQuote = safeQuotes[quoteIdx % safeQuotes.length];
 
   const handleMascotClick = () => {
+    if (sleepPhase !== 'awake') {
+      clearSleepTimers();
+      setSleepPhase('awake');
+    }
+    setLayout(measureLayout());
     setCardOpen((prev) => !prev);
   };
 
-  const handleDismissRecap = (event) => {
-    event.stopPropagation();
-    setRecapDismissed(true);
-    if (typeof sessionStorage !== 'undefined') {
-      try {
-        sessionStorage.setItem(RECAP_DISMISS_KEY, '1');
-      } catch {
-        // Ignore storage restrictions
-      }
-    }
-    setStage('peek-left');
-  };
+  const showScenicSuggestion = Boolean(
+    isRecordPage === true
+      && !isRecording
+      && !cardOpen
+      && suggestedTheme?.prompt
+      && !scenicDismissed
+      && !flippingSide,
+  );
 
-  const placement = computeStagePosition({
-    stage,
+  const placement = computeCompanionPosition({
+    flippingSide,
     size: mascotSize,
     layout,
-    walkStep: walkState.step,
-    cardOpen,
   });
 
-  const stageClass = cardOpen ? 'lumi-stage--popped' : `lumi-stage--${stage}`;
+  const stateClass = flippingSide
+    ? `lumi-state--flipping lumi-state--flipping-${flippingSide}`
+    : 'lumi-state--perched';
+  const sleepClass = !flippingSide && sleepPhase !== 'awake'
+    ? `lumi-sleep--${sleepPhase}`
+    : '';
   const alignClass = placement.alignRight ? 'is-align-right' : '';
   const belowClass = placement.placeCardBelow ? 'is-card-below' : '';
-  const facingClass = stage === 'walk-bottom-rim' && !cardOpen && walkState.facingLeft
-    ? 'is-facing-left'
-    : '';
 
   return (
     <aside
       ref={rootRef}
-      className={`lumi-companion ${stageClass} ${alignClass} ${belowClass}`.trim()}
+      className={`lumi-companion ${stateClass} ${sleepClass} ${alignClass} ${belowClass}`.trim()}
+      data-lumi-state={flippingSide ? `flipping-${flippingSide}` : 'perched'}
+      data-sleep-phase={sleepPhase}
       style={{ transform: `translate3d(${placement.x}px, ${placement.y}px, 0)` }}
       aria-label="Lumi journaling companion"
     >
+      {showScenicSuggestion && (
+        <div
+          className="lumi-scenic-bubble"
+          role="region"
+          aria-label="Scenic theme suggestion"
+          data-lumi-scenic="true"
+        >
+          <div className="lumi-scenic-header">
+            <p className="lumi-scenic-prompt">{suggestedTheme.prompt}</p>
+            <button
+              type="button"
+              className="lumi-icon-close lumi-scenic-close"
+              onClick={() => setScenicDismissed(true)}
+              aria-label="Dismiss scenic suggestion"
+            >
+              ×
+            </button>
+          </div>
+          <div className="lumi-scenic-actions">
+            <button
+              type="button"
+              className="lumi-btn-primary lumi-scenic-accept"
+              onClick={() => {
+                onAcceptScenicTheme?.(suggestedTheme.id);
+                setScenicDismissed(true);
+              }}
+            >
+              Let&apos;s go
+            </button>
+            <button
+              type="button"
+              className="lumi-btn-ghost lumi-scenic-cycle"
+              onClick={() => onCycleScenicTheme?.()}
+            >
+              Another scene
+            </button>
+          </div>
+          <span className="lumi-bubble-tail" aria-hidden="true" />
+        </div>
+      )}
+
       {cardOpen && (
         <div className="lumi-paper-card" role="dialog" aria-label="Lumi note">
           <div className="lumi-card-header">
@@ -429,39 +528,40 @@ export function LumiCompanionWidget({
       )}
 
       <div className="lumi-avatar-row">
-        <div className="lumi-3d-body">
-          <div className={`lumi-hop-wrap ${isHopping ? 'is-hopping' : ''}`}>
-            <div className={`lumi-facing-flip ${facingClass}`}>
-              <LumiMascot
-                pose={activePose}
-                size={mascotSize}
-                assetBasePath={assetBasePath}
+        <div className="lumi-avatar-motion">
+          {flippingSide ? (
+            <span
+              key={`flip-${flipState.seq}`}
+              className="lumi-mascot-stage lumi-flip-motion"
+              style={{ width: mascotSize, height: mascotSize }}
+            >
+              <span className="lumi-ground-shadow lumi-ground-shadow--effort" aria-hidden="true" />
+              <LumiEffortFlipSvg side={flippingSide} size={mascotSize} />
+            </span>
+          ) : sleepPhase === 'sleeping' ? (
+            <span className="lumi-mascot-stage" style={{ width: mascotSize, height: mascotSize }}>
+              <span className="lumi-ground-shadow lumi-ground-shadow--sleep" aria-hidden="true" />
+              <button
+                type="button"
                 onClick={handleMascotClick}
-                ariaLabel={cardOpen ? 'Close Lumi note' : 'Open Lumi note'}
-              />
-            </div>
-          </div>
+                aria-label="Wake Lumi and open Lumi note"
+                className="lumi-mascot-btn lumi-mascot-btn--sleeping"
+                style={{ width: mascotSize, height: mascotSize, cursor: 'pointer' }}
+              >
+                <LumiBlanketSleepSvg size={mascotSize} />
+              </button>
+            </span>
+          ) : (
+            <LumiMascot
+              pose={activePose}
+              size={mascotSize}
+              assetBasePath={assetBasePath}
+              paused={reducedMotion}
+              onClick={handleMascotClick}
+              ariaLabel={cardOpen ? 'Close Lumi note' : 'Open Lumi note'}
+            />
+          )}
         </div>
-
-        {stage === 'peek-right-recap' && !cardOpen && !recapDismissed && hasRecapData && (
-          <div className="lumi-whisper-pill">
-            <button
-              type="button"
-              className="lumi-whisper-action"
-              onClick={() => onOpenRecap?.()}
-            >
-              2026 Recap ✨
-            </button>
-            <button
-              type="button"
-              className="lumi-whisper-close"
-              onClick={handleDismissRecap}
-              aria-label="Dismiss recap whisper"
-            >
-              ×
-            </button>
-          </div>
-        )}
 
         {isRecording && <span className="lumi-status-pill">Listening…</span>}
       </div>

@@ -156,19 +156,15 @@ export function resolveLumiPose({
   return 'reading';
 }
 
-const IDLE_STAGES = ['peek-left', 'walk-bottom-rim', 'peek-top-rim', 'peek-right-recap'];
+export const IDLE_SLEEP_MIN_MS = 25000;
+export const IDLE_SLEEP_MAX_MS = 45000;
 
 /**
- * Cycle spatial idle stages cleanly while respecting busy/recap availability.
+ * Return a random integer delay in [25000, 45000] ms before idle Lumi grows drowsy.
  */
-export function nextLumiStage(
-  currentStage = 'peek-left',
-  { hasRecapData = false, recapDismissed = false, isBusy = false } = {},
-) {
-  if (isBusy) return 'walk-bottom-rim';
-  const available = hasRecapData && !recapDismissed
-    ? IDLE_STAGES
-    : ['peek-left', 'walk-bottom-rim', 'peek-top-rim'];
-  const idx = available.indexOf(currentStage);
-  return available[(idx + 1) % available.length];
+export function randomIdleSleepDelayMs(rng = Math.random) {
+  const sample = typeof rng === 'function' ? Number(rng()) : Math.random();
+  const clamped = Number.isFinite(sample) ? Math.min(Math.max(sample, 0), 1) : 0;
+  const span = IDLE_SLEEP_MAX_MS - IDLE_SLEEP_MIN_MS + 1;
+  return Math.min(IDLE_SLEEP_MAX_MS, IDLE_SLEEP_MIN_MS + Math.floor(clamped * span));
 }
