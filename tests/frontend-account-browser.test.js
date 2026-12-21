@@ -347,11 +347,13 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await navigate('/journal/new', '.journal-editor'); await fill('#journal-content', 'Approved departure');
     await openMenu(); acceptDialogs = true;
     await clickText('Log out');
-    await browser.waitFor("location.pathname === '/login' && document.querySelector('.login')");
+    await browser.waitFor("location.pathname === '/' && document.querySelector('.aj-landing')");
     assert.equal(dialogs.length, start + 3);
     assert.equal(await logoutCalls(), 1);
     assert.equal(await theme(), 'dark');
     acceptDialogs = false;
+    await click('.aj-landing a[href="/login"]');
+    await browser.waitFor("location.pathname === '/login' && document.querySelector('.login')");
     await browser.screenshot(`${screenshots}/login-dark.png`);
   });
 
@@ -381,7 +383,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
     await evaluate('__fixture.releaseSave()'); await browser.waitFor("!document.querySelector('#journal-content')");
     await key('Escape'); await clickText('Edit'); await fill('#journal-content', 'Another unsaved change');
     await openMenu(); acceptDialogs = true; await clickText('Log out');
-    await browser.waitFor("location.pathname === '/login'");
+    await browser.waitFor("location.pathname === '/' && document.querySelector('.aj-landing')");
     assert.equal(dialogs.length, start + 2); assert.equal(await logoutCalls(), 1);
     acceptDialogs = false;
   });
@@ -396,7 +398,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
     assert.match(await evaluate('document.body.innerText'), /Logout could not be confirmed/);
     assert.equal(await theme(), 'dark');
     await evaluate('__fixture.failLogout = false'); await clickText('Retry logout');
-    await browser.waitFor("location.pathname === '/login'");
+    await browser.waitFor("location.pathname === '/' && document.querySelector('.aj-landing')");
     assert.equal(await logoutCalls(), 2);
   });
 

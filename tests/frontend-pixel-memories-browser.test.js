@@ -260,7 +260,7 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     const created = await evaluate('__memories.created.length');
     await click('.account-trigger');
     await evaluate("Array.from(document.querySelectorAll('.account-panel button')).find(b=>b.textContent==='Log out').click()");
-    await browser.waitFor("location.pathname==='/login'");
+    await browser.waitFor("location.pathname==='/' && document.querySelector('.aj-landing')");
     assert.ok(await evaluate(`__memories.revoked.length>=${created}`));
     assert.equal(await evaluate("document.querySelectorAll('.pixel-memory-art').length"), 0);
     const oldIdentity = await evaluate('__memories.identity');

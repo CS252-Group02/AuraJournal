@@ -13,10 +13,11 @@ import ReflectionPage from './pages/ReflectionPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import DayPage from './pages/DayPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import LandingPage from './pages/LandingPage.jsx';
 import { CookieNoticePage, PrivacyPolicyPage, TermsOfServicePage } from './features/privacy/PolicyPages.jsx';
 import AppShell from './components/layout/AppShell.jsx';
 import './styles/index.css';
-import { AuthProvider, GuestPage, PrivatePage } from './auth/Auth.jsx';
+import { AuthProvider, GuestPage, PrivatePage, useAuth } from './auth/Auth.jsx';
 import { ThemeProvider } from './theme/ThemeProvider.jsx';
 import { applyMotion } from './features/settings/preferences.js';
 
@@ -35,17 +36,24 @@ function MemoriesRedirect() {
   params.set('section', 'pixels');
   return <Navigate to={`/reflection?${params}#pixel-memories-heading`} replace state={location.state} />;
 }
+function RootOrShell() {
+  const { user } = useAuth();
+  const location = useLocation();
+  if (!user && location.pathname === '/') return <LandingPage />;
+  return <PrivatePage><AppShell /></PrivatePage>;
+}
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ThemeProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/welcome" element={<LandingPage />} />
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/terms" element={<TermsOfServicePage />} />
           <Route path="/cookies" element={<CookieNoticePage />} />
           <Route element={<AuthProvider><Outlet /></AuthProvider>}>
-            <Route element={<PrivatePage><AppShell /></PrivatePage>}>
+            <Route element={<RootOrShell />}>
               <Route index element={<JournalPage />} />
               <Route path="/dashboard" element={<DashboardRedirect />} />
               <Route path="/memories" element={<MemoriesRedirect />} />

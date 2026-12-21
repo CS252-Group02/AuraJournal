@@ -43,7 +43,6 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
   border-radius: 16px; background: var(--book-cover);
   box-shadow: 0 18px 40px color-mix(in srgb, var(--aj-shadow) 24%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--aj-shadow) 22%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
-  transition: left 300ms var(--ease-drawer), right 300ms var(--ease-drawer), bottom 300ms var(--ease-drawer);
 }
 .book-spread {
   position: relative; z-index: 1; height: 100%;
@@ -84,7 +83,7 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
   .book-cover { left: calc(-14px - var(--book-lw)); }
   .book-cover::after {
     content: ''; position: absolute; top: 0; bottom: 0; width: 20px;
-    left: calc(50% + (var(--book-lw) - var(--book-rw)) / 2 - 10px);
+    left: calc(50% - 10px);
     background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--aj-shadow) 26%, transparent) 50%, transparent);
   }
   .book-spread {
@@ -110,7 +109,7 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
   .book-scroll > .bk-fill { min-height: 100%; display: flex; flex-direction: column; }
   .book-tabs {
     position: absolute; z-index: 1; top: 40px; right: calc(-30px - var(--book-rw));
-    display: flex; flex-direction: column; gap: 6px; transition: right 300ms var(--ease-drawer);
+    display: flex; flex-direction: column; gap: 6px;
   }
   .book-tabs a {
     width: 30px; padding: 14px 7px; border-radius: 0 8px 8px 0; writing-mode: vertical-rl;

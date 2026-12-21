@@ -7,7 +7,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { navigationMode, shouldGuardLink } from '../src/frontend/src/components/layout/navigation.js';
-import { adjacentBookSection, bookTabIndex } from '../src/frontend/src/components/layout/bookPages.js';
+import { adjacentBookSection, bookTabIndex, bookThickness, turnDirection } from '../src/frontend/src/components/layout/bookPages.js';
 import {
   GESTURE_IDLE_MS,
   LINE_DELTA_PX,
@@ -92,7 +92,7 @@ test('journal method arrows activate the adjacent link and stop at either end', 
 test('book section helpers follow Today, Journal and Reflect without wrapping', () => {
   const groups = [
     ['/'],
-    ['/history/', '/journal/new', '/record', '/journal/entry-1', '/journal/day/2026-12-21', '/dashboard'],
+    ['/history/', '/journal/entry-1', '/journal/day/2026-12-21', '/dashboard'],
     ['/reflection', '/memories', '/reflection-chat', '/reflection-chat/chat-1'],
   ];
   const previous = [null, '/', '/history'];
@@ -105,11 +105,28 @@ test('book section helpers follow Today, Journal and Reflect without wrapping', 
       assert.equal(adjacentBookSection(path, 0), null, path);
     }
   }
+  assert.equal(bookTabIndex('/journal/new'), -1);
+  assert.equal(bookTabIndex('/record'), -1);
+  assert.equal(adjacentBookSection('/journal/new', -1), null);
+  assert.equal(adjacentBookSection('/journal/new', 1), '/record');
+  assert.equal(adjacentBookSection('/journal/new', 0), null);
+  assert.equal(adjacentBookSection('/record', -1), '/journal/new');
+  assert.equal(adjacentBookSection('/record', 1), null);
+  assert.equal(adjacentBookSection('/record', 0), null);
+  assert.equal(turnDirection('/journal/new', '/record'), 'forward');
+  assert.equal(turnDirection('/record', '/journal/new'), 'back');
   for (const path of ['/settings', '/login', '/unknown']) {
     assert.equal(bookTabIndex(path), -1, path);
     assert.equal(adjacentBookSection(path, -1), null, path);
     assert.equal(adjacentBookSection(path, 1), null, path);
   }
+});
+
+test('bookThickness keeps left and right page stacks equal and stationary across sections', () => {
+  const base = bookThickness(0);
+  assert.equal(base['--book-lw'], base['--book-rw']);
+  assert.deepEqual(bookThickness(2), base);
+  assert.deepEqual(bookThickness(6), base);
 });
 
 test('normalizeWheelDelta handles pixel, Firefox line, and page delta modes', () => {
@@ -231,18 +248,22 @@ test('book wheel controller turns one section per gesture, respects scrollable r
   assert.equal(wheel(header, { deltaY: -40 }).handled, false);
   assert.equal(currentPath, '/');
 
-  // Creation and Record map to Journal section position.
+  // Write and Record form a two-page pair (Write on left, Record on right) that never scrolls into other sections.
   currentPath = '/journal/new';
   clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  assert.equal(wheel(header, { deltaY: -50 }).handled, false);
+  assert.equal(currentPath, '/journal/new');
   assert.equal(wheel(header, { deltaY: 50 }).handled, true);
-  assert.equal(currentPath, '/reflection');
+  assert.equal(currentPath, '/record');
 
-  currentPath = '/record';
   clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  assert.equal(wheel(header, { deltaY: 50 }).handled, false);
+  assert.equal(currentPath, '/record');
   assert.equal(wheel(header, { deltaY: -50 }).handled, true);
-  assert.equal(currentPath, '/');
+  assert.equal(currentPath, '/journal/new');
 
   // Trackpad burst & sustained inertia: stays on /history even past TURN_COOLDOWN_MS while gaps < GESTURE_IDLE_MS.
+  currentPath = '/';
   navigated.length = 0;
   clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
   assert.equal(wheel(header, { deltaY: 40 }).handled, true);
@@ -316,7 +337,7 @@ test('book wheel controller turns one section per gesture, respects scrollable r
   allowed = true;
   clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
   assert.equal(wheel(header, { deltaY: 50 }).handled, true);
-  assert.equal(currentPath, '/reflection');
+  assert.equal(currentPath, '/record');
 });
 
 async function loadComponents() {

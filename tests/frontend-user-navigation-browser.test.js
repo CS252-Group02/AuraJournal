@@ -262,7 +262,8 @@ test('user navigation preserves browsing, recording and authentication continuit
     await evaluate('dispatchEvent(new Event("aurajournal:unauthorized"))'); await wait('document.querySelector(".login-button")'); await login(); await wait('document.querySelector("#journal-content")');
     assert.equal(await evaluate('document.querySelector("#journal-content").value'), 'Fictional recoverable writing.');
     await click('.account-trigger'); accept = true; await evaluate('[...document.querySelectorAll(".account-panel button")].find(button=>button.textContent==="Log out").click()'); accept = false;
-    await wait('document.querySelector(".login-button")'); assert.equal(await evaluate('sessionStorage.getItem("aurajournal:auth-continuation")'), null);
+    await wait('location.pathname === "/" && document.querySelector(".aj-landing")'); assert.equal(await evaluate('sessionStorage.getItem("aurajournal:auth-continuation")'), null);
+    await evaluate('document.querySelector(\'.aj-landing a[href="/login"]\').click()'); await wait('document.querySelector(".login-button")');
     await login(); await wait('document.querySelector(".home-page")');
     await click('.home-recent .journal-card'); await wait('document.querySelector(".entry-text")');
     await evaluate('[...document.querySelectorAll(".entry-actions button")].find(button=>button.textContent==="Edit").click()'); await wait('document.querySelector("#journal-content")');
@@ -374,18 +375,20 @@ test('user navigation preserves browsing, recording and authentication continuit
     assert.equal(await dispatchWheel('.history-grid .journal-card', 80), false);
     assert.equal(await evaluate('location.pathname'), '/history');
 
-    // Creation routes treat Journal as their section position and respect unsaved guards.
+    // Creation routes scroll strictly between Write (left) and Record (right) and respect unsaved guards.
     await navigate('/journal/new', '#journal-content');
+    assert.equal(await dispatchWheel('.book-left .book-run', -80), false);
+    assert.equal(await evaluate('location.pathname'), '/journal/new');
     await dispatchWheel('.book-left .book-run', 80);
-    await wait('location.pathname === "/dashboard"');
+    await wait('location.pathname === "/record" && document.querySelector(".record-trigger")');
     await waitTurnGap();
 
-    await navigate('/record', '.record-trigger');
+    assert.equal(await dispatchWheel('.book-left .book-run', 80), false);
+    assert.equal(await evaluate('location.pathname'), '/record');
     await dispatchWheel('.book-left .book-run', -80);
-    await wait('location.pathname === "/"');
+    await wait('location.pathname === "/journal/new" && document.querySelector("#journal-content")');
     await waitTurnGap();
 
-    await navigate('/journal/new', '#journal-content');
     await fill('#journal-content', 'Unsaved writing guarded against wheel turn.');
     const beforeDialogs = dialogs.length;
     await dispatchWheel('.book-left .book-run', 80);

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, changeAuthEpoch } from '../lib/api.js';
 import { createAuthContinuationStore } from './authContinuation.js';
 import { AuthContext, useAuth } from './AuthContext.js';
@@ -7,14 +7,23 @@ export { useAuth } from './AuthContext.js';
 
 export function AuthProvider({ children }) {
   const location = useLocation(), currentLocation = useRef(location); currentLocation.current = location;
+  const navigate = useNavigate(), navigateRef = useRef(navigate); navigateRef.current = navigate;
   const [user, setUser] = useState(null);
   const currentUser = useRef(null);
   const [continuation, setContinuation] = useState(null);
   const [intentionalLogout, setIntentionalLogout] = useState(false);
   const [continuations] = useState(createAuthContinuationStore);
   const [loading, setLoading] = useState('Loading your account…');
+  const [awaitingLogoutHome, setAwaitingLogoutHome] = useState(false);
   const [error, setError] = useState('');
   const loggingOut = useRef(false);
+
+  useEffect(() => {
+    if (awaitingLogoutHome && location.pathname === '/') {
+      setAwaitingLogoutHome(false);
+      setLoading(false);
+    }
+  }, [awaitingLogoutHome, location.pathname]);
 
   useEffect(() => {
     if (user && !['/login', '/register'].includes(location.pathname)) setContinuation(null);
@@ -28,6 +37,7 @@ export function AuthProvider({ children }) {
       currentUser.current = null;
       changeAuthEpoch();
       setUser(null);
+      if (currentLocation.current.pathname === '/') navigateRef.current('/login', { replace: true });
     }
     window.addEventListener('aurajournal:unauthorized', unauthorized);
     api('/api/auth/me')
@@ -64,13 +74,19 @@ export function AuthProvider({ children }) {
     setLoading('Logging out…');
     setUser(null);
     setError('');
+    let redirected = false;
     try {
       await api('/api/auth/logout', { method: 'POST', body: {} });
+      if (currentLocation.current.pathname !== '/') {
+        redirected = true;
+        setAwaitingLogoutHome(true);
+        navigate('/', { replace: true });
+      }
     } catch {
       setError('Logout could not be confirmed by the server. Retry before leaving this browser.');
     } finally {
       loggingOut.current = false;
-      setLoading(false);
+      if (!redirected) setLoading(false);
     }
   }
 

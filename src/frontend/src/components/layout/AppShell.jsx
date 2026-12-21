@@ -4,6 +4,7 @@ import Sidebar from './Sidebar.jsx';
 import FloatingRecordButton from './FloatingRecordButton.jsx';
 import NavigationIcon from './NavigationIcon.jsx';
 import Book from './Book.jsx';
+import { CREATION_PAGES } from './bookPages.js';
 import { SPREAD_QUERY } from './pageTurn.js';
 import { activeDestination, navigationMode, shouldGuardLink } from './navigation.js';
 import { usePageDirection } from '../../lib/motion.js';
@@ -24,6 +25,11 @@ export default function AppShell() {
     return () => { if (guard.current === callback) guard.current = null; };
   }, []);
   const confirmNavigation = useCallback(() => !guard.current || guard.current(), []);
+  const navigateBook = useCallback(destination => {
+    const current = location.pathname.replace(/\/+$/, '') || '/';
+    const keepState = CREATION_PAGES.includes(current) && CREATION_PAGES.includes(destination);
+    navigate(destination, keepState ? { state: location.state } : undefined);
+  }, [location.pathname, location.state, navigate]);
   const openSidebar = useCallback(event => {
     opener.current = event?.currentTarget || document.activeElement; restoreFocus.current = true; setOpen(true);
   }, []);
@@ -79,7 +85,7 @@ export default function AppShell() {
     </dialog>}
     <div className="shell-content" id="app-content" tabIndex={-1}>
       <Book path={location.pathname} turnKey={pageKey} active={activeDestination(location)} menu={menu} spread={spread}
-        onNavigate={navigate} confirmNavigation={confirmNavigation}
+        onNavigate={navigateBook} confirmNavigation={confirmNavigation}
         action={mode.floatingRecord ? <FloatingRecordButton /> : null}>{page}</Book>
     </div>
   </div>;

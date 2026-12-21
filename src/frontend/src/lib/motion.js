@@ -15,6 +15,8 @@ export function pageDepth(pathname) {
 
 export function pageDirection(from, to) {
   if (from === null || from === to) return 'none';
+  if (from === '/journal/new' && to === '/record') return 'forward';
+  if (from === '/record' && to === '/journal/new') return 'back';
   const before = pageDepth(from), after = pageDepth(to);
   if (after > before) return 'forward';
   if (after < before) return 'back';
