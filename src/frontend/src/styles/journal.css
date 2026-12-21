@@ -8,7 +8,6 @@
 .entries li textarea { margin-bottom: 0; }
 .entries li .form-footer { margin-top: 10px; }
 .entry-actions { display: flex; gap: 8px; }
-.entry-actions button { padding: 7px 13px; font-size: .85rem; }
 button.secondary { background: transparent; color: var(--aj-accent-strong); border: 1px solid var(--aj-line); }
 button.secondary:hover:not(:disabled) { background: var(--aj-soft); }
 .home-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 6px; font-size: .9rem; font-weight: 650; }

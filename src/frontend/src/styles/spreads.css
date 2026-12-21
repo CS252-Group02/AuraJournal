@@ -135,3 +135,38 @@
 
 .context-discussion { display: flex; flex-direction: column; gap: 16px; min-height: 360px; height: 100%; }
 .context-discussion .chat-messages { flex: 1; min-height: 180px; }
+
+/* Connected views share control spacing, independently of segmented controls. */
+.book-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.book .book-actions .aj-btn, .book .context-discussion-header .aj-btn,
+.book .context-discussion-error .aj-btn, .book .day-status .aj-btn,
+.book .day-preview-heading .aj-btn { height: auto; min-height: 44px; padding: 10px 13px; white-space: normal; text-align: center; }
+.day-heading { display: grid; gap: 14px; margin-bottom: 24px; }
+.day-heading .bk-h { margin: 0; overflow-wrap: anywhere; }
+.day-navigation { gap: 8px; }
+.day-entries { margin-bottom: 24px; }
+.day-entry {
+  display: block; width: 100%; min-width: 0; min-height: 44px; padding: 12px 14px;
+  border: 1px solid var(--bk-line); border-radius: 8px; background: transparent;
+  color: var(--bk-text); font: 500 13.5px / 1.5 var(--bk-sans); text-align: left;
+  white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+}
+.day-entry:hover { background: var(--bk-hover); }
+.day-entry[aria-pressed="true"] { border-color: var(--bk-text); background: var(--bk-raise); }
+.day-actions { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--bk-line); }
+.day-preview-heading { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 18px; margin-bottom: 22px; }
+.day-preview-heading .bk-h { flex: 1 1 220px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.day-preview-heading .aj-btn { flex: none; }
+.day-status, .context-discussion-error { display: grid; justify-items: start; gap: 12px; margin-bottom: 18px; overflow-wrap: anywhere; }
+.entry-reflection-actions { margin-top: 20px; }
+.reflection-navigation { margin-bottom: 22px; }
+.reflection-discussion-actions { margin-top: 22px; }
+.saved-reflection-questions .bk-q .aj-btn { margin-top: 14px; min-height: 44px; }
+.context-discussion-header { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--bk-line); }
+.context-discussion-header .aj-btn { flex: none; }
+.context-discussion-header h2 { min-width: 0; padding-top: 10px; font-size: 14px; line-height: 1.6; font-weight: 500; overflow-wrap: anywhere; }
+.context-discussion > .chat-composer { flex: none; }
+@media (max-width: 1179px) {
+  .day-spread .book-right { margin-top: 12px; padding-top: 24px; border-top: 1px solid var(--bk-line); }
+  .context-discussion { height: auto; }
+}

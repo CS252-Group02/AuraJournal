@@ -25,14 +25,14 @@ export default function ContextDiscussion({ context, label, question = '', onBac
     return () => { active = false; controller.abort(); unsubscribe(); workspace.cancelAll(); };
   }, [context, workspace, attempt]);
   return <section className="context-discussion" aria-label={label}>
-    <div className="entry-actions"><button type="button" className="aj-btn aj-btn-quiet" onClick={onBack}>Back</button><span>{label}</span></div>
-    {error && <p role="alert">{error} <button type="button" onClick={() => {setError('');setAttempt(n => n+1);}}>Retry</button></p>}
+    <header className="context-discussion-header"><button type="button" className="aj-btn aj-btn-quiet" onClick={onBack}>Back</button><h2>{label}</h2></header>
+    {error && <div className="context-discussion-error" role="alert"><p>{error}</p><button type="button" className="aj-btn aj-btn-outline" onClick={() => {setError('');setAttempt(n => n+1);}}>Retry</button></div>}
     {!state.detail && !error && state.status !== 'error' && <p role="status">Loading conversation...</p>}
-    {!state.detail && state.status === 'error' && <p role="alert">{state.error} <button onClick={() => workspace.refresh()}>Retry</button></p>}
+    {!state.detail && state.status === 'error' && <div className="context-discussion-error" role="alert"><p>{state.error}</p><button className="aj-btn aj-btn-outline" onClick={() => workspace.refresh()}>Retry</button></div>}
     {state.detail && <>
       <ChatMessages state={state} onOlder={workspace.older} renderSources={turn => <ChatSources sources={turn.sources} />}
         renderSupport={turn => turn.support_kind && <SupportOptions kind={turn.support_kind} locale={locale} />} />
-      {!state.detail.chat.use_journals ? <button type="button" onClick={workspace.confirmJournalAccess}>Continue with journals</button> :
+      {!state.detail.chat.use_journals ? <button type="button" className="aj-btn aj-btn-outline" onClick={workspace.confirmJournalAccess}>Continue with journals</button> :
         <ChatComposer state={state} locale={locale} onLocale={setLocale} onDraft={workspace.setDraft}
           onSend={workspace.send} onReload={workspace.refresh} inputRef={input} />}
       <p id="chat-journal-note" className="bk-meta-s"><Link to="/privacy">Privacy</Link></p>
