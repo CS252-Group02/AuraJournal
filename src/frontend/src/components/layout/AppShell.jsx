@@ -30,8 +30,11 @@ export default function AppShell() {
   const setSignal = useCallback(next => {
     setLumiSignalState(prev => ({ ...prev, ...(next || {}) }));
   }, []);
-  const celebrateStreak = useCallback(event => {
-    if (event?.extended_today && preferences.showStreak) setStreakModal(event);
+  const celebrateStreak = useCallback((event, options = {}) => {
+    if (!event) return;
+    if (options.force || (event.extended_today && preferences.showStreak)) {
+      setStreakModal(event);
+    }
   }, [preferences.showStreak]);
   const lumiValue = useMemo(() => ({ setSignal, celebrateStreak }), [setSignal, celebrateStreak]);
   const registerNavigationGuard = useCallback(callback => {
@@ -82,6 +85,7 @@ export default function AppShell() {
     aria-label="Open navigation" aria-expanded={open} aria-controls="app-navigation-drawer"><NavigationIcon name="menu" /></button> : null;
   const year = new Date().getFullYear();
   const companion = <LumiCompanionWidget
+    turnKey={pageKey}
     isRecording={Boolean(lumiSignal.isRecording)}
     isWriting={Boolean(lumiSignal.isWriting)}
     isReflecting={Boolean(lumiSignal.isReflecting)}

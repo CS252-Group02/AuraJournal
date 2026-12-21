@@ -11,94 +11,100 @@
   --lumi-soft: var(--aj-soft, #e3ece4);
 
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: 28;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  perspective: 600px;
+  perspective: 700px;
   pointer-events: none;
-  transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    right 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    bottom 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lumi-companion > * {
   pointer-events: auto;
 }
 
-/* Spatial Stage 1: Sideways peek from the left book/viewport edge */
-.lumi-stage--peek-left {
-  left: -34px;
-  bottom: 26px;
+.lumi-companion.is-align-right {
+  align-items: flex-end;
 }
 
+.lumi-companion.is-card-below {
+  flex-direction: column-reverse;
+}
+
+/* Spatial Stage 1: Sideways bezel-clinging peek from the left screen edge */
 .lumi-stage--peek-left .lumi-3d-body {
-  transform: rotateY(18deg) rotateZ(8deg) translateX(0);
+  transform: rotateY(16deg) rotateZ(74deg);
   transition: transform 0.32s cubic-bezier(0.22, 1.3, 0.36, 1);
 }
 
 .lumi-stage--peek-left:hover .lumi-3d-body,
 .lumi-stage--peek-left:focus-within .lumi-3d-body {
-  transform: rotateY(6deg) rotateZ(2deg) translateX(28px);
+  transform: translateX(28px) rotateY(8deg) rotateZ(62deg) scale(1.05);
 }
 
-/* Spatial Stage 2: Waddling along the bottom-left cover rim */
-.lumi-stage--rim-walk {
-  left: 24px;
-  bottom: 14px;
+/* Spatial Stage 2: Walking across the bottom cover rim of .book */
+.lumi-stage--walk-bottom-rim {
+  transition: transform 1.65s cubic-bezier(0.37, 0, 0.63, 1);
 }
 
-.lumi-stage--rim-walk .lumi-3d-body {
-  animation: lumiRimWalk 5.6s ease-in-out infinite;
+.lumi-stage--walk-bottom-rim .lumi-3d-body {
+  animation: lumiRimWaddle 0.72s ease-in-out infinite;
   transform-style: preserve-3d;
 }
 
-@keyframes lumiRimWalk {
+.lumi-stage--walk-bottom-rim .lumi-ground-shadow {
+  opacity: 0.95;
+  transform: rotateX(72deg) scaleX(1.18);
+}
+
+@keyframes lumiRimWaddle {
   0%, 100% {
-    transform: translateX(0) translateY(0) rotateZ(-2deg) rotateY(-6deg);
-  }
-  25% {
-    transform: translateX(18px) translateY(-4px) rotateZ(3deg) rotateY(4deg);
+    transform: translateY(0) rotateZ(-3deg) rotateY(-5deg);
   }
   50% {
-    transform: translateX(36px) translateY(0) rotateZ(-3deg) rotateY(8deg);
-  }
-  75% {
-    transform: translateX(18px) translateY(-4px) rotateZ(2deg) rotateY(-2deg);
+    transform: translateY(-6px) rotateZ(3deg) rotateY(5deg);
   }
 }
 
-/* Spatial Stage 3: Right-edge peek beside the golden Recap tab */
-.lumi-stage--peek-recap {
-  right: -28px;
-  bottom: 140px;
-  align-items: flex-end;
-}
-
-.lumi-stage--peek-recap .lumi-avatar-row {
-  flex-direction: row-reverse;
-}
-
-.lumi-stage--peek-recap .lumi-3d-body {
-  transform: rotateY(-18deg) rotateZ(-8deg) translateX(0);
+/* Spatial Stage 3: Upside-down playful peek from the top screen bezel */
+.lumi-stage--peek-top-rim .lumi-3d-body {
+  transform: rotateZ(176deg);
   transition: transform 0.32s cubic-bezier(0.22, 1.3, 0.36, 1);
 }
 
-.lumi-stage--peek-recap:hover .lumi-3d-body,
-.lumi-stage--peek-recap:focus-within .lumi-3d-body {
-  transform: rotateY(-4deg) rotateZ(-2deg) translateX(-24px);
+.lumi-stage--peek-top-rim:hover .lumi-3d-body,
+.lumi-stage--peek-top-rim:focus-within .lumi-3d-body {
+  transform: translateY(22px) rotateZ(172deg) scale(1.04);
+}
+
+/* Spatial Stage 4: Right-edge bezel-clinging peek beside the golden Recap tab */
+.lumi-stage--peek-right-recap {
+  align-items: flex-end;
+}
+
+.lumi-stage--peek-right-recap .lumi-avatar-row {
+  flex-direction: row-reverse;
+}
+
+.lumi-stage--peek-right-recap .lumi-3d-body {
+  transform: rotateY(-16deg) rotateZ(-74deg);
+  transition: transform 0.32s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+
+.lumi-stage--peek-right-recap:hover .lumi-3d-body,
+.lumi-stage--peek-right-recap:focus-within .lumi-3d-body {
+  transform: translateX(-28px) rotateY(-8deg) rotateZ(-62deg) scale(1.05);
 }
 
 /* Popped open state when reading a Quote or Reminder */
-.lumi-stage--popped {
-  left: 24px;
-  bottom: 20px;
-}
-
 .lumi-stage--popped .lumi-3d-body {
-  transform: translateY(-2px) scale(1.03);
+  transform: rotateZ(0deg) translateY(-2px) scale(1.03);
+  transition: transform 0.28s cubic-bezier(0.22, 1.3, 0.36, 1);
 }
 
 .lumi-avatar-row {
@@ -111,6 +117,36 @@
   transform-style: preserve-3d;
 }
 
+.lumi-hop-wrap.is-hopping {
+  animation: lumiPageTurnHop 0.56s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes lumiPageTurnHop {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  28% {
+    transform: translateY(-18px) scale(0.95, 1.07);
+  }
+  58% {
+    transform: translateY(2px) scale(1.08, 0.92);
+  }
+  82% {
+    transform: translateY(-5px) scale(0.98, 1.02);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+.lumi-facing-flip {
+  transition: transform 0.28s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.lumi-facing-flip.is-facing-left {
+  transform: scaleX(-1);
+}
+
 .lumi-mascot-stage {
   position: relative;
   display: inline-flex;
@@ -120,18 +156,19 @@
 
 .lumi-ground-shadow {
   position: absolute;
-  left: 18%;
-  right: 18%;
+  left: 16%;
+  right: 16%;
   bottom: 4px;
-  height: 10px;
+  height: 12px;
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
-    color-mix(in srgb, var(--lumi-text) 24%, transparent) 0%,
+    color-mix(in srgb, var(--lumi-text) 28%, transparent) 0%,
     transparent 72%
   );
   transform: rotateX(70deg);
   pointer-events: none;
+  transition: transform 0.3s ease, opacity 0.3s ease;
 }
 
 .lumi-mascot-btn {
@@ -142,7 +179,7 @@
   align-items: center;
   justify-content: center;
   transition: transform 0.25s cubic-bezier(0.22, 1.35, 0.36, 1);
-  filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--lumi-text) 14%, transparent));
+  filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--lumi-text) 16%, transparent));
 }
 
 .lumi-mascot-btn:hover {
@@ -194,7 +231,7 @@
 
 .lumi-card-tail {
   position: absolute;
-  left: 30px;
+  left: 36px;
   bottom: -6px;
   width: 11px;
   height: 11px;
@@ -202,6 +239,20 @@
   border-right: 1px solid var(--lumi-line);
   border-bottom: 1px solid var(--lumi-line);
   transform: rotate(45deg);
+}
+
+.lumi-companion.is-align-right .lumi-card-tail {
+  left: auto;
+  right: 36px;
+}
+
+.lumi-companion.is-card-below .lumi-card-tail {
+  bottom: auto;
+  top: -6px;
+  border-right: none;
+  border-bottom: none;
+  border-left: 1px solid var(--lumi-line);
+  border-top: 1px solid var(--lumi-line);
 }
 
 .lumi-card-header {
@@ -371,30 +422,16 @@
 }
 
 @media (max-width: 1179px) {
-  .lumi-stage--peek-left {
-    left: -38px;
-    bottom: 14px;
-  }
-
-  .lumi-stage--rim-walk,
-  .lumi-stage--popped {
-    left: 12px;
-    bottom: 14px;
-  }
-
-  .lumi-stage--peek-recap {
-    right: -34px;
-    bottom: 92px;
-  }
-
   .lumi-paper-card {
-    width: min(260px, calc(100vw - 96px));
+    width: min(260px, calc(100vw - 32px));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .lumi-companion,
   .lumi-3d-body,
+  .lumi-hop-wrap,
+  .lumi-facing-flip,
   .lumi-mascot-btn,
   .lumi-paper-card {
     animation: none !important;
@@ -404,6 +441,8 @@
 
 html[data-motion="reduced"] .lumi-companion,
 html[data-motion="reduced"] .lumi-3d-body,
+html[data-motion="reduced"] .lumi-hop-wrap,
+html[data-motion="reduced"] .lumi-facing-flip,
 html[data-motion="reduced"] .lumi-mascot-btn,
 html[data-motion="reduced"] .lumi-paper-card {
   animation: none !important;

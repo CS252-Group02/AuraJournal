@@ -131,7 +131,6 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
     transform: translateY(-100%);
     animation: wrappedTabSheen 4.5s ease-in-out infinite;
   }
-  .book-tab-recap-badge { display: block; margin-bottom: 4px; font-size: 10px; line-height: 1; }
   @keyframes wrappedTabSheen {
     0%, 72% { transform: translateY(-110%); }
     100% { transform: translateY(110%); }

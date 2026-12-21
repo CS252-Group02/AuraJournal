@@ -22,7 +22,7 @@
   pointer-events: none;
   z-index: 1000;
   background:
-    radial-gradient(circle at 50% 38%, rgba(255, 209, 102, 0.38) 0%, rgba(255, 122, 26, 0.24) 32%, rgba(255, 84, 0, 0.08) 58%, transparent 78%);
+    radial-gradient(circle at 50% 36%, rgba(255, 224, 125, 0.56) 0%, rgba(255, 140, 36, 0.36) 28%, rgba(255, 88, 0, 0.16) 54%, transparent 80%);
   opacity: 0;
   transform: scale(0.6);
   transition: opacity 0.65s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
@@ -30,7 +30,7 @@
 
 .aj-streak-overlay.aj-streak-fullscreen.is-ignited .aj-streak-bloom {
   opacity: 1;
-  transform: scale(1.12);
+  transform: scale(1.22);
 }
 
 .aj-streak-sparks {
@@ -79,7 +79,7 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 6px 26px rgba(255, 138, 31, 0.58));
+  filter: drop-shadow(0 0 24px rgba(255, 209, 102, 0.65)) drop-shadow(0 10px 40px rgba(255, 122, 26, 0.85));
   font-variant-numeric: tabular-nums;
 }
 

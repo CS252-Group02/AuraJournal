@@ -67,19 +67,27 @@ test('DEFAULT_TOUR_STEPS materials are preserved for future tour use', () => {
   assert.equal(DEFAULT_TOUR_STEPS[0].pose, 'guide');
 });
 
-test('nextLumiStage cycles idle stages cleanly and prefers rim-walk when busy', () => {
-  assert.equal(nextLumiStage('peek-left', { hasRecapData: true }), 'rim-walk');
-  assert.equal(nextLumiStage('rim-walk', { hasRecapData: true }), 'peek-recap');
-  assert.equal(nextLumiStage('peek-recap', { hasRecapData: true }), 'peek-left');
-  assert.equal(nextLumiStage('rim-walk', { hasRecapData: false }), 'peek-left');
-  assert.equal(nextLumiStage('peek-left', { isBusy: true }), 'rim-walk');
+test('nextLumiStage cycles 4 idle stages cleanly and prefers walk-bottom-rim when busy', () => {
+  assert.equal(nextLumiStage('peek-left', { hasRecapData: true }), 'walk-bottom-rim');
+  assert.equal(nextLumiStage('walk-bottom-rim', { hasRecapData: true }), 'peek-top-rim');
+  assert.equal(nextLumiStage('peek-top-rim', { hasRecapData: true }), 'peek-right-recap');
+  assert.equal(nextLumiStage('peek-right-recap', { hasRecapData: true }), 'peek-left');
+  assert.equal(nextLumiStage('peek-top-rim', { hasRecapData: false }), 'peek-left');
+  assert.equal(
+    nextLumiStage('peek-top-rim', { hasRecapData: true, recapDismissed: true }),
+    'peek-left',
+  );
+  assert.equal(nextLumiStage('peek-left', { isBusy: true }), 'walk-bottom-rim');
 });
 
-test('LumiCompanionWidget SSR renders cleanly without opening a tour dialog', async () => {
+test('LumiCompanionWidget SSR renders 152px mascot with translate3d and no tour dialog', async () => {
   const { LumiCompanionWidget } = await loadLumiWidget();
   const html = renderToStaticMarkup(React.createElement(LumiCompanionWidget));
   assert.match(html, /lumi-companion/);
   assert.match(html, /lumi-stage--peek-left/);
+  assert.match(html, /translate3d\(/);
+  assert.match(html, /width="152"/);
+  assert.match(html, /height="152"/);
   assert.doesNotMatch(html, /role="dialog"/);
   assert.doesNotMatch(html, /Welcome to your quiet book/);
 });

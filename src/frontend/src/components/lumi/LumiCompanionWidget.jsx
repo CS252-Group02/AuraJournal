@@ -4,7 +4,14 @@ import { useLumi } from './lumiContext';
 import { DEFAULT_QUOTES, nextLumiStage, resolveLumiPose } from './lumiPoses';
 
 const RECAP_DISMISS_KEY = 'aurajournal_lumi_recap_dismissed';
-const STAGE_INTERVAL_MS = 16000;
+const FIRST_MOVE_DELAY_MS = 2500;
+const STAGE_INTERVAL_MS = 8000;
+const WALK_STEP_INTERVAL_MS = 1800;
+const HOP_DURATION_MS = 560;
+const DESKTOP_MEDIA_QUERY = '(min-width: 1180px)';
+const DESKTOP_SIZE = 152;
+const MOBILE_SIZE = 104;
+const WALK_RATIOS = [0, 0.5, 1, 0.5];
 
 function isReducedMotionActive() {
   if (typeof window === 'undefined') return false;
@@ -12,6 +19,103 @@ function isReducedMotionActive() {
     window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
       || document.documentElement?.getAttribute('data-motion') === 'reduced',
   );
+}
+
+function readMascotSize() {
+  if (typeof window === 'undefined') return DESKTOP_SIZE;
+  if (typeof window.matchMedia === 'function') {
+    return window.matchMedia(DESKTOP_MEDIA_QUERY).matches ? DESKTOP_SIZE : MOBILE_SIZE;
+  }
+  return window.innerWidth >= 1180 ? DESKTOP_SIZE : MOBILE_SIZE;
+}
+
+function measureLayout() {
+  if (typeof window === 'undefined') {
+    return {
+      viewportW: 1280,
+      viewportH: 800,
+      book: { left: 180, top: 90, right: 1100, bottom: 710, width: 920, height: 620 },
+    };
+  }
+  const viewportW = window.innerWidth || 1280;
+  const viewportH = window.innerHeight || 800;
+  const rect = typeof document !== 'undefined'
+    ? document.querySelector('.book')?.getBoundingClientRect()
+    : null;
+  if (rect && rect.width > 0 && rect.height > 0) {
+    return {
+      viewportW,
+      viewportH,
+      book: {
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+        width: rect.width,
+        height: rect.height,
+      },
+    };
+  }
+  const fallbackW = Math.min(920, Math.round(viewportW * 0.84));
+  const fallbackH = Math.min(620, Math.round(viewportH * 0.78));
+  const left = Math.round((viewportW - fallbackW) / 2);
+  const top = Math.round((viewportH - fallbackH) / 2);
+  return {
+    viewportW,
+    viewportH,
+    book: {
+      left,
+      top,
+      right: left + fallbackW,
+      bottom: top + fallbackH,
+      width: fallbackW,
+      height: fallbackH,
+    },
+  };
+}
+
+function computeStagePosition({ stage, size, layout, walkStep, cardOpen }) {
+  const { viewportW, viewportH, book } = layout;
+  let x = -Math.round(size * 0.46);
+  let y = viewportH - size - 28;
+
+  if (stage === 'walk-bottom-rim') {
+    const leftX = Math.max(12, Math.round(book.left + book.width * 0.10));
+    const rightX = Math.max(
+      leftX + 48,
+      Math.min(viewportW - size - 12, Math.round(book.right - book.width * 0.10 - size)),
+    );
+    const ratio = WALK_RATIOS[walkStep % WALK_RATIOS.length];
+    x = Math.round(leftX + (rightX - leftX) * ratio);
+    y = Math.max(4, Math.min(viewportH - size - 4, Math.round(book.bottom - size + 16)));
+  } else if (stage === 'peek-top-rim') {
+    x = Math.round(book.left + book.width * 0.24);
+    y = -Math.round(size * 0.44);
+  } else if (stage === 'peek-right-recap') {
+    x = viewportW - Math.round(size * 0.54);
+    y = Math.max(96, Math.min(viewportH - size - 16, Math.round(book.top + 190)));
+  }
+
+  if (!cardOpen) {
+    return { x, y, alignRight: false, placeCardBelow: false };
+  }
+
+  const alignRight = x > viewportW / 2;
+  const placeCardBelow = y < 240;
+  const cardWidth = viewportW < 1180 ? Math.min(260, viewportW - 32) : 272;
+
+  const clampedX = alignRight
+    ? Math.max(cardWidth - size + 16, Math.min(x, viewportW - size - 16))
+    : Math.max(16, Math.min(x, viewportW - cardWidth - 16));
+
+  const clampedY = placeCardBelow
+    ? Math.max(16, Math.min(y, Math.max(16, viewportH - size - 240)))
+    : Math.max(
+        Math.min(240, Math.max(16, viewportH - size - 20)),
+        Math.min(y, viewportH - size - 20),
+      );
+
+  return { x: clampedX, y: clampedY, alignRight, placeCardBelow };
 }
 
 function readRecapDismissed() {
@@ -35,6 +139,7 @@ export function LumiCompanionWidget({
   streakDays: streakDaysProp,
   hasEntryToday: hasEntryTodayProp,
   hasRecapData: hasRecapDataProp,
+  turnKey,
   quotes = DEFAULT_QUOTES,
   onStartEntry,
   onOpenRecap,
@@ -55,21 +160,107 @@ export function LumiCompanionWidget({
   const [mode, setMode] = useState('quote');
   const [quoteIdx, setQuoteIdx] = useState(0);
   const [stage, setStage] = useState('peek-left');
+  const [hasMovedOnce, setHasMovedOnce] = useState(false);
+  const [walkState, setWalkState] = useState({ step: 0, facingLeft: false });
+  const [isHopping, setIsHopping] = useState(false);
+  const [mascotSize, setMascotSize] = useState(readMascotSize);
+  const [layout, setLayout] = useState(measureLayout);
   const [recapDismissed, setRecapDismissed] = useState(readRecapDismissed);
 
   const rootRef = useRef(null);
+  const prevTurnKeyRef = useRef(turnKey);
+  const hopTimerRef = useRef(null);
 
   useEffect(() => {
-    if (isBusy) {
-      setStage('rim-walk');
+    if (typeof window === 'undefined') return undefined;
+    const syncMetrics = () => {
+      setMascotSize(readMascotSize());
+      setLayout(measureLayout());
+    };
+    syncMetrics();
+
+    const mq = window.matchMedia?.(DESKTOP_MEDIA_QUERY);
+    window.addEventListener('resize', syncMetrics);
+    if (mq?.addEventListener) {
+      mq.addEventListener('change', syncMetrics);
+    } else if (mq?.addListener) {
+      mq.addListener(syncMetrics);
+    }
+
+    return () => {
+      window.removeEventListener('resize', syncMetrics);
+      if (mq?.removeEventListener) {
+        mq.removeEventListener('change', syncMetrics);
+      } else if (mq?.removeListener) {
+        mq.removeListener(syncMetrics);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    setLayout(measureLayout());
+    return undefined;
+  }, [stage]);
+
+  useEffect(() => {
+    if (isReducedMotionActive()) {
+      setStage('peek-left');
       return undefined;
     }
-    if (cardOpen || isReducedMotionActive()) return undefined;
+    if (isBusy) {
+      setStage('walk-bottom-rim');
+      return undefined;
+    }
+    if (cardOpen) return undefined;
+
+    if (!hasMovedOnce) {
+      const firstTimer = window.setTimeout(() => {
+        setHasMovedOnce(true);
+        setStage((prev) => nextLumiStage(prev, { hasRecapData, recapDismissed, isBusy: false }));
+      }, FIRST_MOVE_DELAY_MS);
+      return () => window.clearTimeout(firstTimer);
+    }
+
     const timer = window.setInterval(() => {
       setStage((prev) => nextLumiStage(prev, { hasRecapData, recapDismissed, isBusy: false }));
     }, STAGE_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [isBusy, cardOpen, hasRecapData, recapDismissed]);
+  }, [isBusy, cardOpen, hasRecapData, recapDismissed, hasMovedOnce]);
+
+  useEffect(() => {
+    if (stage !== 'walk-bottom-rim' || cardOpen || isReducedMotionActive()) {
+      setWalkState({ step: 0, facingLeft: false });
+      return undefined;
+    }
+    const walkTimer = window.setInterval(() => {
+      setWalkState(({ step }) => {
+        const next = (step + 1) % WALK_RATIOS.length;
+        return { step: next, facingLeft: next === 3 || next === 0 };
+      });
+    }, WALK_STEP_INTERVAL_MS);
+    return () => window.clearInterval(walkTimer);
+  }, [stage, cardOpen]);
+
+  useEffect(() => {
+    if (prevTurnKeyRef.current === turnKey) return undefined;
+    prevTurnKeyRef.current = turnKey;
+    if (isReducedMotionActive()) return undefined;
+
+    setIsHopping(true);
+    if (hopTimerRef.current) window.clearTimeout(hopTimerRef.current);
+    hopTimerRef.current = window.setTimeout(() => {
+      setIsHopping(false);
+      hopTimerRef.current = null;
+    }, HOP_DURATION_MS);
+    return undefined;
+  }, [turnKey]);
+
+  useEffect(() => () => {
+    if (hopTimerRef.current && typeof window !== 'undefined') {
+      window.clearTimeout(hopTimerRef.current);
+    }
+  }, []);
 
   useEffect(() => {
     if (!cardOpen || typeof document === 'undefined') return undefined;
@@ -89,7 +280,7 @@ export function LumiCompanionWidget({
     };
   }, [cardOpen]);
 
-  const effectiveMode = stage === 'peek-recap' && !cardOpen && !isBusy ? 'recap' : mode;
+  const effectiveMode = stage === 'peek-right-recap' && !cardOpen && !isBusy ? 'recap' : mode;
   const activePose = resolveLumiPose({
     isRecording,
     isWriting,
@@ -120,12 +311,26 @@ export function LumiCompanionWidget({
     setStage('peek-left');
   };
 
+  const placement = computeStagePosition({
+    stage,
+    size: mascotSize,
+    layout,
+    walkStep: walkState.step,
+    cardOpen,
+  });
+
   const stageClass = cardOpen ? 'lumi-stage--popped' : `lumi-stage--${stage}`;
+  const alignClass = placement.alignRight ? 'is-align-right' : '';
+  const belowClass = placement.placeCardBelow ? 'is-card-below' : '';
+  const facingClass = stage === 'walk-bottom-rim' && !cardOpen && walkState.facingLeft
+    ? 'is-facing-left'
+    : '';
 
   return (
     <aside
       ref={rootRef}
-      className={`lumi-companion ${stageClass}`}
+      className={`lumi-companion ${stageClass} ${alignClass} ${belowClass}`.trim()}
+      style={{ transform: `translate3d(${placement.x}px, ${placement.y}px, 0)` }}
       aria-label="Lumi journaling companion"
     >
       {cardOpen && (
@@ -225,16 +430,20 @@ export function LumiCompanionWidget({
 
       <div className="lumi-avatar-row">
         <div className="lumi-3d-body">
-          <LumiMascot
-            pose={activePose}
-            size={84}
-            assetBasePath={assetBasePath}
-            onClick={handleMascotClick}
-            ariaLabel={cardOpen ? 'Close Lumi note' : 'Open Lumi note'}
-          />
+          <div className={`lumi-hop-wrap ${isHopping ? 'is-hopping' : ''}`}>
+            <div className={`lumi-facing-flip ${facingClass}`}>
+              <LumiMascot
+                pose={activePose}
+                size={mascotSize}
+                assetBasePath={assetBasePath}
+                onClick={handleMascotClick}
+                ariaLabel={cardOpen ? 'Close Lumi note' : 'Open Lumi note'}
+              />
+            </div>
+          </div>
         </div>
 
-        {stage === 'peek-recap' && !cardOpen && !recapDismissed && hasRecapData && (
+        {stage === 'peek-right-recap' && !cardOpen && !recapDismissed && hasRecapData && (
           <div className="lumi-whisper-pill">
             <button
               type="button"

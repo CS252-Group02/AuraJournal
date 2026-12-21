@@ -303,7 +303,7 @@ export default function AnnualRecapBook({
     >
       <LumiMascot
         pose={lumiPose}
-        size={spread === 0 ? 132 : 112}
+        size={spread === 0 ? 210 : 176}
         assetBasePath="/lumi"
         className="aj-recap__lumi-mascot"
         ariaLabel="Lumi companion"
@@ -314,10 +314,6 @@ export default function AnnualRecapBook({
   return (
     <div className={`aj-recap ${isReduced ? "aj-recap--reduced-motion" : ""}`}>
       <header className="aj-recap__topbar">
-        <div className="aj-recap__brand">
-          <span className="aj-recap__brand-dot" aria-hidden="true" />
-          <span>AuraJournal · {recap.year}</span>
-        </div>
         {onClose && (
           <button
             type="button"

@@ -52,27 +52,8 @@
   max-width: 1040px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   margin-bottom: 18px;
-}
-
-.aj-recap__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: "Newsreader", Georgia, serif;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--aj-ink);
-  letter-spacing: -0.01em;
-}
-
-.aj-recap__brand-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--aj-accent);
-  box-shadow: 0 0 0 3px rgba(82, 115, 88, 0.18);
 }
 
 .aj-recap__exit-btn {
@@ -242,36 +223,45 @@
 }
 
 .aj-recap__lumi-host--cover {
-  right: -86px;
-  bottom: 42px;
+  right: -118px;
+  bottom: 36px;
   z-index: 1;
-  transform: rotate(7deg);
+  transform: rotate(8deg);
 }
 
 .aj-recap__lumi-host--spread-1 {
-  right: -36px;
-  top: -34px;
+  right: -96px;
+  top: -64px;
 }
 
 .aj-recap__lumi-host--spread-2 {
-  right: -34px;
-  bottom: -24px;
+  right: -118px;
+  bottom: -38px;
 }
 
 .aj-recap__lumi-host--spread-3 {
-  left: -42px;
-  bottom: 24px;
+  left: -118px;
+  bottom: 18px;
 }
 
 .aj-recap__lumi-host--spread-4 {
-  right: -32px;
-  top: -30px;
+  right: -108px;
+  top: -58px;
 }
 
 @keyframes ajLumiPageFlipHop {
-  0%   { transform: perspective(900px) rotateY(-42deg) translateY(10px) scale(0.92); }
-  45%  { transform: perspective(900px) rotateY(14deg) translateY(-22px) scale(1.08); }
-  100% { transform: perspective(900px) rotateY(0deg) translateY(0) scale(1); }
+  0% {
+    transform: perspective(1000px) translate3d(0, 14px, 0) rotateY(-48deg) rotateZ(-8deg) scale(0.9);
+  }
+  38% {
+    transform: perspective(1000px) translate3d(-44px, -54px, 72px) rotateY(16deg) rotateZ(12deg) scale(1.18);
+  }
+  72% {
+    transform: perspective(1000px) translate3d(-12px, -18px, 28px) rotateY(-6deg) rotateZ(-4deg) scale(1.05);
+  }
+  100% {
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg) scale(1);
+  }
 }
 
 @keyframes ajLumiSealCheer {
@@ -903,15 +893,42 @@
   to { transform: scaleY(1); }
 }
 
-/* ---------- Responsive (narrow desktop / tablet) ---------- */
+/* ---------- Responsive (medium & mobile) ---------- */
+@media (max-width: 960px) and (min-width: 641px) {
+  .aj-recap__lumi-host .lumi-mascot-stage,
+  .aj-recap__lumi-host .aj-recap__lumi-mascot {
+    width: 120px !important;
+    height: 120px !important;
+  }
+  .aj-recap__lumi-host--cover {
+    right: -68px;
+    bottom: 28px;
+  }
+  .aj-recap__lumi-host--spread-1 {
+    right: -36px;
+    top: -38px;
+  }
+  .aj-recap__lumi-host--spread-2 {
+    right: -36px;
+    bottom: -28px;
+  }
+  .aj-recap__lumi-host--spread-3 {
+    left: -38px;
+    bottom: 18px;
+  }
+  .aj-recap__lumi-host--spread-4 {
+    right: -36px;
+    top: -36px;
+  }
+}
+
 @media (max-width: 860px) {
   .aj-recap__book {
     grid-template-columns: 1fr;
     max-width: 520px;
   }
   .aj-recap__spine,
-  .aj-recap__stack,
-  .aj-recap__lumi-host {
+  .aj-recap__stack {
     display: none;
   }
   .aj-recap__page {
@@ -924,6 +941,12 @@
   }
   .aj-recap__page--right {
     border-radius: 0 0 14px 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .aj-recap__lumi-host {
+    display: none;
   }
 }
 

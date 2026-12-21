@@ -130,8 +130,10 @@ test('AnnualRecapBook renders cover, includes .aj-recap__lumi-host, and omits Ty
     })
   );
 
+  assert.doesNotMatch(coverHtml, /aj-recap__brand/);
   assert.match(coverHtml, /aj-recap__cover/);
   assert.match(coverHtml, /aj-recap__lumi-host/);
+  assert.match(coverHtml, /data-lumi-size="210"/);
   assert.match(coverHtml, /2026/);
   assert.match(coverHtml, /Your Year in Pages/);
 

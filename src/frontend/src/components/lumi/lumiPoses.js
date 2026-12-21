@@ -156,7 +156,7 @@ export function resolveLumiPose({
   return 'reading';
 }
 
-const IDLE_STAGES = ['peek-left', 'rim-walk', 'peek-recap'];
+const IDLE_STAGES = ['peek-left', 'walk-bottom-rim', 'peek-top-rim', 'peek-right-recap'];
 
 /**
  * Cycle spatial idle stages cleanly while respecting busy/recap availability.
@@ -165,10 +165,10 @@ export function nextLumiStage(
   currentStage = 'peek-left',
   { hasRecapData = false, recapDismissed = false, isBusy = false } = {},
 ) {
-  if (isBusy) return 'rim-walk';
+  if (isBusy) return 'walk-bottom-rim';
   const available = hasRecapData && !recapDismissed
     ? IDLE_STAGES
-    : ['peek-left', 'rim-walk'];
+    : ['peek-left', 'walk-bottom-rim', 'peek-top-rim'];
   const idx = available.indexOf(currentStage);
   return available[(idx + 1) % available.length];
 }

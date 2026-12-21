@@ -57,7 +57,7 @@ export default class Book extends Component {
           className={`tone-${tab.tone}${current ? ' is-current' : ''}`}>{tab.label}</Link>;
       })}
         <Link to={RECAP_TAB.to} aria-label="Annual Recap" className={`book-tab-recap tone-${RECAP_TAB.tone}`}>
-          <span className="book-tab-recap-badge" aria-hidden="true">{RECAP_TAB.badge}</span>{RECAP_TAB.label}
+          {RECAP_TAB.label}
         </Link>
       </nav>}
     </div>;
