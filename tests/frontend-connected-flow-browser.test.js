@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { mkdir } from 'node:fs/promises';
 import { createServer } from 'vite';
 import { launchBrowser } from './helpers/browser.js';
 import { installFixture } from './helpers/journal-management-fixture.js';
@@ -42,4 +43,104 @@ test('connected entry, day, calendar and weekly views', {skip:!binary,timeout:90
  await go('/dashboard?date=2026-12-01');await wait("location.pathname==='/journal/day/2026-12-01'");
  await go('/journal/new?date=2026-12-01');await wait("document.querySelector('#journal-date')");assert.equal(await evaluate("document.querySelector('#journal-date').value"),'2026-12-01');
  assert.deepEqual(errors,[]);
+});
+
+test('connected layouts keep long journals and controls usable across sizes and themes', { skip: !binary, timeout: 180000 }, async t => {
+  const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'),
+    logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+  await server.listen(); t.after(() => server.close());
+  const browser = await launchBrowser(binary); t.after(() => browser.close());
+  const errors = [];
+  browser.on('Runtime.exceptionThrown', event => errors.push(event.exceptionDetails.text));
+  await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `(${installFixture.toString()})();
+    __manage.write(__manage.defaults.map((entry, index) => ({ ...entry,
+      title: index === 2 ? 'Một buổi chiều đọc sách và đi bộ cùng bạn bè sau giờ học'.repeat(3) : 'A quiet morning and a long walk through the park',
+      content: ('A long walk through the park.\\n\\nMình đọc sách cùng bạn bè.\\n').repeat(60)
+    })));
+    const originalFetch = fetch;
+    window.fetch = (url, options) => {
+      const path = new URL(url, location.origin).pathname;
+      if (window.__holdDay && path === '/api/entries') return new Promise(resolve => {
+        window.__releaseDay = () => resolve(originalFetch(url, options));
+      });
+      if (path.startsWith('/api/weekly-reflections/')) return Promise.resolve(new Response(JSON.stringify({
+        period_start: '2026-11-30', period_end: '2026-12-06', summary: 'You read and walked with friends.',
+        source_dates: ['2026-12-01'], questions: ['What stood out during the walk?', 'What would you like to revisit?']
+      }), { headers: { 'Content-Type': 'application/json' } }));
+      return originalFetch(url, options);
+    };` });
+  const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+  const evaluate = browser.evaluate;
+  const go = async (path, selector) => {
+    await browser.call('Page.navigate', { url: origin + path });
+    await browser.waitFor(`document.querySelector(${JSON.stringify(selector)})`);
+  };
+  const screenshots = process.env.SCREENSHOT_DIR;
+  if (screenshots) await mkdir(screenshots, { recursive: true });
+  const capture = async name => { if (screenshots) await browser.screenshot(resolve(screenshots, `${name}.png`)); };
+  const checkLayout = async () => {
+    const problems = await evaluate(`(() => {
+      const problems = [];
+      if (document.documentElement.scrollWidth > innerWidth) problems.push('document overflow');
+      for (const group of document.querySelectorAll('.book-actions, .context-discussion-header, .day-preview-heading')) {
+        const bounds = group.getBoundingClientRect();
+        const children = [...group.children].map(child => child.getBoundingClientRect());
+        if (children.some(rect => rect.left < bounds.left - 1 || rect.right > bounds.right + 1)) problems.push(group.className + ' overflow');
+        if (children.some((a, i) => children.slice(i + 1).some(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1))) problems.push(group.className + ' overlap');
+      }
+      for (const control of document.querySelectorAll('.day-entry, .book-actions .aj-btn, .context-discussion-header .aj-btn')) {
+        if (control.getBoundingClientRect().height < 43) problems.push(control.textContent + ' touch target');
+      }
+      return problems;
+    })()`);
+    assert.deepEqual(problems, []);
+  };
+  for (const [path, selector, name] of [
+    ['/journal/day/2026-12-01', '.day-entry', 'day'],
+    ['/journal/11111111-1111-4111-8111-000000000003', '.entry-paper', 'entry'],
+    ['/reflection?week=2026-11-30', '.saved-reflection-questions', 'week'],
+    ['/journal/day/2026-12-01?discuss=1', '#chat-draft', 'discussion'],
+    ['/journal/11111111-1111-4111-8111-000000000003?discuss=1', '#chat-draft', 'entry-discussion'],
+    ['/reflection?week=2026-11-30&discuss=1', '#chat-draft', 'week-discussion'],
+  ]) {
+    await go(path, selector);
+    for (const theme of ['light', 'dark']) {
+      await evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}`);
+      for (const width of [1440, 900, 390, 320]) {
+        await browser.call('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 768 });
+        await new Promise(resolve => setTimeout(resolve, 250));
+        await checkLayout();
+        if (width === 1440 || width === 320) {
+          if (name.includes('discussion') && width === 320) await evaluate(`document.querySelector('.chat-composer').scrollIntoView({ block: 'center' })`);
+          await capture(`${name}-${theme}-${width}`);
+        }
+      }
+    }
+    if (name === 'day') {
+      assert.equal(await evaluate(`document.querySelectorAll('.day-entry').length`), 2);
+      assert.equal(await evaluate(`document.querySelectorAll('.day-entry[aria-pressed="true"]').length`), 1);
+      assert.equal(await evaluate(`document.querySelector('.day-preview-heading a').compareDocumentPosition(document.querySelector('.entry-text')) & Node.DOCUMENT_POSITION_FOLLOWING`), 4);
+      const before = await evaluate(`document.querySelector('.day-preview-heading h2').textContent`);
+      await evaluate(`document.querySelector('.day-entry[aria-pressed="false"]').click()`);
+      await browser.waitFor(`document.querySelector('.day-preview-heading h2').textContent !== ${JSON.stringify(before)}`);
+      await evaluate(`document.querySelector('.day-entry[aria-pressed="true"]').focus()`);
+      assert.equal(await evaluate(`document.activeElement.matches('.day-entry[aria-pressed="true"]')`), true);
+      assert.equal(await evaluate(`getComputedStyle(document.activeElement).outlineStyle`), 'solid');
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('.day-entry[aria-pressed="true"]')).backgroundColor !== getComputedStyle(document.querySelector('.day-entry[aria-pressed="false"]')).backgroundColor`), true);
+    }
+    if (name === 'entry') assert.equal(await evaluate(`[...document.querySelectorAll('a')].filter(a => a.textContent === 'View day').length`), 1);
+  }
+  assert.equal(await evaluate(`__manage.requests.filter(request => request.path.endsWith('/turns')).length`), 0);
+  await go('/journal/day/2026-10-02', '.day-entry');
+  assert.equal(await evaluate(`document.querySelectorAll('.day-entry').length`), 1);
+  await evaluate(`window.__holdDay = true; __manage.listFail = 503; document.querySelector('.day-navigation a:last-child').click()`);
+  await browser.waitFor(`document.querySelector('[role="status"]')?.textContent.includes('Loading journals') && window.__releaseDay`);
+  await evaluate(`window.__holdDay = false; window.__releaseDay()`);
+  await browser.waitFor(`document.querySelector('.day-status[role="alert"]')`);
+  await checkLayout();
+  await evaluate(`__manage.listFail = 0; document.querySelector('.day-status button').click()`);
+  await browser.waitFor(`document.body.innerText.includes('No journals')`);
+  assert.equal(await evaluate(`document.querySelector('.day-actions a').textContent`), 'New journal');
+  assert.equal(await evaluate(`document.querySelector('.day-actions button')`), null);
+  assert.deepEqual(errors, []);
 });

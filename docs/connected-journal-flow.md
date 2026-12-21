@@ -30,8 +30,22 @@ Wheel navigation follows Today, Journal and Reflect. Entry/day and creation rout
 Journal; saved chat routes belong to Reflect. Settings remains outside the wheel sequence.
 The saved weekly summary with two questions is the visible weekly generator. Older recap APIs remain.
 
+## Connected view layout
+
+Day review keeps date navigation, selectable journal rows and actions in separate groups.
+New journal is primary; Discuss day and View week are secondary. The selected journal stays
+readable in the preview, with Open entry above its full text. Long titles wrap and selection
+uses both a border treatment and `aria-pressed`. Saved entries retain View day in metadata.
+Day, entry and weekly discussion actions use wrapping control groups; embedded discussions
+separate Back and the context heading from messages and the composer. Keep labels short,
+use existing theme tokens and add no explanatory copy.
+
 ## Verification
 
 Use fictional fixtures and mocked providers. Run frontend unit tests and
 `tests/frontend-connected-flow-browser.test.js`; run backend scoped-conversation tests alongside
 existing reflection-chat suites against a disposable PostgreSQL database.
+The connected browser suite checks light/dark layouts at 1440, 900, 390 and 320px, long
+English/Vietnamese journals, selection/focus, empty days and loading/error recovery. Set
+`BROWSER_BIN` to an installed Chromium browser and optionally `SCREENSHOT_DIR` to save
+review images. Browser tests use a temporary Vite server and mocked APIs, then close it.
