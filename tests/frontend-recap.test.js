@@ -146,7 +146,7 @@ test('weekly page shows the pixel week, one AI reflection and a chat shortcut wi
   assert.match(html, /Moments in Pixels/);
   assert.equal((html.match(/data-memory-date=/g) || []).length, 7);
   assert.equal((html.match(/AI reflection/g) || []).length, 1);
-  assert.match(html, /Ask about this week/);
+  assert.match(html, /Discuss week/);
   assert.doesNotMatch(html, /Generate weekly recap|Key events|Your week’s entries|Questions to sit with/);
   globalThis.__recapPageEntries = { entries: [], status: 'ready', reload() {} };
   const empty = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(page.default)));
