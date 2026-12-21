@@ -22,13 +22,12 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
       <select id="journal-category" value={value.category} disabled={busy || readOnly}
         onChange={event => onChange('category', event.target.value)}
         aria-invalid={Boolean(errors.category)}
-        aria-describedby={[automaticCategory && 'journal-category-hint', errors.category && 'journal-category-error'].filter(Boolean).join(' ') || undefined}>
-        <option value="">{automaticCategory ? 'Choose automatically' : 'Uncategorized'}</option>
+        aria-describedby={errors.category ? 'journal-category-error' : undefined}>
+        <option value="">{automaticCategory ? 'Category' : 'Uncategorized'}</option>
         {Object.entries(JOURNAL_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         {value.category && !Object.hasOwn(JOURNAL_CATEGORIES, value.category) &&
           <option value={value.category} disabled>Unavailable category</option>}
       </select>
-      {automaticCategory && <small id="journal-category-hint" className="journal-editor-note">Groq picks one if left blank.</small>}
       {errors.category && <p id="journal-category-error" className="aj-error" role="alert">{errors.category}</p>}</div>
     <div className="bk-field journal-editor-date"><label htmlFor="journal-date">Journal date</label>
       <input id="journal-date" type="date" value={value.journal_date} readOnly={busy || readOnly} required
@@ -52,8 +51,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
       placeholder={automaticTitle ? 'Title' : 'Untitled page'}
       onChange={event => onChange('title', event.target.value)}
       aria-invalid={Boolean(errors.title)}
-      aria-describedby={[automaticTitle && 'journal-title-hint', errors.title && 'journal-title-error'].filter(Boolean).join(' ') || undefined} />
-    {automaticTitle && <p id="journal-title-hint" className="journal-editor-note">Groq suggests one if left blank.</p>}
+      aria-describedby={errors.title ? 'journal-title-error' : undefined} />
     {errors.title && <p id="journal-title-error" className="aj-error" role="alert">{errors.title}</p>}
     <label className="visually-hidden" htmlFor="journal-content">What’s on your mind?</label>
     <textarea id="journal-content" className="bk-ruled journal-editor-text" value={value.content} onChange={event => onChange('content', event.target.value)}

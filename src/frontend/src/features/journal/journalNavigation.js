@@ -20,14 +20,15 @@ export function resolveJournalOrigin(value, userId, now = Date.now()) {
   const to = internalDestination(value.to);
   if (!to) return null;
   const path = to.split(/[?#]/)[0];
-  if (!BROWSING.has(path) && !/^\/reflection-chat(?:\/|$)/.test(path)) return null;
+  if (!BROWSING.has(path) && !/^\/reflection-chat(?:\/|$)/.test(path) && !/^\/journal\/day\/\d{4}-\d{2}-\d{2}$/.test(path) && !(/^\/journal\/[^/]+$/.test(path) && new URL(to, 'https://aurajournal.invalid').searchParams.get('discuss') === '1')) return null;
   return { to, userId, at: value.at,
     scroll: Number.isFinite(value.scroll) && value.scroll >= 0 ? Math.min(value.scroll, 1000000) : 0 };
 }
 
 export function journalOrigin(location, userId, { to = locationDestination(location), scroll = pageScrollTop() } = {}) {
   // A filtered Journal reached through a recap can keep the recap as its source.
-  const inherited = resolveJournalOrigin(location.state?.journalOrigin, userId);
+  const contextual = location.pathname.startsWith('/journal/day/') || new URLSearchParams(location.search).get('discuss') === '1';
+  const inherited = contextual ? null : resolveJournalOrigin(location.state?.journalOrigin, userId);
   return resolveJournalOrigin(inherited || { to, userId, scroll, at: Date.now() }, userId);
 }
 

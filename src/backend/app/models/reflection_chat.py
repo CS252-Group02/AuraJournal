@@ -10,6 +10,7 @@ from app.models.base import Base, CreatedAt, UpdatedAt
 class ReflectionChat(CreatedAt, UpdatedAt, Base):
     __tablename__ = 'reflection_chats'
     __table_args__ = (
+        UniqueConstraint('user_id', 'context', name='uq_chat_owner_context'),
         Index('ix_reflection_chats_owner_activity', 'user_id', 'updated_at', 'id'),
         CheckConstraint('revision >= 0', name='ck_reflection_chats_revision'),
         CheckConstraint('journal_access_version >= 0', name='ck_reflection_chats_access_version'),
@@ -17,6 +18,7 @@ class ReflectionChat(CreatedAt, UpdatedAt, Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     user_id: Mapped[UUID] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'))
+    context: Mapped[str | None] = mapped_column(String(64))
     title: Mapped[str] = mapped_column(String(60), server_default='New reflection')
     revision: Mapped[int] = mapped_column(server_default='0')
     use_journals: Mapped[bool] = mapped_column(server_default='false')

@@ -1,13 +1,14 @@
+import ContextDiscussion from '../features/reflection-chat/ContextDiscussion.jsx';
+import { Link } from 'react-router-dom';
 import NewJournalButton from '../features/journal/NewJournalButton.jsx';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../auth/Auth.jsx';
 import Spread from '../components/layout/Spread.jsx';
 import { Skeleton, StatePanel } from '../components/ui/StatePanel.jsx';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
 import WeekPixels from '../features/pixelMemories/PixelMemories.jsx';
-import { chatApi } from '../features/reflection-chat/chatApi.js';
 import { ReflectionQuestions, ReflectionSummary, useSavedReflection } from '../features/reflection/SavedReflection.jsx';
 import { addDays, entriesByDay, parseDateKey, startOfWeek, toDateKey, weekLabel } from '../features/reflection/week.js';
 import { useLocalDay } from '../lib/useLocalDay.js';
@@ -22,30 +23,6 @@ function WeekPicker({ start, isCurrentWeek, onMove }) {
   );
 }
 
-export function AskAboutWeek({ label }) {
-  const navigate = useNavigate();
-  const [state, setState] = useState({ busy: false, error: '' });
-  async function ask() {
-    if (state.busy) return;
-    setState({ busy: true, error: '' });
-    try {
-      const chat = await chatApi.create();
-      navigate(`/reflection-chat/${chat.id}`, { state: { draft: `What stood out in my journals from ${label}?` } });
-    } catch (error) {
-      setState({ busy: false, off: error.status === 404, error: error.message || 'Could not start a chat. Try again.' });
-    }
-  }
-  if (state.off) return <p className="week-ask saved-reflection-note" role="status">Reflection Chat is turned off on this server right now.</p>;
-  return (
-    <div className="week-ask">
-      <button type="button" className="aj-btn aj-btn-outline" disabled={state.busy} onClick={ask}>
-        {state.busy ? 'Starting chat…' : 'Ask about this week'}
-      </button>
-      {state.error && <p role="alert">{state.error}</p>}
-    </div>
-  );
-}
-
 export default function ReflectionPage() {
   const { user } = useAuth();
   const { todayKey, timezone } = useLocalDay();
@@ -54,7 +31,7 @@ export default function ReflectionPage() {
 
   const thisWeek = startOfWeek(new Date());
   const requested = parseDateKey(params.get('week'));
-  const start = requested && requested < thisWeek ? startOfWeek(requested) : thisWeek;
+  const start = requested ? startOfWeek(requested) : thisWeek;
   const weekKey = toDateKey(start);
   const isCurrentWeek = weekKey === toDateKey(thisWeek);
 
@@ -93,11 +70,15 @@ export default function ReflectionPage() {
   }
 
   return <WeekSpread key={`${user.id}:${weekKey}`} weekKey={weekKey} start={start} isCurrentWeek={isCurrentWeek} move={move}
-    content={content} ask={status === 'ready' && weekCount > 0 ? <AskAboutWeek label={weekLabel(start)} /> : null} />;
+    content={content} />;
 }
 
-function WeekSpread({ weekKey, start, isCurrentWeek, move, content, ask }) {
+function WeekSpread({ weekKey, start, isCurrentWeek, move, content }) {
   const reflection = useSavedReflection(weekKey);
+  const [params,setParams] = useSearchParams();
+  const discussing=params.get('discuss')==='1';
+  const question=params.has('question') ? reflection.data?.questions?.[Number(params.get('question'))] || '' : '';
+  function discussion(value,index) { const next=new URLSearchParams(params);next.delete('question');if(value)next.set('discuss','1');else next.delete('discuss');if(index!==undefined)next.set('question',String(index));setParams(next); }
   return (
     <Spread className="reflection-page" leftRun={['Weekly review', weekLabel(start)]} rightRun={['Questions for you']}
       left={<>
@@ -108,10 +89,11 @@ function WeekSpread({ weekKey, start, isCurrentWeek, move, content, ask }) {
         <ReflectionSummary model={reflection} />
         {content}
       </>}
-      right={<div className="bk-fill reflection-right">
-        <ReflectionQuestions model={reflection} />
-        {!reflection.loading && !reflection.data?.questions?.length && <p className="bk-empty reflection-questions-empty">Generate a reflection to get questions about this week.</p>}
-        {ask && <div className="reflection-ask"><h2 className="bk-lab">Discuss this week</h2>{ask}</div>}
+      right={discussing ? <ContextDiscussion key={`${weekKey}:${params.get('question')}`} context={`week:${weekKey}`} label={weekLabel(start)} question={question} onBack={() => discussion(false)} /> : <div className="bk-fill reflection-right">
+        <Link to="/reflection-chat" className="aj-btn aj-btn-quiet">Conversations</Link>
+        <ReflectionQuestions model={reflection} onDiscuss={index => discussion(true,index)} />
+        {!reflection.loading && !reflection.data?.questions?.length && <p className="bk-empty reflection-questions-empty">No reflection yet.</p>}
+        <button type="button" className="aj-btn aj-btn-outline" onClick={() => discussion(true)}>Discuss week</button>
       </div>} />
   );
 }

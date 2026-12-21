@@ -83,6 +83,8 @@ Height 42px, padding 0 18px, .9rem, 600. Disabled: 50% opacity.
 
 - No taglines, intros or "tap here to…" lines.
 - Keep labels, errors, empty states and live status.
+- Keep everyday screens focused on journaling; provider names and processing details belong in Settings and Privacy.
+- Identify AI reflections and artwork briefly, with a Privacy link where needed. Avoid repeating implementation explanations beside fields.
 - Search placeholder is just "Search".
 - Buttons are short verbs: Save, Edit, Delete, Record, Back, Log out.
 - Errors say what to do: "Could not save. Check your connection."

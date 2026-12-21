@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
 import JournalEditor from '../features/journal/JournalEditor.jsx';
 import JournalMethodSwitch from '../features/journal/JournalMethodSwitch.jsx';
@@ -53,5 +53,7 @@ function EditorContent({ userId, draftId, initialValue }) {
 
 export default function JournalEditorPage({ initialValue, draftId = 'new' }) {
   const { user } = useAuth();
+  const [params] = useSearchParams();
+  initialValue = initialValue || (params.get('date') ? { journal_date: params.get('date') } : undefined);
   return <EditorContent key={`${user.id}:${draftId}`} userId={user.id} draftId={draftId} initialValue={initialValue} />;
 }

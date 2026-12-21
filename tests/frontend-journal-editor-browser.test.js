@@ -349,7 +349,7 @@ test('journal creation, draft protection and save recovery work in Chromium', { 
     await fill('#journal-content', 'Mình đọc sách ở thư viện sau giờ học.');
     await evaluate("const category=document.querySelector('#journal-category');category.value='study';category.dispatchEvent(new Event('change',{bubbles:true}));");
     assert.equal(await evaluate("document.querySelector('#journal-title').placeholder"), 'Title');
-    assert.match(await evaluate("document.querySelector('#journal-title-hint').textContent"), /Groq/);
+    assert.equal(await evaluate("document.querySelector('#journal-title-hint')"), null);
     await evaluate("__editor.titleMode='503'"); await submit();
     await wait("document.querySelector('.entry-paper')");
     assert.equal(await posts(), 1);

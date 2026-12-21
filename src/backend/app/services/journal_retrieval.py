@@ -244,3 +244,17 @@ def sources_unchanged(session: Session, user_id: UUID, context: RetrievedJournal
     return {row.id: (row.journal_date, row.content) for row in rows} == {
         identifier: (day, content) for identifier, day, content in context.snapshot
     }
+
+
+def scoped_journals(session, owner, scope, message):
+    """Immutable scope always takes precedence over model-selected search dates."""
+    kind, key = scope.split(':', 1)
+    query = select(JournalEntry.id, JournalEntry.journal_date, JournalEntry.content, JournalEntry.content_version).where(JournalEntry.user_id == owner)
+    if kind == 'entry':
+        query = query.where(JournalEntry.id == UUID(key))
+    else:
+        start = date.fromisoformat(key)
+        query = query.where(JournalEntry.journal_date.between(start, start + timedelta(days=6 if kind == 'week' else 0)))
+    rows = session.execute(query.order_by(JournalEntry.journal_date, JournalEntry.created_at, JournalEntry.id).limit(MAX_QA_SOURCES + 1)).all()
+    sources, included = _bounded_excerpts(rows[:MAX_QA_SOURCES], [], message)
+    return ReflectionJournalContext(sources, {r.id: (r.journal_date, r.content_version) for r in included}, limited=len(rows) > len(included))

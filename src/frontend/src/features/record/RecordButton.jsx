@@ -10,8 +10,8 @@ export default function RecordButton({ model, onReset }) {
   const label = recording ? 'Stop' : capture.status === 'requesting_permission' ? 'Allow microphone'
     : phase === 'connecting' ? 'Connecting…' : phase === 'finalizing' ? 'Finalizing…' : 'Record';
   const message = {
-    ready: capabilities.transcriptionAvailable ? 'Up to 5 minutes. Transcribed by Deepgram.'
-      : capabilities.uploadAvailable ? 'Transcribed by Deepgram after you stop.' : '',
+    ready: capabilities.transcriptionAvailable ? 'Up to 5 minutes.'
+      : capabilities.uploadAvailable ? 'Up to 5 minutes.' : '',
     connecting: 'Connecting…',
     recording: 'Recording…',
     finalizing: 'Finishing…',
@@ -34,7 +34,7 @@ export default function RecordButton({ model, onReset }) {
       <p id="record-feedback" className={`record-feedback${error ? ' record-error' : ''}`} role={error ? 'alert' : 'status'}>
         {error || (capture.status === 'requesting_permission' ? 'Allow microphone access in your browser, or select Cancel.' : message)}
       </p>
-      {phase === 'ready' && !error && message && <Link className="record-privacy-link" to="/settings#ai-privacy">How AI uses your journals</Link>}
+      {phase === 'ready' && !error && message && <Link className="record-privacy-link" to="/settings#ai-privacy">Privacy</Link>}
       {warning && <p className="record-feedback" role="status">{warning}</p>}
       {phase === 'transcribing' && <button className="record-action" type="button" onClick={flow.cancelUpload}>Cancel transcription</button>}
       {phase === 'error' && capabilities.transcriptionAvailable && !capture.blob && (

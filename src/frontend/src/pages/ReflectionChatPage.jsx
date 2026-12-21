@@ -11,7 +11,7 @@ import ChatMessages from '../features/reflection-chat/ChatMessages.jsx';
 import ChatComposer from '../features/reflection-chat/ChatComposer.jsx';
 import { createChatWorkspace } from '../features/reflection-chat/chatWorkspace.js';
 
-const journalNotice = 'Replies come from Groq.';
+const journalNotice = 'Use your saved journals for this conversation.';
 const starters = [
   'What did I write about last week?',
   'Find a journal entry I can revisit.',
@@ -143,7 +143,7 @@ function ChatWorkspace() {
         </div></div>}
         {canCompose && <div className="chat-footer">
           <ChatComposer state={state} locale={locale} onLocale={setLocale} onDraft={workspace.setDraft} onSend={send} onReload={workspace.refresh} inputRef={input} />
-          <p className="chat-journal-note" id="chat-journal-note">{journalNotice}</p>
+          <p className="chat-journal-note" id="chat-journal-note"><Link to="/privacy">Privacy</Link></p>
         </div>}
       </section>} />
     <dialog ref={deleteDialog} className="aj-dialog" aria-labelledby="chat-delete-title" aria-describedby="chat-delete-description"

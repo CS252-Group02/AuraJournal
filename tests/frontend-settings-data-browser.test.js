@@ -83,7 +83,7 @@ test('Settings exports readable and JSON files and deletes the account only afte
   await context.test('the AI table names each service and its #ai-privacy link scrolls to it', async () => {
     const rows = await evaluate("[...document.querySelectorAll('#ai-privacy tbody tr')].map(row => row.innerText)");
     assert.equal(rows.length, 3);
-    assert.match(rows.join('\n'), /Groq[\s\S]*Deepgram[\s\S]*audio isn’t kept[\s\S]*PixelLab/);
+    assert.match(rows.join('\n'), /Groq[\s\S]*Deepgram[\s\S]*Audio stays in this tab for replay[\s\S]*PixelLab/);
     await navigate('/settings#ai-privacy', '#ai-privacy');
     await wait("(box => box.top >= document.querySelector('.book-right .book-scroll').getBoundingClientRect().top - 1 && box.top < innerHeight - 100)(document.querySelector('#ai-privacy').getBoundingClientRect())");
   });

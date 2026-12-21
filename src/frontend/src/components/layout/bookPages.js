@@ -14,10 +14,7 @@ export const BOOK_LENGTH = SECTIONS.length;
 export const BOOK_TABS = [
   { to: '/', label: 'Today', tone: 'sage' },
   { to: '/history', label: 'Journal', tone: 'butter' },
-  { to: '/dashboard', label: 'Journey', tone: 'rose' },
-  { to: '/reflection', label: 'Weekly recap', tone: 'lavender' },
-  { to: '/reflection-chat', label: 'Chat', name: 'Reflection Chat', tone: 'sky' },
-  { to: '/settings', label: 'Settings', tone: 'paper' },
+  { to: '/reflection', label: 'Reflect', tone: 'lavender' },
 ];
 
 export function bookTabIndex(pathname) {

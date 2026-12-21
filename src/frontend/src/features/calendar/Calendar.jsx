@@ -6,7 +6,7 @@ import { calendarKeyboardDate, HEATMAP, heatLevel, monthCells, monthKey, parseMo
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-export default function Calendar({ month, todayKey, selectedKey, byDay, status, onMonthChange, onToday, onSelectDate, children }) {
+export default function Calendar({ month, todayKey, selectedKey, byDay, status, onMonthChange, onToday, onSelectDate, dayLinks = false, children }) {
   const location = useLocation();
   const displayedMonth = monthKey(month);
   const cells = useMemo(() => monthCells(month), [displayedMonth]);
@@ -94,13 +94,13 @@ export default function Calendar({ month, todayKey, selectedKey, byDay, status, 
             const content = <><span>{date.getDate()}</span>{count > 0 && <span className="calendar-entry-dot" aria-hidden="true" />}</>;
             return (
               <td key={key} role="gridcell" aria-selected={key === selectedKey}>
-                {count === 1
+                {(dayLinks || count === 1)
                   ? <JournalLink {...properties} originTo={(() => {
                     const params = new URLSearchParams(location.search); params.set('month', displayedMonth); params.set('date', key);
-                    return `/dashboard?${params}`;
-                  })()} to={`/journal/${encodeURIComponent(entries[0].id)}`}
+                    return `${dayLinks ? "/history" : "/dashboard"}?${params}`;
+                  })()} to={dayLinks ? `/journal/day/${key}` : `/journal/${encodeURIComponent(entries[0].id)}`}
                     onClick={event => {
-                      if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onSelectDate(key);
+                      if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { if (!dayLinks) onSelectDate(key); }
                     }}>{content}</JournalLink>
                   : <button {...properties} type="button" disabled={!ready} onClick={() => onSelectDate(key)}>{content}</button>}
               </td>

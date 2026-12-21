@@ -125,7 +125,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
   await context.test('the start screen schedules creation only when the first draft is sent', async () => {
     const created = "__chat.calls.filter(c=>c.method==='POST' && c.path==='/api/reflection-chats').length";
     const before = await evaluate(created);
-    assert.match(await evaluate("document.querySelector('#chat-journal-note').textContent"), /Groq/);
+    assert.match(await evaluate("document.querySelector('#chat-journal-note').textContent"), /Privacy/);
     await button('What did I write about last week?');
     assert.equal(await evaluate("document.activeElement.id"), 'chat-draft');
     assert.equal(await evaluate("document.querySelector('#chat-draft').value"), 'What did I write about last week?');

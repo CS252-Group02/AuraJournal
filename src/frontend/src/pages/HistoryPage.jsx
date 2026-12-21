@@ -1,7 +1,10 @@
+import Calendar from '../features/calendar/Calendar.jsx';
+import { useCalendarView } from '../features/calendar/useCalendarView.js';
+import { groupEntriesByDay } from '../features/calendar/calendarModel.js';
 import { JOURNAL_CATEGORIES, categoryLabel } from '../features/journal/journalValidation.js';
 import { useJournalCategoryCounts } from '../features/journal/useJournalCategoryCounts.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
 import Spread from '../components/layout/Spread.jsx';
 import EntryRow from '../features/journal/EntryRow.jsx';
@@ -53,6 +56,11 @@ function HistoryContent({ userId }) {
     setInput({ key: '', text: '' }); setParams(next);
   }
   const source = useJournalEntries(entrySearchPath(search));
+  const navigate=useNavigate();
+  const calendar=useCalendarView();
+  const calendarView=params.get('view')==='calendar';
+  const {byDay}=groupEntriesByDay(source.entries);
+  function changeView(view) {const next=new URLSearchParams(params);if(view==='calendar')next.set('view',view);else next.delete('view');setParams(next);}
   const categoryCounts = useJournalCategoryCounts(search);
   const searching = Boolean(search.q || search.start || search.end || search.category || search.sort === 'oldest' || filter === 'ai');
   const [loaded, setLoaded] = useState(false);
@@ -90,6 +98,7 @@ function HistoryContent({ userId }) {
   const heading = source.status === 'error' ? 'Previous results' : search.q ? `${total} ${total === 1 ? 'page mentions' : 'pages mention'} “${search.q}”` : searching ? 'Results' : 'All entries';
   const left = <>
     <h1 className="visually-hidden">Your journal</h1>
+    <div className="bk-seg" role="group" aria-label="Journal view"><button onClick={() => changeView('list')} aria-pressed={!calendarView}>List</button><button onClick={() => changeView('calendar')} aria-pressed={calendarView}>Calendar</button></div>
     {location.state?.notice && <p className="aj-notice bk-note" role="status">{location.state.notice}</p>}
     <label className="bk-search aj-search"><span className="visually-hidden">Search your journals</span><span aria-hidden="true">⌕</span>
       <input type="search" value={query} placeholder="Search your pages" onChange={event => setInput({ key: location.key, text: event.target.value })} /></label>
@@ -121,7 +130,8 @@ function HistoryContent({ userId }) {
     rightRun={[searching ? 'Results' : 'Every page', `${total} ${total === 1 ? 'page' : 'pages'}`]}
     leftLabel="Find a page" rightLabel="Journal results" left={left} right={<>
       {!error && !(source.status === 'loading' && !loaded) && <h2 className="bk-h history-heading">{heading}</h2>}
-      {content}
+      {calendarView ? <Calendar month={calendar.month} todayKey={calendar.todayKey} selectedKey={calendar.selectedKey} byDay={byDay} status={source.status}
+        onMonthChange={calendar.changeMonth} onToday={calendar.goToday} onSelectDate={key => navigate(`/journal/day/${key}`)} dayLinks /> : content}
     </>} />;
 }
 export default function HistoryPage() {

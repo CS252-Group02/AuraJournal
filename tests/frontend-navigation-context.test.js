@@ -85,8 +85,8 @@ test('auth fails safely with unavailable storage, stale context and tampered des
 
 test('active destinations distinguish top-level links and keep saved journals in Journal', () => {
   for (const [pathname, search, active] of [['/journal/entry-1', '', 'Journal'], ['/record', '', 'creation'],
-    ['/reflection', '?section=pixels', 'Weekly recap'], ['/reflection', '', 'Weekly recap'],
-    ['/reflection-chat/chat-1', '', 'Reflection Chat']]) assert.equal(activeDestination({ pathname, search }), active);
+    ['/reflection', '?section=pixels', 'Reflect'], ['/reflection', '', 'Reflect'],
+    ['/reflection-chat/chat-1', '', 'Reflect']]) assert.equal(activeDestination({ pathname, search }), active);
 });
 
 

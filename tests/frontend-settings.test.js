@@ -107,7 +107,7 @@ test('Settings shows each section with labelled controls and safe defaults', asy
   assert.doesNotMatch(html, /Week starts/);
   for (const text of ['Your data', 'Download my journals', 'Readable (.md)', 'Data (.json)', 'Delete account…', 'How AI uses your journals']) assert.ok(html.includes(text), text);
   for (const service of ['Groq', 'Deepgram', 'PixelLab']) assert.match(html, new RegExp(`<th scope="row">${service}</th>`));
-  assert.match(html, /audio isn’t kept/);
+  assert.match(html, /Audio stays in this tab for replay/);
   assert.match(html, /id="ai-privacy"/);
 });
 
