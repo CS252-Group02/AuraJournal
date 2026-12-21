@@ -69,6 +69,7 @@ def test_create_and_list_entry(app):
     created = asyncio.run(request(app, "POST", "/api/entries", json={"content": "A test entry"}))
     assert created.status_code == 201
     entry = created.json()
+    entry.pop("streak_event", None)
     assert entry["content"] == "A test entry"
     assert uuid.UUID(entry["id"]).version == 4
     assert entry["created_at"] == entry["updated_at"]
@@ -134,9 +135,11 @@ def test_entry_owner_is_server_controlled(app):
     assert rejected.status_code == 422
     created = asyncio.run(request(app, "POST", "/api/entries", json={"content": "  Local entry  "}))
     assert created.status_code == 201
-    assert created.json()["content"] == "Local entry"
+    created_entry = created.json()
+    created_entry.pop("streak_event", None)
+    assert created_entry["content"] == "Local entry"
     listed = asyncio.run(request(app, "GET", "/api/entries"))
-    assert listed.json() == [created.json()]
+    assert listed.json() == [created_entry]
     with Session(app.state.engine) as session:
         assert session.scalar(select(JournalEntry.user_id).where(
             JournalEntry.id == uuid.UUID(created.json()["id"])

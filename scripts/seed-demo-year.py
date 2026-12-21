@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "backend"))
 
 from dotenv import load_dotenv
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import password_hasher
@@ -26,6 +26,7 @@ from app.database import make_engine
 from app.models import (
     AuthSession,
     JournalEntry,
+    JournalImage,
     LoginAttempt,
     ReflectionChat,
     User,
@@ -164,13 +165,16 @@ def main() -> None:
     parser.add_argument("--wipe-local-test-users", action="store_true", help="Delete all other non-system users and wipe development user entries.")
     parser.add_argument("--schedule-recent", type=int, default=0, help="Queue PixelLab jobs for the latest N entries.")
     parser.add_argument("--queue-only", action="store_true", help="Only queue --schedule-recent jobs for existing entries without reseeding.")
-    parser.add_argument("--force", action="store_true", help="Allow --wipe-local-test-users against non-localhost DATABASE_URL.")
+    parser.add_argument("--force", action="store_true", help="Allow --wipe-local-test-users or --reset against non-localhost DATABASE_URL.")
+    parser.add_argument("--allow-image-wipe", action="store_true", help="Allow --reset to delete existing saved journal images.")
     args = parser.parse_args()
 
     load_dotenv(ROOT / ".env")
     db_url = database_url()
     if args.wipe_local_test_users and not args.force and not is_local_database(db_url):
         sys.exit("Refusing --wipe-local-test-users on non-local DATABASE_URL without --force.")
+    if args.reset and not args.force and not is_local_database(db_url):
+        sys.exit("Refusing --reset on non-local DATABASE_URL without --force.")
 
     email = args.email.strip().lower()
     if not email or "@" not in email:
@@ -211,6 +215,16 @@ def main() -> None:
             if user is not None:
                 if not args.reset:
                     sys.exit(f"Account {email} already exists; re-run with --reset to replace its data.")
+                existing_images = session.scalar(
+                    select(func.count()).select_from(JournalImage)
+                    .join(JournalEntry, JournalImage.entry_id == JournalEntry.id)
+                    .where(JournalEntry.user_id == user.id)
+                ) or 0
+                if existing_images > 0 and not args.allow_image_wipe:
+                    sys.exit(
+                        f"Refusing --reset: account {email} already has {existing_images} saved image(s). "
+                        "Pass --allow-image-wipe to explicitly delete them."
+                    )
                 reset_user_data(session, user)
                 user.password_hash = password_hasher.hash(args.password)
             else:

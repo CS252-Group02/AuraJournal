@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar.jsx';
 import FloatingRecordButton from './FloatingRecordButton.jsx';
 import NavigationIcon from './NavigationIcon.jsx';
 import Book from './Book.jsx';
-import { CREATION_PAGES } from './bookPages.js';
+import LumiCompanionWidget from '../lumi/LumiCompanionWidget.jsx';
+import { LumiContext } from '../lumi/lumiContext.js';
+import StreakCelebrationModal from '../../features/streak/StreakCelebrationModal.jsx';
+import { usePreferences } from '../../features/settings/usePreferences.js';
+import { CREATION_PAGES, turnDirection } from './bookPages.js';
+import { suggestScenicTheme } from '../../features/scenic-record/scenicThemes.js';
 import { SPREAD_QUERY } from './pageTurn.js';
 import { activeDestination, navigationMode, shouldGuardLink } from './navigation.js';
 import { usePageDirection } from '../../lib/motion.js';
@@ -18,8 +23,23 @@ export default function AppShell() {
   const direction = usePageDirection(location.pathname);
   const [spread, setSpread] = useState(() => Boolean(globalThis.matchMedia?.(SPREAD_QUERY).matches));
   const [open, setOpen] = useState(false);
+  const [preferences] = usePreferences();
+  const [lumiSignal, setLumiSignalState] = useState({});
+  const [streakModal, setStreakModal] = useState(null);
+  const [scenicIndex, setScenicIndex] = useState(0);
   const dialog = useRef(null), opener = useRef(null), guard = useRef(null), restoreFocus = useRef(true);
+  const handledStreakKeys = useRef(new Set());
   const drawerMode = !spread;
+  const setSignal = useCallback(next => {
+    setLumiSignalState(prev => ({ ...prev, ...(next || {}) }));
+  }, []);
+  const celebrateStreak = useCallback((event, options = {}) => {
+    if (!event) return;
+    if (options.force || (event.extended_today && preferences.showStreak)) {
+      setStreakModal(event);
+    }
+  }, [preferences.showStreak]);
+  const lumiValue = useMemo(() => ({ setSignal, celebrateStreak }), [setSignal, celebrateStreak]);
   const registerNavigationGuard = useCallback(callback => {
     guard.current = callback;
     return () => { if (guard.current === callback) guard.current = null; };
@@ -41,6 +61,14 @@ export default function AppShell() {
     return () => query.removeEventListener('change', resize);
   }, [closeSidebar]);
   useEffect(() => { closeSidebar(false); }, [location.key, closeSidebar]);
+  useEffect(() => {
+    const streakEvent = location.state?.streakEvent;
+    if (!streakEvent) return;
+    const eventKey = location.key || `${location.pathname}:${streakEvent.current_streak ?? ''}`;
+    if (handledStreakKeys.current.has(eventKey)) return;
+    handledStreakKeys.current.add(eventKey);
+    celebrateStreak(streakEvent);
+  }, [location.key, location.pathname, location.state, celebrateStreak]);
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -57,6 +85,15 @@ export default function AppShell() {
     }
   }, [open, drawerMode]);
   const pageKey = /^\/reflection-chat(?:\/|$)/.test(location.pathname) ? '/reflection-chat' : location.pathname;
+  const previousTurnRef = useRef({ path: location.pathname, turnKey: pageKey, dir: 'none' });
+  const computedTurnDir = previousTurnRef.current.turnKey === pageKey
+    ? previousTurnRef.current.dir
+    : turnDirection(previousTurnRef.current.path, location.pathname);
+  useEffect(() => {
+    previousTurnRef.current = { path: location.pathname, turnKey: pageKey, dir: computedTurnDir };
+  }, [location.pathname, pageKey, computedTurnDir]);
+  const isRecordPage = (location.pathname.replace(/\/+$/, '') || '/') === '/record';
+  const suggestedTheme = suggestScenicTheme(scenicIndex);
   const page = <div key={pageKey} className="page-move" data-direction={direction}>
     <Outlet context={{ openSidebar, sidebarOpen: open, registerNavigationGuard, confirmNavigation }} />
   </div>;
@@ -66,27 +103,56 @@ export default function AppShell() {
   }
   const menu = drawerMode ? <button className="shell-mobile-toggle" type="button" onClick={openSidebar}
     aria-label="Open navigation" aria-expanded={open} aria-controls="app-navigation-drawer"><NavigationIcon name="menu" /></button> : null;
-  return <div className={`app-shell${mode.floatingRecord ? ' has-floating-record' : ''}`}
-    onClickCapture={protectNavigation}>
-    <a className="shell-skip" href="#app-content">Skip to content</a>
-    {drawerMode && <dialog ref={dialog} id="app-navigation-drawer" className="shell-navigation-dialog" aria-label="Journal navigation"
-      onCancel={event => { event.preventDefault(); closeSidebar(); }} onClose={() => setOpen(false)}
-      onKeyDown={event => {
-        if (event.key === 'Escape') { event.preventDefault(); closeSidebar(); return; }
-        if (event.key !== 'Tab') return;
-        const controls = [...event.currentTarget.querySelectorAll('a[href], button:not(:disabled)')]
-          .filter(control => control.getClientRects().length > 0);
-        const first = controls[0], last = controls.at(-1);
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-      }}
-      onClick={event => { if (event.target === event.currentTarget) closeSidebar(); }}>
-      <Sidebar onClose={() => closeSidebar()} onNavigate={() => closeSidebar(false)} />
-    </dialog>}
-    <div className="shell-content" id="app-content" tabIndex={-1}>
-      <Book path={location.pathname} turnKey={pageKey} active={activeDestination(location)} menu={menu} spread={spread}
-        onNavigate={navigateBook} confirmNavigation={confirmNavigation}
-        action={mode.floatingRecord ? <FloatingRecordButton /> : null}>{page}</Book>
+  const year = new Date().getFullYear();
+  const companion = <LumiCompanionWidget
+    turnKey={pageKey}
+    turnDirection={computedTurnDir}
+    isRecordPage={isRecordPage}
+    suggestedTheme={suggestedTheme}
+    onAcceptScenicTheme={id => navigate(`/record/scenic?theme=${encodeURIComponent(id)}`, { state: location.state })}
+    onCycleScenicTheme={() => setScenicIndex(i => i + 1)}
+    isRecording={Boolean(lumiSignal.isRecording)}
+    isWriting={Boolean(lumiSignal.isWriting)}
+    isReflecting={Boolean(lumiSignal.isReflecting)}
+    streakDays={lumiSignal.streakDays ?? 0}
+    hasEntryToday={Boolean(lumiSignal.hasEntryToday)}
+    hasRecapData={Boolean(lumiSignal.hasRecapData)}
+    onStartEntry={() => navigate(preferences.startWith === 'writing' ? '/journal/new' : '/record')}
+    onOpenRecap={() => navigate(`/recap/${year}`)}
+  />;
+  return <LumiContext.Provider value={lumiValue}>
+    <div className={`app-shell${mode.floatingRecord ? ' has-floating-record' : ''}`}
+      onClickCapture={protectNavigation}>
+      <a className="shell-skip" href="#app-content">Skip to content</a>
+      {drawerMode && <dialog ref={dialog} id="app-navigation-drawer" className="shell-navigation-dialog" aria-label="Journal navigation"
+        onCancel={event => { event.preventDefault(); closeSidebar(); }} onClose={() => setOpen(false)}
+        onKeyDown={event => {
+          if (event.key === 'Escape') { event.preventDefault(); closeSidebar(); return; }
+          if (event.key !== 'Tab') return;
+          const controls = [...event.currentTarget.querySelectorAll('a[href], button:not(:disabled)')]
+            .filter(control => control.getClientRects().length > 0);
+          const first = controls[0], last = controls.at(-1);
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+        }}
+        onClick={event => { if (event.target === event.currentTarget) closeSidebar(); }}>
+        <Sidebar onClose={() => closeSidebar()} onNavigate={() => closeSidebar(false)} />
+      </dialog>}
+      <div className="shell-content" id="app-content" tabIndex={-1}>
+        <Book path={location.pathname} turnKey={pageKey} active={activeDestination(location)} menu={menu} spread={spread}
+          onNavigate={navigateBook} confirmNavigation={confirmNavigation} companion={companion}
+          action={mode.floatingRecord ? <FloatingRecordButton /> : null}>{page}</Book>
+      </div>
+      <StreakCelebrationModal
+        open={Boolean(streakModal)}
+        previousStreak={streakModal?.previous_streak ?? 0}
+        currentStreak={streakModal?.current_streak ?? 1}
+        weekDays={streakModal?.week_days}
+        todayIndex={streakModal?.today_index}
+        mascotMode="svg"
+        reducedMotion={preferences.motion === 'reduced'}
+        onClose={() => setStreakModal(null)}
+      />
     </div>
-  </div>;
+  </LumiContext.Provider>;
 }

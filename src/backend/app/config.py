@@ -58,6 +58,10 @@ def frontend_dist_dir() -> Path | None:
     return Path(raw).resolve() if raw else None
 
 
+def preserve_existing_images_on_edit() -> bool:
+    return os.environ.get("PRESERVE_EXISTING_IMAGES_ON_EDIT", "false").strip().lower() == "true"
+
+
 def pixel_worker_enabled() -> bool:
     return os.environ.get("PIXEL_ART_WORKER_ENABLED", "true").lower() == "true"
 

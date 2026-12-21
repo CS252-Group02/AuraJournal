@@ -12,6 +12,7 @@ import WeekPixels from '../features/pixelMemories/PixelMemories.jsx';
 import { ReflectionQuestions, ReflectionSummary, useSavedReflection } from '../features/reflection/SavedReflection.jsx';
 import { addDays, entriesByDay, parseDateKey, startOfWeek, toDateKey, weekLabel } from '../features/reflection/week.js';
 import { useLocalDay } from '../lib/useLocalDay.js';
+import { useLumiSignal } from '../components/lumi/lumiContext.js';
 
 function WeekPicker({ start, isCurrentWeek, onMove }) {
   return (
@@ -24,6 +25,7 @@ function WeekPicker({ start, isCurrentWeek, onMove }) {
 }
 
 export default function ReflectionPage() {
+  useLumiSignal({ isReflecting: true });
   const { user } = useAuth();
   const { todayKey, timezone } = useLocalDay();
   const [params, setParams] = useSearchParams();

@@ -49,7 +49,9 @@ def call(app, method, path, **kwargs):
 def create(app, content="I finished homework. Tomorrow I might visit a friend."):
     response = call(app, "POST", "/api/entries", json={"content": content})
     assert response.status_code == 201
-    return response.json()
+    data = response.json()
+    data.pop("streak_event", None)
+    return data
 
 
 def path(entry):

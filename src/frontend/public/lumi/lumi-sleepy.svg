@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="lumi-sleepy-title lumi-sleepy-desc">
+  <title id="lumi-sleepy-title">Lumi — Sleepy / Idle</title>
+  <desc id="lumi-sleepy-desc">Lumi dozing softly with a dimmed lantern and floating Zzz.</desc>
+  <defs>
+    <radialGradient id="lumi-sleepy-mochi" cx="44%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="68%" stop-color="#f9f1e2" />
+      <stop offset="100%" stop-color="#ead9be" />
+    </radialGradient>
+    <radialGradient id="lumi-sleepy-cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f1a68d" stop-opacity="0.72" />
+      <stop offset="65%" stop-color="#f1a68d" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#f1a68d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-sleepy-cap-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#769d81" />
+      <stop offset="100%" stop-color="#4c7258" />
+    </linearGradient>
+    <linearGradient id="lumi-sleepy-cap-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8bb194" />
+      <stop offset="100%" stop-color="#5d8569" />
+    </linearGradient>
+    <linearGradient id="lumi-sleepy-cap-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9cc0a4" />
+      <stop offset="100%" stop-color="#70977b" />
+    </linearGradient>
+    <radialGradient id="lumi-sleepy-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe285" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#ffaa33" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffaa33" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-sleepy-lantern-lit" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff1b8" />
+      <stop offset="55%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#f5a536" />
+    </linearGradient>
+    <linearGradient id="lumi-sleepy-lantern-dim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#efe8d8" />
+      <stop offset="100%" stop-color="#d8ccb7" />
+    </linearGradient>
+    <linearGradient id="lumi-sleepy-paper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffdf7" />
+      <stop offset="100%" stop-color="#efe2c9" />
+    </linearGradient>
+    
+  </defs>
+  <style>
+    .lumi-sleepy-stroke { stroke: #765c47; stroke-linecap: round; stroke-linejoin: round; }
+    .lumi-sleepy-cap-stroke { stroke: #3f5d49; stroke-linecap: round; stroke-linejoin: round; }
+    
+    @keyframes lumi-sleepy-breathe {
+      0%, 100% { transform: scale(1, 1) translateY(0); }
+      50% { transform: scale(1.045, 0.96) translateY(3px); }
+    }
+    @keyframes lumi-sleepy-z {
+      0% { opacity: 0; transform: translate(0, 8px) scale(0.75); }
+      35% { opacity: 0.85; }
+      100% { opacity: 0; transform: translate(14px, -24px) scale(1.1); }
+    }
+    .lumi-sleepy-rig { transform-origin: 106px 202px; animation: lumi-sleepy-breathe 3.8s ease-in-out infinite; }
+    .lumi-sleepy-z1 { animation: lumi-sleepy-z 3.0s ease-out infinite; }
+    .lumi-sleepy-z2 { animation: lumi-sleepy-z 3.0s 1.4s ease-out infinite; }
+    
+    @media (prefers-reduced-motion: reduce) {
+      .lumi-sleepy-anim, .lumi-sleepy-anim * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+  <g class="lumi-sleepy-anim">
+    
+    <ellipse cx="106" cy="206" rx="54" ry="9.5" fill="#8b7762" opacity="0.16" />
+    <ellipse cx="182" cy="205" rx="18" ry="5" fill="#8b7762" opacity="0.12" />
+    <g>
+      <path d="M138 164 L178 134 C183 130 189 130 193 133" fill="none" stroke="#865f40" stroke-width="4.6" stroke-linecap="round" />
+      <path d="M168 141 L174 130" fill="none" stroke="#865f40" stroke-width="3.5" stroke-linecap="round" />
+      
+    <g class="lumi-sleepy-lantern" style="transform-origin:182px 134px">
+      <circle cx="182" cy="168" r="42" fill="url(#lumi-sleepy-halo)" opacity="0.14" class="lumi-sleepy-halo" />
+      <path d="M176 148 C175 136 189 136 188 148" fill="none" stroke="#6c513c" stroke-width="2.2" />
+      <rect x="171" y="147" width="22" height="5.5" rx="2.5" fill="#8b6343" stroke="#5f432d" stroke-width="2.2" />
+      <path d="M169 152.5 L195 152.5 L199.5 168 L194 185 L170 185 L164.5 168 Z"
+            fill="url(#lumi-sleepy-lantern-dim)" stroke="#6b4e38" stroke-width="2.5" stroke-linejoin="round" />
+      <path d="M176 152.5 L173 168 L176 185 M188 152.5 L191 168 L188 185"
+            fill="none" stroke="#8b6343" stroke-width="1.4" opacity="0.55" />
+      <rect x="171.5" y="185" width="21" height="5" rx="2.2" fill="#8b6343" stroke="#5f432d" stroke-width="2.2" />
+      <g class="lumi-sleepy-flame" style="transform-origin:182px 179px" opacity="0.18">
+        <path d="M182 159 C182 159 190.0 168 189.5 175 C189.0 180 186.0 182.5 182 182.5 C178.0 182.5 175.0 180 174.5 175 C174.0 168 182 159 182 159 Z"
+              fill="#ff871f" />
+        <path d="M182 167 C182 167 186.2 172 186.0 176.5 C185.8 179.5 184.0 181 182 181 C180.0 181 178.2 179.5 178.0 176.5 C177.8 172 182 167 182 167 Z"
+              fill="#fff4b8" />
+      </g>
+    </g>
+    </g>
+    <g class="lumi-sleepy-rig">
+      
+    <g class="lumi-sleepy-feet">
+      <ellipse cx="78" cy="195" rx="15" ry="11" transform="rotate(-16 78 195)"
+               fill="url(#lumi-sleepy-mochi)" class="lumi-sleepy-stroke" stroke-width="3.1" />
+      <ellipse cx="134" cy="195" rx="15" ry="11" transform="rotate(16 134 195)"
+               fill="url(#lumi-sleepy-mochi)" class="lumi-sleepy-stroke" stroke-width="3.1" />
+    </g>
+      
+    <path d="M66 116
+             C63 90 80 78 106 78
+             C132 78 149 90 146 116
+             C158 134 162 160 153 180
+             C145 196 126 200 106 200
+             C86 200 67 196 59 180
+             C50 160 54 134 66 116 Z"
+          fill="url(#lumi-sleepy-mochi)" class="lumi-sleepy-stroke" stroke-width="3.2" />
+    <path d="M68 172 C78 192 134 192 144 172"
+          fill="none" stroke="#e2ceb0" stroke-width="5" stroke-linecap="round" opacity="0.45" />
+    <ellipse cx="80" cy="128" rx="12" ry="7.5" fill="url(#lumi-sleepy-cheek)" />
+    <ellipse cx="132" cy="128" rx="12" ry="7.5" fill="url(#lumi-sleepy-cheek)" />
+    
+      <path d="M84 124 Q91 129 98 124" fill="none" stroke="#534031" stroke-width="3.1" stroke-linecap="round" />
+      <path d="M114 124 Q121 129 128 124" fill="none" stroke="#534031" stroke-width="3.1" stroke-linecap="round" />
+      <path d="M103 133 Q106 131 109 133" fill="none" stroke="#534031" stroke-width="2.5" stroke-linecap="round" />
+      <path d="M74 150 C82 162 96 170 104 164 C110 159 102 148 92 144" fill="url(#lumi-sleepy-mochi)" class="lumi-sleepy-stroke" stroke-width="3" />
+      <path d="M142 150 C152 150 156 160 148 166 C142 170 134 164 136 156" fill="url(#lumi-sleepy-mochi)" class="lumi-sleepy-stroke" stroke-width="3" />
+      
+    <g class="lumi-sleepy-cap" transform="rotate(-2 106 84)">
+      <g transform="">
+        <path d="M105 52 C99 36 86 30 77 35 C81 47 93 53 105 52 Z"
+              fill="url(#lumi-sleepy-cap-light)" class="lumi-sleepy-cap-stroke" stroke-width="2.6" />
+        <path d="M83 38 Q94 44 104 51" fill="none" stroke="#3f5d49" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
+        <path d="M105 52 C107 43 110 37 114 35 C117 38 115 45 110 52 Z"
+              fill="url(#lumi-sleepy-cap-dark)" class="lumi-sleepy-cap-stroke" stroke-width="2.4" />
+      </g>
+      <path d="M46 96 Q106 108 166 96 L158 88 L54 88 Z"
+            fill="#446850" class="lumi-sleepy-cap-stroke" stroke-width="2.2" />
+      <path d="M106 52 C78 58 57 74 45 95 C59 97 71 94 81 88 Z"
+            fill="url(#lumi-sleepy-cap-dark)" class="lumi-sleepy-cap-stroke" stroke-width="2.7" />
+      <path d="M106 52 C134 58 155 74 167 95 C153 97 141 94 131 88 Z"
+            fill="url(#lumi-sleepy-cap-dark)" class="lumi-sleepy-cap-stroke" stroke-width="2.7" />
+      <path d="M106 52 C86 64 70 80 64 96 C78 97 90 93 99 88 Z"
+            fill="url(#lumi-sleepy-cap-mid)" class="lumi-sleepy-cap-stroke" stroke-width="2.6" />
+      <path d="M106 52 C126 64 142 80 148 96 C134 97 122 93 113 88 Z"
+            fill="url(#lumi-sleepy-cap-mid)" class="lumi-sleepy-cap-stroke" stroke-width="2.6" />
+      <path d="M106 52 C94 68 85 82 84 94 L106 102 L128 94 C127 82 118 68 106 52 Z"
+            fill="url(#lumi-sleepy-cap-light)" class="lumi-sleepy-cap-stroke" stroke-width="2.6" />
+      <path d="M106 54 L106 100
+               M106 70 L95 80
+               M106 70 L117 80
+               M106 82 L92 91
+               M106 82 L120 91
+               M90 68 L73 91
+               M122 68 L139 91"
+            fill="none" stroke="#3f5d49" stroke-width="1.35" opacity="0.48" stroke-linecap="round" />
+    </g>
+    </g>
+    <text x="148" y="76" font-family="Georgia, serif" font-style="italic" font-size="18" fill="#8d9b94" class="lumi-sleepy-z1">z</text>
+    <text x="164" y="58" font-family="Georgia, serif" font-style="italic" font-size="14" fill="#8d9b94" class="lumi-sleepy-z2">z</text>
+  </g>
+</svg>

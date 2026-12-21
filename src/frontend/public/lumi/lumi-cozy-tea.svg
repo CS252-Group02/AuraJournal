@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="lumi-cozy-tea-title lumi-cozy-tea-desc">
+  <title id="lumi-cozy-tea-title">Lumi — Cozy Tea Wind-Down</title>
+  <desc id="lumi-cozy-tea-desc">Lumi enjoying a steaming mug of tea for evening reflection and ambient mode.</desc>
+  <defs>
+    <radialGradient id="lumi-cozy-tea-mochi" cx="44%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="68%" stop-color="#f9f1e2" />
+      <stop offset="100%" stop-color="#ead9be" />
+    </radialGradient>
+    <radialGradient id="lumi-cozy-tea-cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f1a68d" stop-opacity="0.72" />
+      <stop offset="65%" stop-color="#f1a68d" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#f1a68d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-cozy-tea-cap-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#769d81" />
+      <stop offset="100%" stop-color="#4c7258" />
+    </linearGradient>
+    <linearGradient id="lumi-cozy-tea-cap-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8bb194" />
+      <stop offset="100%" stop-color="#5d8569" />
+    </linearGradient>
+    <linearGradient id="lumi-cozy-tea-cap-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9cc0a4" />
+      <stop offset="100%" stop-color="#70977b" />
+    </linearGradient>
+    <radialGradient id="lumi-cozy-tea-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe285" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#ffaa33" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffaa33" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-cozy-tea-lantern-lit" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff1b8" />
+      <stop offset="55%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#f5a536" />
+    </linearGradient>
+    <linearGradient id="lumi-cozy-tea-lantern-dim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#efe8d8" />
+      <stop offset="100%" stop-color="#d8ccb7" />
+    </linearGradient>
+    <linearGradient id="lumi-cozy-tea-paper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffdf7" />
+      <stop offset="100%" stop-color="#efe2c9" />
+    </linearGradient>
+    
+  </defs>
+  <style>
+    .lumi-cozy-tea-stroke { stroke: #765c47; stroke-linecap: round; stroke-linejoin: round; }
+    .lumi-cozy-tea-cap-stroke { stroke: #3f5d49; stroke-linecap: round; stroke-linejoin: round; }
+    
+    @keyframes lumi-cozy-tea-breathe {
+      0%, 100% { transform: scale(1, 1) translateY(0); }
+      50% { transform: scale(1.03, 0.975) translateY(2px); }
+    }
+    @keyframes lumi-cozy-tea-steam {
+      0% { opacity: 0; transform: translateY(6px) scale(0.85); }
+      40% { opacity: 0.72; }
+      100% { opacity: 0; transform: translateY(-16px) scale(1.08); }
+    }
+    .lumi-cozy-tea-rig { transform-origin: 120px 202px; animation: lumi-cozy-tea-breathe 3.5s ease-in-out infinite; }
+    .lumi-cozy-tea-st1 { animation: lumi-cozy-tea-steam 2.6s ease-out infinite; }
+    .lumi-cozy-tea-st2 { animation: lumi-cozy-tea-steam 2.6s 1.2s ease-out infinite; }
+    
+    @media (prefers-reduced-motion: reduce) {
+      .lumi-cozy-tea-anim, .lumi-cozy-tea-anim * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+  <g class="lumi-cozy-tea-anim">
+    
+    <ellipse cx="120" cy="206" rx="56" ry="10" fill="#8b7762" opacity="0.16" />
+    <g class="lumi-cozy-tea-rig">
+      
+    <g class="lumi-cozy-tea-feet">
+      <ellipse cx="92" cy="195" rx="15" ry="11" transform="rotate(-16 92 195)"
+               fill="url(#lumi-cozy-tea-mochi)" class="lumi-cozy-tea-stroke" stroke-width="3.1" />
+      <ellipse cx="148" cy="195" rx="15" ry="11" transform="rotate(16 148 195)"
+               fill="url(#lumi-cozy-tea-mochi)" class="lumi-cozy-tea-stroke" stroke-width="3.1" />
+    </g>
+      
+    <path d="M80 116
+             C77 90 94 78 120 78
+             C146 78 163 90 160 116
+             C172 134 176 160 167 180
+             C159 196 140 200 120 200
+             C100 200 81 196 73 180
+             C64 160 68 134 80 116 Z"
+          fill="url(#lumi-cozy-tea-mochi)" class="lumi-cozy-tea-stroke" stroke-width="3.2" />
+    <path d="M82 172 C92 192 148 192 158 172"
+          fill="none" stroke="#e2ceb0" stroke-width="5" stroke-linecap="round" opacity="0.45" />
+    <ellipse cx="94" cy="128" rx="12" ry="7.5" fill="url(#lumi-cozy-tea-cheek)" />
+    <ellipse cx="146" cy="128" rx="12" ry="7.5" fill="url(#lumi-cozy-tea-cheek)" />
+    
+      <path d="M97 123 Q104 117 111 123" fill="none" stroke="#534031" stroke-width="3.2" stroke-linecap="round" />
+      <path d="M129 123 Q136 117 143 123" fill="none" stroke="#534031" stroke-width="3.2" stroke-linecap="round" />
+      <path d="M114 131 Q120 136 126 131" fill="none" stroke="#534031" stroke-width="2.6" stroke-linecap="round" />
+      <g>
+        <path d="M114 148 Q109 140 115 133" fill="none" stroke="#b5a594" stroke-width="2.3" stroke-linecap="round" class="lumi-cozy-tea-st1" />
+        <path d="M126 146 Q131 138 125 131" fill="none" stroke="#b5a594" stroke-width="2.3" stroke-linecap="round" class="lumi-cozy-tea-st2" />
+        <path d="M137 159 C145 159 145 171 136 171" fill="none" stroke="#5f7e6a" stroke-width="3" stroke-linecap="round" />
+        <path d="M102 154 L138 154 L135 176 C134 181 128 184 120 184 C112 184 106 181 105 176 Z"
+              fill="#7ba388" stroke="#456550" stroke-width="2.6" stroke-linejoin="round" />
+        <ellipse cx="120" cy="154" rx="18" ry="4.5" fill="#d9a86c" stroke="#456550" stroke-width="2.2" />
+      </g>
+      <path d="M84 152 C92 162 102 168 109 164 C113 161 108 152 98 148" fill="url(#lumi-cozy-tea-mochi)" class="lumi-cozy-tea-stroke" stroke-width="3" />
+      <path d="M156 152 C148 162 138 168 131 164 C127 161 132 152 142 148" fill="url(#lumi-cozy-tea-mochi)" class="lumi-cozy-tea-stroke" stroke-width="3" />
+      
+    <g class="lumi-cozy-tea-cap" transform="rotate(-1 120 84)">
+      <g transform="">
+        <path d="M119 52 C113 36 100 30 91 35 C95 47 107 53 119 52 Z"
+              fill="url(#lumi-cozy-tea-cap-light)" class="lumi-cozy-tea-cap-stroke" stroke-width="2.6" />
+        <path d="M97 38 Q108 44 118 51" fill="none" stroke="#3f5d49" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
+        <path d="M119 52 C121 43 124 37 128 35 C131 38 129 45 124 52 Z"
+              fill="url(#lumi-cozy-tea-cap-dark)" class="lumi-cozy-tea-cap-stroke" stroke-width="2.4" />
+      </g>
+      <path d="M60 96 Q120 108 180 96 L172 88 L68 88 Z"
+            fill="#446850" class="lumi-cozy-tea-cap-stroke" stroke-width="2.2" />
+      <path d="M120 52 C92 58 71 74 59 95 C73 97 85 94 95 88 Z"
+            fill="url(#lumi-cozy-tea-cap-dark)" class="lumi-cozy-tea-cap-stroke" stroke-width="2.7" />
+      <path d="M120 52 C148 58 169 74 181 95 C167 97 155 94 145 88 Z"
+            fill="url(#lumi-cozy-tea-cap-dark)" class="lumi-cozy-tea-cap-stroke" stroke-width="2.7" />
+      <path d="M120 52 C100 64 84 80 78 96 C92 97 104 93 113 88 Z"
+            fill="url(#lumi-cozy-tea-cap-mid)" class="lumi-cozy-tea-cap-stroke" stroke-width="2.6" />
+      <path d="M120 52 C140 64 156 80 162 96 C148 97 136 93 127 88 Z"
+            fill="url(#lumi-cozy-tea-cap-mid)" class="lumi-cozy-tea-cap-stroke" stroke-width="2.6" />
+      <path d="M120 52 C108 68 99 82 98 94 L120 102 L142 94 C141 82 132 68 120 52 Z"
+            fill="url(#lumi-cozy-tea-cap-light)" class="lumi-cozy-tea-cap-stroke" stroke-width="2.6" />
+      <path d="M120 54 L120 100
+               M120 70 L109 80
+               M120 70 L131 80
+               M120 82 L106 91
+               M120 82 L134 91
+               M104 68 L87 91
+               M136 68 L153 91"
+            fill="none" stroke="#3f5d49" stroke-width="1.35" opacity="0.48" stroke-linecap="round" />
+    </g>
+    </g>
+  </g>
+</svg>

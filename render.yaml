@@ -24,11 +24,13 @@ services:
         value: "false"
       - key: PIXEL_ART_WORKER_ENABLED
         value: "false"
+      - key: PRESERVE_EXISTING_IMAGES_ON_EDIT
+        value: "true"
       - key: DATABASE_URL
         sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: DEEPGRAM_API_KEY
-        sync: false
+        value: ""
       - key: PIXELLAB_API_KEY
-        sync: false
+        value: ""

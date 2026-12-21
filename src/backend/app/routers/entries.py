@@ -2,22 +2,23 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_session
 from app.auth import current_user
 from app.models import JournalEntry, User
-from app.schemas.entries import CategoryFilter, EntryCreate, EntryResponse, EntryUpdate, JournalDate
+from app.schemas.entries import CategoryFilter, EntryCreate, EntryCreateResponse, EntryResponse, EntryUpdate, JournalDate
 from app.services.journal_export import export_journal
 from app.services.journal_history import category_counts, entries_in_range, search_entries
 from app.services.journal_images import has_owned_image_reference
 from app.services.pixel_jobs import invalidate_pixel_jobs, schedule_pixel_art
+from app.services.recap_annual import compute_streak_event
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
 
 
-@router.post("", response_model=EntryResponse, status_code=201)
+@router.post("", response_model=EntryCreateResponse, status_code=201)
 def create_entry(payload: EntryCreate, request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
     content = payload.content.strip()
     if not content:
@@ -25,10 +26,27 @@ def create_entry(payload: EntryCreate, request: Request, session: Session = Depe
     metadata = payload.model_dump(exclude={"content"}, exclude_unset=True)
     entry = JournalEntry(content=content, user_id=user.id, **metadata)
     session.add(entry)
+    session.flush()
+    existing_count = session.scalar(
+        select(func.count())
+        .select_from(JournalEntry)
+        .where(
+            JournalEntry.user_id == user.id,
+            JournalEntry.journal_date == entry.journal_date,
+            JournalEntry.id != entry.id,
+        )
+    )
+    had_before = (existing_count or 0) > 0
+    streak_event = compute_streak_event(
+        session,
+        user.id,
+        entry.journal_date,
+        had_entry_on_date_before=had_before,
+    )
     schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
     session.commit()
     session.refresh(entry)
-    return entry
+    return EntryCreateResponse.model_validate(entry).model_copy(update={"streak_event": streak_event})
 
 
 @router.get("", response_model=list[EntryResponse])
@@ -106,16 +124,20 @@ def update_entry(entry_id: UUID, payload: EntryUpdate, request: Request,
         if entry.content != content:
             entry.content = content
             entry.content_version += 1
-            invalidate_pixel_jobs(session, entry.id)
             # Saved AI output describes the previous content and must be regenerated.
             entry.ai_summary = None
             entry.ai_reflection_question = None
             entry.ai_summarized_at = None
-            if entry.image is not None:
-                if has_owned_image_reference(entry.image):
-                    old_image_key = entry.image.image_url
-                session.delete(entry.image)
-            schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
+            preserve_image = entry.image is not None and getattr(
+                request.app.state, "preserve_existing_images_on_edit", False
+            )
+            if not preserve_image:
+                invalidate_pixel_jobs(session, entry.id)
+                if entry.image is not None:
+                    if has_owned_image_reference(entry.image):
+                        old_image_key = entry.image.image_url
+                    session.delete(entry.image)
+                schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
     for field in ("journal_date", "title", "category"):
         if field in updates:
             setattr(entry, field, updates[field])

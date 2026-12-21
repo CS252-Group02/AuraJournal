@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="lumi-streak-nudge-title lumi-streak-nudge-desc">
+  <title id="lumi-streak-nudge-title">Lumi — Gentle Streak Nudge</title>
+  <desc id="lumi-streak-nudge-desc">Lumi holding a flickering low-flame lantern as a soft reminder to keep the streak alive.</desc>
+  <defs>
+    <radialGradient id="lumi-streak-nudge-mochi" cx="44%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="68%" stop-color="#f9f1e2" />
+      <stop offset="100%" stop-color="#ead9be" />
+    </radialGradient>
+    <radialGradient id="lumi-streak-nudge-cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f1a68d" stop-opacity="0.72" />
+      <stop offset="65%" stop-color="#f1a68d" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#f1a68d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-streak-nudge-cap-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#769d81" />
+      <stop offset="100%" stop-color="#4c7258" />
+    </linearGradient>
+    <linearGradient id="lumi-streak-nudge-cap-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8bb194" />
+      <stop offset="100%" stop-color="#5d8569" />
+    </linearGradient>
+    <linearGradient id="lumi-streak-nudge-cap-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9cc0a4" />
+      <stop offset="100%" stop-color="#70977b" />
+    </linearGradient>
+    <radialGradient id="lumi-streak-nudge-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe285" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#ffaa33" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffaa33" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-streak-nudge-lantern-lit" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff1b8" />
+      <stop offset="55%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#f5a536" />
+    </linearGradient>
+    <linearGradient id="lumi-streak-nudge-lantern-dim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#efe8d8" />
+      <stop offset="100%" stop-color="#d8ccb7" />
+    </linearGradient>
+    <linearGradient id="lumi-streak-nudge-paper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffdf7" />
+      <stop offset="100%" stop-color="#efe2c9" />
+    </linearGradient>
+    
+  </defs>
+  <style>
+    .lumi-streak-nudge-stroke { stroke: #765c47; stroke-linecap: round; stroke-linejoin: round; }
+    .lumi-streak-nudge-cap-stroke { stroke: #3f5d49; stroke-linecap: round; stroke-linejoin: round; }
+    
+    @keyframes lumi-streak-nudge-sway {
+      0%, 100% { transform: rotate(-1.5deg); }
+      50% { transform: rotate(2deg); }
+    }
+    @keyframes lumi-streak-nudge-flicker {
+      0%, 100% { opacity: 0.35; transform: scale(0.75, 0.85); }
+      40% { opacity: 0.95; transform: scale(1.05, 1.05); }
+      70% { opacity: 0.25; transform: scale(0.65, 0.75); }
+    }
+    @keyframes lumi-streak-nudge-ember {
+      0% { opacity: 0; transform: translate(0, 0); }
+      30% { opacity: 0.9; }
+      100% { opacity: 0; transform: translate(6px, -22px); }
+    }
+    .lumi-streak-nudge-rig { transform-origin: 104px 202px; animation: lumi-streak-nudge-sway 2.8s ease-in-out infinite; }
+    .lumi-streak-nudge-flame { animation: lumi-streak-nudge-flicker 1.3s ease-in-out infinite; }
+    .lumi-streak-nudge-em1 { animation: lumi-streak-nudge-ember 2.1s ease-out infinite; }
+    .lumi-streak-nudge-em2 { animation: lumi-streak-nudge-ember 2.1s 1.0s ease-out infinite; }
+    
+    @media (prefers-reduced-motion: reduce) {
+      .lumi-streak-nudge-anim, .lumi-streak-nudge-anim * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+  <g class="lumi-streak-nudge-anim">
+    
+    <ellipse cx="104" cy="206" rx="54" ry="9.5" fill="#8b7762" opacity="0.16" />
+    <g class="lumi-streak-nudge-rig">
+      
+    <g class="lumi-streak-nudge-feet">
+      <ellipse cx="76" cy="195" rx="15" ry="11" transform="rotate(-16 76 195)"
+               fill="url(#lumi-streak-nudge-mochi)" class="lumi-streak-nudge-stroke" stroke-width="3.1" />
+      <ellipse cx="132" cy="195" rx="15" ry="11" transform="rotate(16 132 195)"
+               fill="url(#lumi-streak-nudge-mochi)" class="lumi-streak-nudge-stroke" stroke-width="3.1" />
+    </g>
+      <g>
+        <path d="M140 162 L174 102 C177 96 185 95 191 98" fill="none" stroke="#865f40" stroke-width="4.8" stroke-linecap="round" />
+        <path d="M168 114 L162 103" fill="none" stroke="#865f40" stroke-width="3.6" stroke-linecap="round" />
+        
+    <g class="lumi-streak-nudge-lantern" style="transform-origin:186px 100px">
+      <circle cx="186" cy="134" r="42" fill="url(#lumi-streak-nudge-halo)" opacity="0.42" class="lumi-streak-nudge-halo" />
+      <path d="M180 114 C179 102 193 102 192 114" fill="none" stroke="#6c513c" stroke-width="2.2" />
+      <rect x="175" y="113" width="22" height="5.5" rx="2.5" fill="#8b6343" stroke="#5f432d" stroke-width="2.2" />
+      <path d="M173 118.5 L199 118.5 L203.5 134 L198 151 L174 151 L168.5 134 Z"
+            fill="url(#lumi-streak-nudge-lantern-lit)" stroke="#6b4e38" stroke-width="2.5" stroke-linejoin="round" />
+      <path d="M180 118.5 L177 134 L180 151 M192 118.5 L195 134 L192 151"
+            fill="none" stroke="#8b6343" stroke-width="1.4" opacity="0.55" />
+      <rect x="175.5" y="151" width="21" height="5" rx="2.2" fill="#8b6343" stroke="#5f432d" stroke-width="2.2" />
+      <g class="lumi-streak-nudge-flame" style="transform-origin:186px 145px" opacity="1">
+        <path d="M186 125 C186 125 191.44 134 191.1 141 C190.76 146 188.72 148.5 186 148.5 C183.28 148.5 181.24 146 180.9 141 C180.56 134 186 125 186 125 Z"
+              fill="#ff871f" />
+        <path d="M186 133 C186 133 188.856 138 188.72 142.5 C188.584 145.5 187.36 147 186 147 C184.64 147 183.416 145.5 183.28 142.5 C183.144 138 186 133 186 133 Z"
+              fill="#fff4b8" />
+      </g>
+    </g>
+        <circle cx="182" cy="112" r="2.2" fill="#ff9f1c" class="lumi-streak-nudge-em1" />
+        <circle cx="192" cy="108" r="1.8" fill="#ffd166" class="lumi-streak-nudge-em2" />
+        <path d="M138 148 C150 144 157 152 152 160 C146 165 138 160 136 152 Z" fill="url(#lumi-streak-nudge-mochi)" class="lumi-streak-nudge-stroke" stroke-width="3" />
+      </g>
+      
+    <path d="M64 116
+             C61 90 78 78 104 78
+             C130 78 147 90 144 116
+             C156 134 160 160 151 180
+             C143 196 124 200 104 200
+             C84 200 65 196 57 180
+             C48 160 52 134 64 116 Z"
+          fill="url(#lumi-streak-nudge-mochi)" class="lumi-streak-nudge-stroke" stroke-width="3.2" />
+    <path d="M66 172 C76 192 132 192 142 172"
+          fill="none" stroke="#e2ceb0" stroke-width="5" stroke-linecap="round" opacity="0.45" />
+    <ellipse cx="78" cy="128" rx="12" ry="7.5" fill="url(#lumi-streak-nudge-cheek)" />
+    <ellipse cx="130" cy="128" rx="12" ry="7.5" fill="url(#lumi-streak-nudge-cheek)" />
+    
+      <circle cx="88" cy="125" r="4.4" fill="#4c3a2c" />
+      <circle cx="120" cy="125" r="4.4" fill="#4c3a2c" />
+      <circle cx="86.8" cy="123.3" r="1.6" fill="#fffdf8" />
+      <circle cx="118.8" cy="123.3" r="1.6" fill="#fffdf8" />
+      <path d="M82 116 Q88 113 94 115" fill="none" stroke="#6d5645" stroke-width="2.2" stroke-linecap="round" />
+      <path d="M126 116 Q120 113 114 115" fill="none" stroke="#6d5645" stroke-width="2.2" stroke-linecap="round" />
+      <path d="M100 135 Q104 132 108 135" fill="none" stroke="#534031" stroke-width="2.5" stroke-linecap="round" />
+      <path d="M68 150 C76 160 88 166 96 162 C102 158 96 148 86 144" fill="url(#lumi-streak-nudge-mochi)" class="lumi-streak-nudge-stroke" stroke-width="3" />
+      
+    <g class="lumi-streak-nudge-cap" transform="rotate(-3 104 84)">
+      <g transform="">
+        <path d="M103 52 C97 36 84 30 75 35 C79 47 91 53 103 52 Z"
+              fill="url(#lumi-streak-nudge-cap-light)" class="lumi-streak-nudge-cap-stroke" stroke-width="2.6" />
+        <path d="M81 38 Q92 44 102 51" fill="none" stroke="#3f5d49" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
+        <path d="M103 52 C105 43 108 37 112 35 C115 38 113 45 108 52 Z"
+              fill="url(#lumi-streak-nudge-cap-dark)" class="lumi-streak-nudge-cap-stroke" stroke-width="2.4" />
+      </g>
+      <path d="M44 96 Q104 108 164 96 L156 88 L52 88 Z"
+            fill="#446850" class="lumi-streak-nudge-cap-stroke" stroke-width="2.2" />
+      <path d="M104 52 C76 58 55 74 43 95 C57 97 69 94 79 88 Z"
+            fill="url(#lumi-streak-nudge-cap-dark)" class="lumi-streak-nudge-cap-stroke" stroke-width="2.7" />
+      <path d="M104 52 C132 58 153 74 165 95 C151 97 139 94 129 88 Z"
+            fill="url(#lumi-streak-nudge-cap-dark)" class="lumi-streak-nudge-cap-stroke" stroke-width="2.7" />
+      <path d="M104 52 C84 64 68 80 62 96 C76 97 88 93 97 88 Z"
+            fill="url(#lumi-streak-nudge-cap-mid)" class="lumi-streak-nudge-cap-stroke" stroke-width="2.6" />
+      <path d="M104 52 C124 64 140 80 146 96 C132 97 120 93 111 88 Z"
+            fill="url(#lumi-streak-nudge-cap-mid)" class="lumi-streak-nudge-cap-stroke" stroke-width="2.6" />
+      <path d="M104 52 C92 68 83 82 82 94 L104 102 L126 94 C125 82 116 68 104 52 Z"
+            fill="url(#lumi-streak-nudge-cap-light)" class="lumi-streak-nudge-cap-stroke" stroke-width="2.6" />
+      <path d="M104 54 L104 100
+               M104 70 L93 80
+               M104 70 L115 80
+               M104 82 L90 91
+               M104 82 L118 91
+               M88 68 L71 91
+               M120 68 L137 91"
+            fill="none" stroke="#3f5d49" stroke-width="1.35" opacity="0.48" stroke-linecap="round" />
+    </g>
+    </g>
+  </g>
+</svg>

@@ -94,7 +94,7 @@ test('Home welcomes the real account, links to existing routes, and lists todayâ
   assert.doesNotMatch(html, /href="\/journal\/second"/);
   assert.match(html, /journal@example.test/);
   assert.match(html, /class="account-trigger"[^>]*aria-label="Your account"/);
-  assert.match(html, /Streak<\/dt><dd class="big">4 <small>days/);
+  assert.match(html, /Streak<\/dt><dd class="big">(?:<button[^>]*>)?4 <small>days/);
   assert.match(html, /dateTime="2026-11-16"|datetime="2026-11-16"/);
   assert.doesNotMatch(html, /Delete entry|Edit entry|<textarea|<audio|Settings|Music Player/);
 });

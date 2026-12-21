@@ -1,0 +1,237 @@
+/* Fullscreen Fire-Ignition Streak Celebration */
+.aj-streak-overlay.aj-streak-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1000;
+  background: radial-gradient(circle at 50% 44%, #352318 0%, #1d1410 55%, #110c0a 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.5rem;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: background 0.6s ease;
+}
+
+.aj-streak-bloom {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1000;
+  background:
+    radial-gradient(circle at 50% 36%, rgba(255, 224, 125, 0.56) 0%, rgba(255, 140, 36, 0.36) 28%, rgba(255, 88, 0, 0.16) 54%, transparent 80%);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.65s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aj-streak-overlay.aj-streak-fullscreen.is-ignited .aj-streak-bloom {
+  opacity: 1;
+  transform: scale(1.22);
+}
+
+.aj-streak-sparks {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 1001;
+}
+
+.aj-streak-hero {
+  position: relative;
+  z-index: 1002;
+  width: 100%;
+  max-width: 520px;
+  color: #fff8ed;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+@keyframes ajNumPop {
+  0%   { opacity: 0; transform: scale(0.35) translateY(24px); }
+  60%  { opacity: 1; transform: scale(1.14) translateY(-5px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.aj-streak-num-wrap {
+  opacity: 0;
+  margin-top: 0.25rem;
+}
+
+.aj-streak-num-wrap.is-visible {
+  animation: ajNumPop 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aj-streak-number {
+  margin: 0;
+  font-size: clamp(4.5rem, 11vw, 6.25rem);
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+  background: linear-gradient(180deg, #fff8d6 0%, #ffd166 45%, #ff7a1a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 24px rgba(255, 209, 102, 0.65)) drop-shadow(0 10px 40px rgba(255, 122, 26, 0.85));
+  font-variant-numeric: tabular-nums;
+}
+
+.aj-streak-label {
+  margin: 0.35rem 0 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #fff4df;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* 7-Day Sweeping Pill */
+.aj-week-box {
+  margin-top: 1.75rem;
+  width: 100%;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 209, 102, 0.24);
+  background: rgba(28, 19, 14, 0.72);
+  backdrop-filter: blur(10px);
+  padding: 1.05rem 1.2rem;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.34);
+}
+
+.aj-week-inner {
+  position: relative;
+}
+
+.aj-week-track {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: 28px;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 248, 237, 0.14);
+  overflow: hidden;
+}
+
+.aj-week-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffaa33, #ff6b1a);
+  box-shadow: 0 0 14px rgba(255, 138, 31, 0.65);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aj-week-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.aj-day-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.aj-day-letter {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 244, 223, 0.62);
+}
+
+.aj-day-letter.is-today {
+  color: #ffd166;
+}
+
+.aj-day-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 244, 223, 0.22);
+  background: rgba(34, 23, 17, 0.9);
+  color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.aj-day-circle.is-past {
+  border-color: #ffaa33;
+  background: #ffaa33;
+  color: #24160d;
+}
+
+@keyframes ajTodaySlam {
+  0%   { transform: scale(0.4); opacity: 0.4; }
+  55%  { transform: scale(1.36) rotate(-8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.aj-day-circle.is-stamped {
+  border-color: #ffd166;
+  background: linear-gradient(135deg, #ffd166, #ff7a1a);
+  color: #24160d;
+  box-shadow: 0 0 20px rgba(255, 138, 31, 0.72);
+  animation: ajTodaySlam 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aj-streak-btn {
+  margin-top: 1.9rem;
+  width: 100%;
+  max-width: 320px;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ff9f1c 0%, #e56a12 100%);
+  color: #1f130b;
+  padding: 0.95rem 1.5rem;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #9f4307, 0 12px 28px rgba(255, 122, 26, 0.35);
+  transition: filter 0.15s ease, transform 0.12s ease;
+  font-family: inherit;
+}
+
+.aj-streak-btn:hover {
+  filter: brightness(1.06);
+}
+
+.aj-streak-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #9f4307, 0 8px 18px rgba(255, 122, 26, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aj-streak-overlay *,
+  .aj-streak-overlay *::before,
+  .aj-streak-overlay *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .aj-streak-num-wrap {
+    opacity: 1;
+  }
+}
+
+html[data-motion="reduced"] .aj-streak-overlay *,
+html[data-motion="reduced"] .aj-streak-overlay *::before,
+html[data-motion="reduced"] .aj-streak-overlay *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-motion="reduced"] .aj-streak-num-wrap {
+  opacity: 1;
+}

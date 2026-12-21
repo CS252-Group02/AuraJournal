@@ -118,6 +118,27 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
   }
   .book-tabs a:hover { opacity: 1; }
   .book-tabs a.is-current { width: 36px; opacity: 1; }
+  .book-tabs a.tone-wrapped {
+    position: relative; overflow: hidden; margin-top: 10px; width: 34px; opacity: .96;
+    background: linear-gradient(160deg, #f6d57f 0%, #dfa642 52%, #c98628 100%);
+    color: #241908; font-weight: 600;
+    box-shadow: 0 6px 14px color-mix(in srgb, #c98628 32%, transparent), inset 0 1px 0 rgba(255, 252, 232, 0.55);
+  }
+  .book-tabs a.tone-wrapped:hover { width: 38px; opacity: 1; }
+  .book-tabs a.tone-wrapped::after {
+    content: ''; position: absolute; inset: -40% -20%; pointer-events: none;
+    background: linear-gradient(180deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%);
+    transform: translateY(-100%);
+    animation: wrappedTabSheen 4.5s ease-in-out infinite;
+  }
+  @keyframes wrappedTabSheen {
+    0%, 72% { transform: translateY(-110%); }
+    100% { transform: translateY(110%); }
+  }
+  :root[data-motion="reduced"] .book-tabs a.tone-wrapped::after { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .book-tabs a.tone-wrapped::after { animation: none; }
+  }
   .book-tabs a:focus-visible { outline: 2px solid var(--aj-focus); outline-offset: 2px; opacity: 1; }
   .book-tabs .tone-sage { background: color-mix(in srgb, var(--tone-sage) 78%, var(--aj-ink)); }
   .book-tabs .tone-butter { background: color-mix(in srgb, var(--tone-butter) 78%, var(--aj-ink)); }

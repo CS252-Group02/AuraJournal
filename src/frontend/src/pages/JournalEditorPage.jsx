@@ -7,10 +7,12 @@ import { useJournalEditor } from '../features/journal/useJournalEditor.js';
 import { journalReturn, resolveJournalOrigin } from '../features/journal/journalNavigation.js';
 import { scrollPageTo } from '../lib/pageScroll.js';
 import { runDate } from '../features/journal/runDate.js';
+import { useLumiSignal } from '../components/lumi/lumiContext.js';
 
 const PROMPTS = ['What surprised you today?', 'Who made today a little easier?', 'What would you tell yourself this morning?'];
 
 function EditorContent({ userId, draftId, initialValue }) {
+  useLumiSignal({ isWriting: true });
   const { draft, save, discard, change, message } = useJournalEditor({ userId, draftId, initialValue });
   const location = useLocation();
   const back = resolveJournalOrigin(location.state?.journalOrigin, userId)

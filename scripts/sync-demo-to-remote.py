@@ -1,7 +1,12 @@
 """Copy the local demo journal account and its generated PNGs to a remote PostgreSQL DB.
 
+Default mode is strictly additive: existing remote entries, reflections,
+images, and blobs are never overwritten or deleted. Passing ``--reset``
+refuses to delete existing remote images unless ``--allow-image-wipe`` is also
+supplied.
+
 Usage:
-  TARGET_DATABASE_URL="postgresql+psycopg://..." ./.venv/bin/python scripts/sync-demo-to-remote.py --reset
+  TARGET_DATABASE_URL="postgresql+psycopg://..." ./.venv/bin/python scripts/sync-demo-to-remote.py
 """
 from __future__ import annotations
 
@@ -13,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "backend"))
 
 from dotenv import load_dotenv
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.config import database_url, journal_image_storage_dir
@@ -37,6 +42,11 @@ def main() -> int:
     parser.add_argument("--email", default=DEFAULT_EMAIL)
     parser.add_argument("--target-url", default="")
     parser.add_argument("--reset", action="store_true", help="Replace existing remote user data.")
+    parser.add_argument(
+        "--allow-image-wipe",
+        action="store_true",
+        help="Allow --reset to delete existing remote journal_images and blobs.",
+    )
     args = parser.parse_args()
 
     load_dotenv(ROOT / ".env")
@@ -106,7 +116,7 @@ def main() -> int:
                 for r in reflections
             ]
             image_rows = []
-            blob_rows = []
+            blob_by_key: dict[str, tuple[bytes, object]] = {}
             for img in images:
                 data = storage.read(img.image_url)
                 if data is None:
@@ -118,11 +128,7 @@ def main() -> int:
                     "file_format": img.file_format,
                     "created_at": img.created_at,
                 })
-                blob_rows.append({
-                    "storage_key": img.image_url,
-                    "data": data,
-                    "created_at": img.created_at,
-                })
+                blob_by_key[img.image_url] = (data, img.created_at)
             job_rows = [
                 {
                     "id": j.id,
@@ -143,42 +149,158 @@ def main() -> int:
 
         with Session(dst_engine) as dst:
             existing = dst.scalar(select(User).where(User.email == args.email))
-            if existing is not None:
-                if not args.reset:
-                    raise SystemExit("Remote user already exists. Re-run with --reset to replace.")
+            if existing is not None and args.reset:
                 existing_entry_ids = list(dst.scalars(
                     select(JournalEntry.id).where(JournalEntry.user_id == existing.id)
                 ))
+                remote_image_count = 0
+                remote_blob_count = 0
+                old_keys: list[str] = []
                 if existing_entry_ids:
                     old_keys = list(dst.scalars(
                         select(JournalImage.image_url).where(JournalImage.entry_id.in_(existing_entry_ids))
                     ))
+                    remote_image_count = len(old_keys)
                     if old_keys:
-                        dst.execute(delete(JournalImageBlob).where(JournalImageBlob.storage_key.in_(old_keys)))
+                        remote_blob_count = dst.scalar(
+                            select(func.count()).select_from(JournalImageBlob)
+                            .where(JournalImageBlob.storage_key.in_(old_keys))
+                        ) or 0
+                if (remote_image_count > 0 or remote_blob_count > 0) and not args.allow_image_wipe:
+                    raise SystemExit(
+                        f"Refusing --reset: remote account already has {remote_image_count} image(s) "
+                        f"and {remote_blob_count} blob(s). Re-run without --reset for safe additive sync, "
+                        "or pass --allow-image-wipe to explicitly wipe them."
+                    )
+                if old_keys:
+                    dst.execute(delete(JournalImageBlob).where(JournalImageBlob.storage_key.in_(old_keys)))
                 dst.delete(existing)
                 dst.flush()
+                existing = None
 
-            dst.add(User(**user_data))
-            dst.flush()
+            if existing is None:
+                dst.add(User(**user_data))
+                dst.flush()
+                target_user_id = user_data["id"]
+                existing_blobs = set(dst.scalars(
+                    select(JournalImageBlob.storage_key)
+                    .where(JournalImageBlob.storage_key.in_(list(blob_by_key.keys())))
+                )) if blob_by_key else set()
+                for row in entry_rows:
+                    dst.add(JournalEntry(**row))
+                dst.flush()
+                for row in reflection_rows:
+                    dst.add(WeeklyReflection(**row))
+                images_added = 0
+                images_skipped_existing = 0
+                blobs_added = 0
+                for row in image_rows:
+                    if row["image_url"] in existing_blobs:
+                        images_skipped_existing += 1
+                        continue
+                    dst.add(JournalImage(**row))
+                    data, created_at = blob_by_key[row["image_url"]]
+                    dst.add(JournalImageBlob(storage_key=row["image_url"], data=data, created_at=created_at))
+                    existing_blobs.add(row["image_url"])
+                    images_added += 1
+                    blobs_added += 1
+                for row in job_rows:
+                    dst.add(PixelArtJob(**row))
+                dst.commit()
+                print(
+                    f"Synced demo account: entries_added={len(entry_rows)} "
+                    f"reflections_added={len(reflection_rows)} "
+                    f"images_added={images_added} "
+                    f"images_skipped_existing={images_skipped_existing} "
+                    f"blobs_added={blobs_added} "
+                    f"jobs_added={len(job_rows)}"
+                )
+                return 0
+
+            # Safe additive merge into existing remote account (never overwrites images/blobs/entries).
+            target_user_id = existing.id
+            remote_entries = list(dst.scalars(
+                select(JournalEntry).where(JournalEntry.user_id == target_user_id)
+            ))
+            by_id = {e.id: e for e in remote_entries}
+            by_sig = {(e.journal_date, e.title or "", e.content): e for e in remote_entries}
+            entry_id_map: dict[object, object] = {}
+            entries_added = 0
             for row in entry_rows:
-                dst.add(JournalEntry(**row))
+                matched = by_id.get(row["id"]) or by_sig.get((row["journal_date"], row["title"] or "", row["content"]))
+                if matched is not None:
+                    entry_id_map[row["id"]] = matched.id
+                else:
+                    new_row = {**row, "user_id": target_user_id}
+                    dst.add(JournalEntry(**new_row))
+                    entry_id_map[row["id"]] = row["id"]
+                    entries_added += 1
             dst.flush()
+
+            existing_periods = set(dst.scalars(
+                select(WeeklyReflection.period_start).where(WeeklyReflection.user_id == target_user_id)
+            ))
+            reflections_added = 0
             for row in reflection_rows:
-                dst.add(WeeklyReflection(**row))
+                if row["period_start"] in existing_periods:
+                    continue
+                dst.add(WeeklyReflection(**{**row, "user_id": target_user_id}))
+                existing_periods.add(row["period_start"])
+                reflections_added += 1
+
+            target_entry_ids = list(set(entry_id_map.values()))
+            imaged_entries = set(dst.scalars(
+                select(JournalImage.entry_id).where(JournalImage.entry_id.in_(target_entry_ids))
+            )) if target_entry_ids else set()
+            existing_blobs = set(dst.scalars(select(JournalImageBlob.storage_key)))
+
+            images_added = 0
+            images_skipped_existing = 0
+            blobs_added = 0
             for row in image_rows:
-                dst.add(JournalImage(**row))
-            for row in blob_rows:
-                dst.merge(JournalImageBlob(**row))
+                target_entry_id = entry_id_map[row["entry_id"]]
+                if target_entry_id in imaged_entries:
+                    images_skipped_existing += 1
+                    continue
+                target_key = f"pixel-art/{target_entry_id}/{row['id']}.png"
+                if target_key in existing_blobs:
+                    images_skipped_existing += 1
+                    continue
+                data, created_at = blob_by_key[row["image_url"]]
+                dst.add(JournalImage(
+                    id=row["id"],
+                    entry_id=target_entry_id,
+                    image_url=target_key,
+                    file_format=row["file_format"],
+                    created_at=created_at,
+                ))
+                dst.add(JournalImageBlob(storage_key=target_key, data=data, created_at=created_at))
+                imaged_entries.add(target_entry_id)
+                existing_blobs.add(target_key)
+                images_added += 1
+                blobs_added += 1
+
+            existing_job_keys = set(dst.execute(
+                select(PixelArtJob.entry_id, PixelArtJob.source_version)
+                .where(PixelArtJob.entry_id.in_(target_entry_ids))
+            ).all()) if target_entry_ids else set()
+            jobs_added = 0
             for row in job_rows:
-                dst.add(PixelArtJob(**row))
+                target_entry_id = entry_id_map[row["entry_id"]]
+                if (target_entry_id, row["source_version"]) in existing_job_keys:
+                    continue
+                dst.add(PixelArtJob(**{**row, "entry_id": target_entry_id}))
+                existing_job_keys.add((target_entry_id, row["source_version"]))
+                jobs_added += 1
             dst.commit()
 
         print(
-            f"Synced demo account: entries={len(entry_rows)} "
-            f"weekly_reflections={len(reflection_rows)} "
-            f"journal_images={len(image_rows)} "
-            f"journal_image_blobs={len(blob_rows)} "
-            f"pixel_art_jobs={len(job_rows)}"
+            f"Synced demo account (additive): entries_added={entries_added} "
+            f"reflections_added={reflections_added} "
+            f"images_added={images_added} "
+            f"images_skipped_existing={images_skipped_existing} "
+            f"blobs_added={blobs_added} "
+            f"jobs_added={jobs_added}"
         )
         return 0
     finally:
