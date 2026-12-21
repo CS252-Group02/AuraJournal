@@ -36,8 +36,28 @@ class ReflectionTurnRequest(BaseModel):
         return value
 
 
+def valid_context(value):
+    if value is None:
+        return value
+    try:
+        kind, key = value.split(':', 1)
+        if kind == 'entry':
+            return 'entry:' + str(UUID(key))
+        day = date.fromisoformat(key)
+        if kind not in {'day', 'week'} or key != day.isoformat() or (kind == 'week' and day.weekday() != 0):
+            raise ValueError
+        if kind == 'week':
+            from datetime import timedelta
+            day + timedelta(days=6)
+        return value
+    except (ValueError, OverflowError):
+        raise ValueError('Choose an entry, date or Monday-based week.') from None
+
+
 class ReflectionChatCreate(BaseModel):
     model_config = ConfigDict(extra='forbid')
+    context: str | None = Field(default=None, max_length=64)
+    validate_context = field_validator('context')(valid_context)
     journal_access_acknowledged: bool = Field(default=False, strict=True)
 
 
@@ -45,6 +65,7 @@ class ReflectionChatMetadata(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     title: str
+    context: str | None = None
     revision: int
     use_journals: bool
     journal_access_version: int

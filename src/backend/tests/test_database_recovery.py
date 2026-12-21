@@ -56,7 +56,7 @@ def test_real_archive_round_trip(recovery_databases, tmp_path, schema):
 
     result = recovery_drill(source, target, tmp_path, schema=schema)
     assert result['verified'] is True
-    assert result['revisions'] == ['0013']
+    assert result['revisions'] == ['0014']
     assert result['table_rows']['journal_entries'] == 12
     archive = Path(result['archive'])
     assert archive.stat().st_size > 0
@@ -119,7 +119,7 @@ def test_setup_is_repeatable_and_manifest_detects_same_count_changes(isolated_en
     with isolated_engine.begin() as connection:
         schema = connection.scalar(text('SELECT current_schema()'))
         original = manifest(connection, schema)
-        assert original['revisions'] == ['0013']
+        assert original['revisions'] == ['0014']
         assert original['tables']['journal_entries']['rows'] > 0
         # Counts alone cannot detect a corrupted/restored journal value.
         connection.execute(text("UPDATE journal_entries SET content = content || ' changed'"))
@@ -145,5 +145,5 @@ def test_restore_refuses_occupied_target_without_touching_source(migrated_engine
     with pytest.raises(ValueError, match='not empty'):
         recovery_drill(source, target, tmp_path)
     with migrated_engine.connect() as connection:
-        assert connection.scalar(text('SELECT version_num FROM alembic_version')) == '0013'
+        assert connection.scalar(text('SELECT version_num FROM alembic_version')) == '0014'
     assert list(tmp_path.iterdir()) == []

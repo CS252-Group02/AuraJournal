@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session
+from sqlalchemy.dialects.postgresql import insert
 
 from app.ai_errors import ai_service_error
 from app.auth import COOKIE_NAME, current_user, digest, revalidate_session_owner, utcnow
@@ -26,7 +27,7 @@ from app.schemas.reflection_chat import (
 from app.services import AIInvalidResponseError, AIServiceNotConfiguredError, AIServiceUnavailableError
 from app.services._groq import AIRateLimitError
 from app.services.journal_retrieval import (
-    DATE_PATTERN, FOLD_FROM, FOLD_TO, ReflectionJournalContext, contains_phrase, fold_text,
+    scoped_journals, DATE_PATTERN, FOLD_FROM, FOLD_TO, ReflectionJournalContext, contains_phrase, fold_text,
     lock_reflection_sources, previous_calendar_week, retrieve_referenced_journals, retrieve_reflection_journals,
 )
 from app.services.reflection_chat import (
@@ -249,6 +250,16 @@ def lookup_support(country: Annotated[str, Query(min_length=2, max_length=2, pat
 @router.post('', response_model=ReflectionChatMetadata, status_code=201)
 def create_chat(payload: ReflectionChatCreate | None = None, session: Session = Depends(get_session),
                 user: User = Depends(current_user)):
+    scope = payload.context if payload else None
+    if scope:
+        if scope.startswith('entry:') and not session.scalar(select(JournalEntry.id).where(
+            JournalEntry.id == UUID(scope.split(':', 1)[1]), JournalEntry.user_id == user.id)):
+            raise HTTPException(404, 'Entry not found.')
+        session.execute(insert(ReflectionChat).values(user_id=user.id, context=scope,
+            use_journals=payload.journal_access_acknowledged).on_conflict_do_nothing(
+                constraint='uq_chat_owner_context'))
+        session.commit()
+        return session.scalar(select(ReflectionChat).where(ReflectionChat.user_id == user.id, ReflectionChat.context == scope))
     chat = ReflectionChat(user_id=user.id, use_journals=bool(payload and payload.journal_access_acknowledged))
     session.add(chat)
     session.commit()
@@ -305,16 +316,27 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
     if replay is not None:
         return replay
     require_revision(chat, payload.expected_revision)
+    scope = chat.context
+    if scope and scope.startswith('entry:') and not session.scalar(select(JournalEntry.id).where(
+        JournalEntry.id == UUID(scope.split(':', 1)[1]), JournalEntry.user_id == owner)):
+        raise HTTPException(409, 'This entry is no longer available.')
     use_journals, access_version = chat.use_journals, chat.journal_access_version
     context = ReflectionJournalContext([], {})
     cited_ids = []
     title = None
+
+    def check_scope():
+        if scope and context.sources:
+            latest = scoped_journals(session, owner, scope, payload.message)
+            if latest.versions != context.versions:
+                raise HTTPException(409, 'Journals changed. Please try again.')
 
     def recheck_provider_context():
         guard_session_write(request, session, owner)
         current = owned_chat(session, owner, chat_id, lock=True)
         require_revision(current, payload.expected_revision)
         require_access_version(current, access_version)
+        check_scope()
         if not lock_reflection_sources(session, owner, context):
             raise HTTPException(409, 'A journal changed while preparing the reply. Please try again.')
         session.rollback()
@@ -338,12 +360,12 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
             mode: SourceFreeReply | None = None
             if decision.outcome == 'urgent_support':
                 outcome, reply = 'urgent_support', BOUNDARY_COPY[payload.locale]['urgent_support']
-            elif decision.outcome != 'reflection' or decision.intent == 'reflect':
+            elif decision.outcome != 'reflection' or (decision.intent == 'reflect' and not scope):
                 outcome, mode = 'out_of_scope', 'out_of_scope'
             else:
                 outcome = 'reflection'
                 mode = 'answer_only' if decision.intent == 'answer_only' else 'unclear'
-                if decision.intent in {'journal_lookup', 'random_journal', 'chat_recall'}:
+                if scope or decision.intent in {'journal_lookup', 'random_journal', 'chat_recall'}:
                     random_entry = decision.intent == 'random_journal'
                     revalidate_session_owner(request, session, owner)
                     chat = owned_chat(session, owner, chat_id, lock=True)
@@ -352,7 +374,11 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
                         return replay
                     require_revision(chat, payload.expected_revision)
                     require_access_version(chat, access_version)
-                    if decision.intent == 'chat_recall':
+                    if scope:
+                        journal_query = scope
+                        context = scoped_journals(session, owner, scope, payload.message)
+                        mode = 'no_match'
+                    elif decision.intent == 'chat_recall':
                         mode = 'chat_recall'
                         history = recall_history(session, chat, recent, decision.reference, decision.translated_reference)
                     else:
@@ -404,6 +430,7 @@ def send_turn(chat_id: UUID, payload: ReflectionTurnRequest, request: Request,
         return replay
     require_revision(chat, payload.expected_revision)
     require_access_version(chat, access_version)
+    check_scope()
     if not lock_reflection_sources(session, owner, context):
         raise HTTPException(409, 'A journal changed while preparing the reply. Please try again.')
     if chat.revision == 0 and title:
