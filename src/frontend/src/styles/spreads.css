@@ -132,3 +132,6 @@
   .entry-spread .book-left > .book-run { margin-inline: 16px; }
   .entry-spread .book-left > .book-scroll > * { margin-inline: 16px; }
 }
+
+.context-discussion { display: flex; flex-direction: column; gap: 16px; min-height: 360px; height: 100%; }
+.context-discussion .chat-messages { flex: 1; min-height: 180px; }

@@ -23,19 +23,17 @@ export function navigationMode(pathname) {
 export const NAVIGATION = [
   { to: '/', label: 'Today', icon: 'main' },
   { to: '/history', label: 'Journal', icon: 'history' },
-  { to: '/dashboard', label: 'Journey', icon: 'dashboard' },
-  { to: '/reflection', label: 'Weekly recap', icon: 'pixels' },
-  { to: '/reflection-chat', label: 'Reflection Chat', icon: 'chat' },
+  { to: '/reflection', label: 'Reflect', icon: 'pixels' },
 ];
 
 export function activeDestination(location) {
   const path = location.pathname.replace(/\/+$/, '') || '/';
   if (['/record', '/journal/new'].includes(path)) return 'creation';
   if (path === '/history' || /^\/journal\//.test(path)) return 'Journal';
-  if (path === '/memories' || (path === '/reflection' && new URLSearchParams(location.search).get('section') === 'pixels')) return 'Weekly recap';
-  if (path === '/dashboard') return 'Journey';
-  if (path === '/reflection') return 'Weekly recap';
-  if (/^\/reflection-chat(?:\/|$)/.test(path)) return 'Reflection Chat';
+  if (path === '/memories' || (path === '/reflection' && new URLSearchParams(location.search).get('section') === 'pixels')) return 'Reflect';
+  if (path === '/dashboard') return 'Journal';
+  if (path === '/reflection') return 'Reflect';
+  if (/^\/reflection-chat(?:\/|$)/.test(path)) return 'Reflect';
   if (path === '/settings') return 'Settings';
   return path === '/' ? 'Today' : null;
 }

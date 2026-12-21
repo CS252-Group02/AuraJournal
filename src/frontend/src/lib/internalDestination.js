@@ -1,9 +1,9 @@
 // Only application routes and their browsing parameters can be continued.
 // Unknown parameters (including nested return URLs and private payloads) are dropped.
 const PARAMETERS = {
-  '/': [], '/history': ['q', 'start', 'end', 'sort', 'filter', 'category'],
-  '/dashboard': ['month', 'date'], '/reflection': ['week', 'section'],
-  '/memories': ['week'], '/record': ['draft'], '/journal/new': [], '/settings': [],
+  '/': [], '/history': ['q', 'start', 'end', 'sort', 'filter', 'category', 'view', 'month', 'date'],
+  '/dashboard': ['month', 'date'], '/reflection': ['week', 'section', 'discuss', 'question'],
+  '/memories': ['week'], '/record': ['draft'], '/journal/new': ['date'], '/settings': [],
 };
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
 
@@ -16,9 +16,10 @@ export function internalDestination(value) {
   const rawPath = value.split(/[?#]/)[0];
   if (url.origin !== 'https://aurajournal.invalid' || url.pathname !== rawPath || /%/.test(rawPath)) return null;
   const path = url.pathname.replace(/\/+$/, '') || '/';
+  const day = /^\/journal\/day\/(\d{4}-\d{2}-\d{2})$/.exec(path);
   const entry = /^\/journal\/([^/]+)$/.exec(path);
   const chat = /^\/reflection-chat(?:\/([^/]+))?$/.exec(path);
-  const keys = PARAMETERS[path] || ((entry && ID.test(entry[1])) || (chat && (!chat[1] || ID.test(chat[1]))) ? [] : null);
+  const keys = day ? ['entry', 'discuss'] : PARAMETERS[path] || ((entry && ID.test(entry[1])) || (chat && (!chat[1] || ID.test(chat[1]))) ? ['discuss'] : null);
   if (!keys) return null;
   const params = new URLSearchParams();
   for (const [key, item] of url.searchParams) {

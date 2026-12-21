@@ -11,6 +11,7 @@ import EntryPage from './pages/EntryPage.jsx';
 import ReflectionChatPage from './pages/ReflectionChatPage.jsx';
 import ReflectionPage from './pages/ReflectionPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
+import DayPage from './pages/DayPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import { CookieNoticePage, PrivacyPolicyPage, TermsOfServicePage } from './features/privacy/PolicyPages.jsx';
 import AppShell from './components/layout/AppShell.jsx';
@@ -21,6 +22,12 @@ import { applyMotion } from './features/settings/preferences.js';
 
 applyMotion();
 
+function DashboardRedirect() {
+  const location=useLocation(),params=new URLSearchParams(location.search),next=new URLSearchParams();
+  if(params.has('month'))next.set('month',params.get('month'));
+  if(params.has('date'))return <Navigate to={`/journal/day/${params.get('date')}`} replace />;
+  next.set('view','calendar');return <Navigate to={`/history?${next}`} replace />;
+}
 function MemoriesRedirect() {
   const location = useLocation(), previous = new URLSearchParams(location.search), params = new URLSearchParams();
   // Keep the integrated weekly implementation and existing /memories deep links.
@@ -40,10 +47,11 @@ createRoot(document.getElementById('root')).render(
           <Route element={<AuthProvider><Outlet /></AuthProvider>}>
             <Route element={<PrivatePage><AppShell /></PrivatePage>}>
               <Route index element={<JournalPage />} />
-              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/dashboard" element={<DashboardRedirect />} />
               <Route path="/memories" element={<MemoriesRedirect />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/journal/new" element={<JournalEditorPage />} />
+              <Route path="/journal/day/:date" element={<DayPage />} />
               <Route path="/journal/:id" element={<EntryPage />} />
               <Route path="/reflection-chat" element={<ReflectionChatPage />} />
               <Route path="/reflection-chat/:chatId" element={<ReflectionChatPage />} />

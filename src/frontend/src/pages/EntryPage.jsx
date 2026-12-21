@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
 import { api, getAuthEpoch } from '../lib/api.js';
 import Spread from '../components/layout/Spread.jsx';
+import JournalLink from '../features/journal/JournalLink.jsx';
 import EntryRow from '../features/journal/EntryRow.jsx';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
 import { Skeleton, StatePanel } from '../components/ui/StatePanel.jsx';
@@ -15,6 +16,7 @@ import { createJournalDraftStore } from '../features/journal/journalDraftStorage
 import { entryPath, readJournal, verifyJournalSession } from '../features/journal/journalServices.js';
 import { journalChanged } from '../features/journal/journalChanges.js';
 import SavedJournalEditor from '../features/journal/SavedJournalEditor.jsx';
+import ContextDiscussion from '../features/reflection-chat/ContextDiscussion.jsx';
 import EntryArtwork from '../features/journal/EntryArtwork.jsx';
 import { categoryLabel, hasJournalChanges } from '../features/journal/journalValidation.js';
 import { journalReturn } from '../features/journal/journalNavigation.js';
@@ -113,6 +115,9 @@ function SavedEntry({ entry, userId, source, top }) {
       }
     } finally { clearTimeout(timeout); if (token === generation.current) locked.current = false; }
   }
+  const [params, setParams] = useSearchParams();
+  const discuss = params.get('discuss') === '1';
+  function setDiscuss(value) {const next = new URLSearchParams(params);if(value)next.set('discuss','1');else next.delete('discuss');setParams(next);}
   const presentation = journalPresentation(entry);
   const dateLabel = journalDateLabel(entry, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const status = (notice || failure) && <p className={failure ? 'aj-error' : 'bk-toast aj-notice'} role={failure ? 'alert' : 'status'}>{failure || notice}</p>;
@@ -123,7 +128,7 @@ function SavedEntry({ entry, userId, source, top }) {
       onCancel={() => setEditing(false)} onSaved={(updated, cleared) => {
         source.replace(updated); setEditing(false); setNotice(cleared ? 'Changes saved.' : 'Changes saved. The device edit draft could not be cleared; discard the retained copy when storage is available.');
       }} /> : <Spread className="entry-spread" {...runs}
-      left={<>
+      left={discuss ? <ContextDiscussion context={`entry:${entry.id}`} label={presentation.title} onBack={() => setDiscuss(false)} /> : <>
         {top}{status}
         <header className="entry-title"><h1 className="bk-h">{presentation.title}</h1>
           <p className="bk-meta-s"><time dateTime={journalDateKey(entry)}>{dateLabel}</time>{entry.category && <> · {categoryLabel(entry.category)}</>}</p></header>
@@ -134,6 +139,7 @@ function SavedEntry({ entry, userId, source, top }) {
           {entry.updated_at !== entry.created_at && <div><dt>Modified</dt><dd><time dateTime={entry.updated_at}>{entryTimestamp(entry.updated_at)}</time></dd></div>}
           <div><dt>Length</dt><dd>{presentation.words} words · {presentation.minutes} min read</dd></div>
         </dl></aside>
+        <JournalLink to={`/journal/day/${journalDateKey(entry)}`} className="aj-btn aj-btn-quiet">View day</JournalLink>
         <SameDay entry={entry} />
       </>}
       right={<article className="entry-paper">
@@ -146,6 +152,8 @@ function SavedEntry({ entry, userId, source, top }) {
         <div className="entry-text bk-prose bk-ruled">{entry.content}</div>
         <EntryArtwork entryId={entry.id} title={presentation.title} />
         <Reflection entry={entry} onSummarize={summarize} state={summary} />
+        <div className="entry-actions"><button className="aj-btn aj-btn-outline" onClick={() => setDiscuss(true)}>Discuss</button>
+        <JournalLink to={`/journal/day/${journalDateKey(entry)}`}>View day</JournalLink></div>
       </article>}
       rightFoot={<div className="entry-actions entry-foot">
         <span className="bk-meta-s">{presentation.words} words · {presentation.minutes} min read</span><span className="gap" />

@@ -103,7 +103,7 @@ export function ReflectionSummary({ model }) {
           <div className="saved-reflection-sources">
             <span>From</span>
             {data.source_dates.map((day) => (
-              <JournalLink key={day} to={`/history?start=${day}&end=${day}`}>{shortDate(day)}</JournalLink>
+              <JournalLink key={day} to={`/journal/day/${day}`}>{shortDate(day)}</JournalLink>
             ))}
           </div>
         ) : <span className="gap" />}
@@ -113,7 +113,7 @@ export function ReflectionSummary({ model }) {
   );
 }
 
-export function ReflectionQuestions({ model }) {
+export function ReflectionQuestions({ model, onDiscuss }) {
   const { data, loading } = model;
   if (loading || !data?.questions?.length) return null;
   return <section className="saved-reflection-questions" aria-labelledby="reflection-questions-heading">
@@ -121,7 +121,7 @@ export function ReflectionQuestions({ model }) {
     <ol>
       {data.questions.map((question, index) => <li key={index} className="bk-q">
         <span className="bk-meta-s" aria-hidden="true">{index + 1} / {data.questions.length}</span>
-        <p>{question}</p>
+        <p>{question}</p>{onDiscuss && <button className="aj-btn aj-btn-quiet" onClick={() => onDiscuss(index)}>Discuss</button>}
       </li>)}
     </ol>
   </section>;
