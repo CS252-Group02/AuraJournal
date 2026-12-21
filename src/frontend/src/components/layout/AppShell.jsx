@@ -35,6 +35,10 @@ export default function AppShell() {
   }, []);
   const celebrateStreak = useCallback((event, options = {}) => {
     if (!event) return;
+    if (options.key) {
+      if (handledStreakKeys.current.has(options.key)) return;
+      handledStreakKeys.current.add(options.key);
+    }
     if (options.force || (event.extended_today && preferences.showStreak)) {
       setStreakModal(event);
     }
@@ -61,14 +65,6 @@ export default function AppShell() {
     return () => query.removeEventListener('change', resize);
   }, [closeSidebar]);
   useEffect(() => { closeSidebar(false); }, [location.key, closeSidebar]);
-  useEffect(() => {
-    const streakEvent = location.state?.streakEvent;
-    if (!streakEvent) return;
-    const eventKey = location.key || `${location.pathname}:${streakEvent.current_streak ?? ''}`;
-    if (handledStreakKeys.current.has(eventKey)) return;
-    handledStreakKeys.current.add(eventKey);
-    celebrateStreak(streakEvent);
-  }, [location.key, location.pathname, location.state, celebrateStreak]);
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;

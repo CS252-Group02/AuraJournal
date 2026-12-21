@@ -8,8 +8,8 @@ from app.models import JournalEntry, JournalImage, User
 from test_api import app, request  # noqa: F401 - shared authenticated fixture
 
 
-def test_streak_event_on_create_entry_transitions_and_week_days(app):
-    # Monday 2026-10-05
+def test_streak_event_endpoint_transitions_and_isolation(app):
+    # Monday 2026-10-05: POST /api/entries keeps strict EntryResponse (no streak_event)
     day1 = asyncio.run(
         request(
             app,
@@ -19,8 +19,12 @@ def test_streak_event_on_create_entry_transitions_and_week_days(app):
         )
     )
     assert day1.status_code == 201
-    se1 = day1.json()["streak_event"]
-    assert se1 == {
+    assert "streak_event" not in day1.json()
+    day1_id = day1.json()["id"]
+
+    se1 = asyncio.run(request(app, "GET", f"/api/recap/streak-event?entry_id={day1_id}"))
+    assert se1.status_code == 200
+    assert se1.json() == {
         "previous_streak": 0,
         "current_streak": 1,
         "extended_today": True,
@@ -38,14 +42,23 @@ def test_streak_event_on_create_entry_transitions_and_week_days(app):
         )
     )
     assert day1_second.status_code == 201
-    se1_second = day1_second.json()["streak_event"]
-    assert se1_second == {
+    day1_second_id = day1_second.json()["id"]
+    se1_second = asyncio.run(
+        request(app, "GET", f"/api/recap/streak-event?entry_id={day1_second_id}")
+    )
+    assert se1_second.status_code == 200
+    assert se1_second.json() == {
         "previous_streak": 1,
         "current_streak": 1,
         "extended_today": False,
         "week_days": [True, False, False, False, False, False, False],
         "today_index": 0,
     }
+
+    # Querying the earlier entry on day 1 still reports extended_today=True
+    se1_again = asyncio.run(request(app, "GET", f"/api/recap/streak-event?entry_id={day1_id}"))
+    assert se1_again.status_code == 200
+    assert se1_again.json()["extended_today"] is True
 
     # Consecutive Tuesday 2026-10-06 extends streak to 2
     day2 = asyncio.run(
@@ -57,14 +70,27 @@ def test_streak_event_on_create_entry_transitions_and_week_days(app):
         )
     )
     assert day2.status_code == 201
-    se2 = day2.json()["streak_event"]
-    assert se2 == {
+    day2_id = day2.json()["id"]
+    se2 = asyncio.run(request(app, "GET", f"/api/recap/streak-event?entry_id={day2_id}"))
+    assert se2.status_code == 200
+    assert se2.json() == {
         "previous_streak": 1,
         "current_streak": 2,
         "extended_today": True,
         "week_days": [True, True, False, False, False, False, False],
         "today_index": 1,
     }
+
+    # Unknown or foreign entry_id returns 404
+    with Session(app.state.engine) as session:
+        other = User(email="other-streak@example.com", password_hash="!disabled")
+        foreign = JournalEntry(user=other, content="Foreign streak entry", journal_date=date(2026, 10, 7))
+        session.add(foreign)
+        session.commit()
+        foreign_id = foreign.id
+
+    assert asyncio.run(request(app, "GET", f"/api/recap/streak-event?entry_id={foreign_id}")).status_code == 404
+    assert asyncio.run(request(app, "GET", f"/api/recap/streak-event?entry_id={uuid4()}")).status_code == 404
 
 
 def test_annual_recap_stats_filters_missing_images_and_isolates_user(app):

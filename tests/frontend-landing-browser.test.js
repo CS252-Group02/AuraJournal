@@ -113,20 +113,27 @@ test('landing page integrates cleanly across auth states, interactions, viewport
     await waitFor('[...document.querySelectorAll(".aj-landing img")].every(img => img.complete && img.naturalWidth === 320)');
     assert.equal(await evaluate('document.querySelectorAll(".aj-landing img").length >= 2'), true);
 
-    await clickText('.aj-tab', 'Journal');
-    assert.match(await evaluate('document.querySelector(".aj-folio").textContent'), /Archive · 42 pages/);
-    await clickText('.aj-tab', 'Journey');
-    assert.match(await evaluate('document.querySelector(".aj-spread").textContent'), /days longest/);
-    await clickText('.aj-tab', 'Pixels');
-    await waitFor('[...document.querySelectorAll(".aj-spread img")].every(img => img.complete && img.naturalWidth === 320)');
-    await clickText('.aj-tab', 'Chat');
+    await clickText('.aj-tab', 'History');
+    assert.match(await evaluate('document.querySelector(".aj-folio").textContent'), /Archive · 168 pages/);
+    await clickText('.aj-tab', 'Reflect');
     assert.match(await evaluate('document.querySelector(".aj-spread").textContent'), /When did I feel most rested/);
+    await waitFor('[...document.querySelectorAll(".aj-spread img")].every(img => img.complete && img.naturalWidth === 320)');
+    await clickText('.aj-tab', 'Recap');
+    assert.match(await evaluate('document.querySelector(".aj-folio").textContent'), /Annual Recap · 2026/);
+    assert.match(await evaluate('document.querySelector(".aj-spread").textContent'), /The Night Owl/);
+    await waitFor('[...document.querySelectorAll(".aj-spread img")].every(img => img.complete && img.naturalWidth === 320)');
     await clickText('.aj-tab', 'Today');
+    assert.match(await evaluate('document.querySelector(".aj-spread").textContent'), /14-day streak/);
 
     await clickText('.aj-prompt-pill', '+ What surprised you?');
     assert.match(await evaluate('document.querySelector(".aj-ruled-textarea").value'), /What surprised you today\?/);
     await clickText('.aj-lp-btn-ink', 'Smart review');
     assert.match(await evaluate('document.querySelector("#capture").textContent'), /Study/);
+
+    await clickText('.aj-scenic-pill', 'Rainy Forest');
+    assert.match(await evaluate('document.querySelector(".aj-voice-card").textContent'), /Rain on pines/);
+    await clickText('.aj-scenic-pill', 'Campfire');
+    assert.match(await evaluate('document.querySelector(".aj-voice-card").textContent'), /Crackling hearth/);
 
     await clickText('.aj-voice-card button', 'Simulate voice');
     await waitFor('document.querySelector(".aj-voice-card").textContent.includes("Listening...")');
@@ -136,6 +143,9 @@ test('landing page integrates cleanly across auth states, interactions, viewport
     assert.match(await evaluate('document.querySelector(".aj-whisper").textContent'), /Late desk lamp/);
     await clickText('.aj-heat-cell', '8');
     assert.match(await evaluate('document.querySelector("#journey").textContent'), /Dec 8 · 4 pages/);
+    await clickText('.aj-tier-btn', 'Day 30+ · Legend');
+    assert.match(await evaluate('document.querySelector("#journey").textContent'), /LANTERN LEGEND/);
+    assert.equal(await evaluate('document.querySelector("#journey svg.aj-lumi-svg") !== null'), true);
 
     assert.equal(await evaluate('document.querySelector(".aj-nav a[href=\'/login\']") !== null'), true);
     assert.equal(await evaluate('document.querySelector(".aj-nav a[href=\'/register\']") !== null'), true);

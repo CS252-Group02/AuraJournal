@@ -1,5 +1,6 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
+import secrets
 from types import SimpleNamespace
 from unittest.mock import Mock
 import uuid
@@ -11,7 +12,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.main import create_app
-from app.auth import COOKIE_NAME, digest, utcnow
+from app.auth import COOKIE_NAME, SESSION_SECONDS, digest, password_hasher, utcnow
 from app.database import get_session
 from app.models import AuthSession, JournalEntry, User
 from app.services import (
@@ -37,6 +38,9 @@ class FakeSummarizer:
         return result
 
 
+_TEST_PASSWORD_HASH = password_hasher.hash("test-password-long")
+
+
 def application_for(engine):
     application = create_app(engine.url.render_as_string(hide_password=False))
     application.state.engine.dispose()
@@ -48,12 +52,20 @@ def application_for(engine):
 @pytest.fixture
 def app(migrated_engine):
     application = application_for(migrated_engine)
-    response = asyncio.run(request(application, "POST", "/api/auth/register", json={
-        "email": "api@example.com", "password": "test-password-long",
-    }))
-    assert response.status_code == 201
-    application.auth_cookies = dict(response.cookies)
-    application.user_id = uuid.UUID(response.json()["id"])
+    token = secrets.token_urlsafe(32)
+    with Session(migrated_engine) as session:
+        user = User(email="api@example.com", password_hash=_TEST_PASSWORD_HASH)
+        session.add(user)
+        session.flush()
+        user_id = user.id
+        session.add(AuthSession(
+            token_hash=digest(token),
+            user_id=user_id,
+            expires_at=utcnow() + timedelta(seconds=SESSION_SECONDS),
+        ))
+        session.commit()
+    application.auth_cookies = {COOKIE_NAME: token}
+    application.user_id = user_id
     return application
 
 
@@ -69,7 +81,6 @@ def test_create_and_list_entry(app):
     created = asyncio.run(request(app, "POST", "/api/entries", json={"content": "A test entry"}))
     assert created.status_code == 201
     entry = created.json()
-    entry.pop("streak_event", None)
     assert entry["content"] == "A test entry"
     assert uuid.UUID(entry["id"]).version == 4
     assert entry["created_at"] == entry["updated_at"]
@@ -135,11 +146,9 @@ def test_entry_owner_is_server_controlled(app):
     assert rejected.status_code == 422
     created = asyncio.run(request(app, "POST", "/api/entries", json={"content": "  Local entry  "}))
     assert created.status_code == 201
-    created_entry = created.json()
-    created_entry.pop("streak_event", None)
-    assert created_entry["content"] == "Local entry"
+    assert created.json()["content"] == "Local entry"
     listed = asyncio.run(request(app, "GET", "/api/entries"))
-    assert listed.json() == [created_entry]
+    assert listed.json() == [created.json()]
     with Session(app.state.engine) as session:
         assert session.scalar(select(JournalEntry.user_id).where(
             JournalEntry.id == uuid.UUID(created.json()["id"])
