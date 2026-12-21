@@ -1,9 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
-import NavigationIcon from '../components/layout/NavigationIcon.jsx';
 import JournalEditor from '../features/journal/JournalEditor.jsx';
-import JournalLink from '../features/journal/JournalLink.jsx';
+import JournalMethodSwitch from '../features/journal/JournalMethodSwitch.jsx';
 import { useJournalEditor } from '../features/journal/useJournalEditor.js';
 import { journalReturn, resolveJournalOrigin } from '../features/journal/journalNavigation.js';
 import { scrollPageTo } from '../lib/pageScroll.js';
@@ -31,10 +30,7 @@ function EditorContent({ userId, draftId, initialValue }) {
   const intro = <>
     <Link className="aj-back" to={back.to} state={back.state}>← {back.label}</Link>
     <h1 className="visually-hidden">A page of your own</h1>
-    <nav className="bk-seg journal-editor-method" aria-label="Journal method">
-      <Link to={location.pathname} aria-current="page"><NavigationIcon name="write" />Write</Link>
-      <JournalLink to="/record"><NavigationIcon name="microphone" />Record</JournalLink>
-    </nav>
+    <JournalMethodSwitch />
     {!save.reviewed && <>
       <p className="bk-quote journal-editor-prompt">What part of today would you like to keep?</p>
       <h2 className="bk-lab">Stuck? Try one</h2>

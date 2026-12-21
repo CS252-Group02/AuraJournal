@@ -1,6 +1,7 @@
 import { Component, createRef } from 'react';
 import { Link } from 'react-router-dom';
 import { BOOK_TABS, bookSection, bookThickness, turnDirection } from './bookPages.js';
+import { createBookWheelController } from './bookWheel.js';
 import { capturePages, turnPage } from './pageTurn.js';
 import { BookContext } from './bookContext.js';
 
@@ -8,6 +9,19 @@ export default class Book extends Component {
   book = createRef();
   host = createRef();
   stop = null;
+  wheel = createBookWheelController({
+    getPath: () => this.props.path,
+    onNavigate: destination => this.props.onNavigate?.(destination),
+    confirmNavigation: () => (this.props.confirmNavigation ? this.props.confirmNavigation() : true),
+  });
+  handleWheel = event => {
+    if (!this.props.onNavigate) return;
+    this.wheel.handleWheel(event, this.book.current);
+  };
+
+  componentDidMount() {
+    this.book.current?.addEventListener('wheel', this.handleWheel, { passive: false });
+  }
 
   getSnapshotBeforeUpdate(previous) {
     if (previous.turnKey === this.props.turnKey) return null;
@@ -22,7 +36,10 @@ export default class Book extends Component {
     });
   }
 
-  componentWillUnmount() { this.stop?.(); }
+  componentWillUnmount() {
+    this.book.current?.removeEventListener('wheel', this.handleWheel);
+    this.stop?.();
+  }
 
   render() {
     const { path, active, menu, action, spread, children } = this.props, section = bookSection(path);

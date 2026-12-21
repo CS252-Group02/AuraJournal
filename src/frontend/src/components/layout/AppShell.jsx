@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar.jsx';
 import FloatingRecordButton from './FloatingRecordButton.jsx';
 import NavigationIcon from './NavigationIcon.jsx';
@@ -13,7 +13,7 @@ import { useNavigationScroll } from './useNavigationScroll.js';
 export default function AppShell() {
   const auth = useAuth();
   useNavigationScroll(auth?.user?.id);
-  const location = useLocation(), mode = navigationMode(location.pathname);
+  const location = useLocation(), navigate = useNavigate(), mode = navigationMode(location.pathname);
   const direction = usePageDirection(location.pathname);
   const [spread, setSpread] = useState(() => Boolean(globalThis.matchMedia?.(SPREAD_QUERY).matches));
   const [open, setOpen] = useState(false);
@@ -79,6 +79,7 @@ export default function AppShell() {
     </dialog>}
     <div className="shell-content" id="app-content" tabIndex={-1}>
       <Book path={location.pathname} turnKey={pageKey} active={activeDestination(location)} menu={menu} spread={spread}
+        onNavigate={navigate} confirmNavigation={confirmNavigation}
         action={mode.floatingRecord ? <FloatingRecordButton /> : null}>{page}</Book>
     </div>
   </div>;

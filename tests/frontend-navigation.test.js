@@ -7,6 +7,17 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { navigationMode, shouldGuardLink } from '../src/frontend/src/components/layout/navigation.js';
+import { adjacentBookSection, bookTabIndex } from '../src/frontend/src/components/layout/bookPages.js';
+import {
+  GESTURE_IDLE_MS,
+  LINE_DELTA_PX,
+  TURN_COOLDOWN_MS,
+  WHEEL_THRESHOLD,
+  createBookWheelController,
+  hasVerticalScrollRegion,
+  normalizeWheelDelta,
+} from '../src/frontend/src/components/layout/bookWheel.js';
+import { handleJournalMethodKey } from '../src/frontend/src/features/journal/journalMethodNavigation.js';
 
 const origin = new URL('https://journal.example/record');
 const click = (changes = {}) => ({ button: 0, defaultPrevented: false, ...changes });
@@ -32,6 +43,286 @@ test('same-tab navigation is guarded without intercepting new tabs, downloads, e
     anchor('/history', '_blank'), anchor('/history', '', true)]) {
     assert.equal(shouldGuardLink(click(), link, origin), false);
   }
+});
+
+test('journal method arrows activate the adjacent link and stop at either end', () => {
+  const selected = [];
+  const link = (name, current = false) => ({
+    click: () => selected.push(name),
+    getAttribute: name => name === 'aria-current' && current ? 'page' : null,
+    focus: () => selected.push(`focus-${name}`),
+  });
+  let links = [link('write', true), link('record')];
+  let [write, record] = links;
+  const outside = link('outside');
+  const navigation = { contains: link => links.includes(link), querySelectorAll: () => links };
+  const key = (value, focused, changes = {}) => ({
+    key: value, currentTarget: navigation, target: { closest: () => focused }, defaultPrevented: false,
+    preventDefault() { this.defaultPrevented = true; }, ...changes,
+  });
+
+  const toRecord = key('ArrowRight', write);
+  assert.equal(handleJournalMethodKey(toRecord), true);
+  assert.equal(toRecord.defaultPrevented, true);
+  assert.deepEqual(selected, ['record']);
+
+  write = link('write'); record = link('record', true); links = [write, record];
+  const toWrite = key('ArrowLeft', record);
+  assert.equal(handleJournalMethodKey(toWrite), true);
+  assert.equal(toWrite.defaultPrevented, true);
+  assert.deepEqual(selected, ['record', 'write']);
+
+  write = link('write', true); record = link('record'); links = [write, record];
+  const toCurrentWrite = key('ArrowLeft', record);
+  assert.equal(handleJournalMethodKey(toCurrentWrite), true);
+  assert.equal(toCurrentWrite.defaultPrevented, true);
+  assert.deepEqual(selected, ['record', 'write', 'focus-write']);
+
+  for (const event of [key('ArrowLeft', write), key('ArrowRight', record), key('ArrowUp', write),
+    key('ArrowRight', write, { defaultPrevented: true }), key('ArrowLeft', record, { ctrlKey: true }),
+    key('ArrowRight', write, { metaKey: true }), key('ArrowLeft', record, { shiftKey: true }),
+    key('ArrowRight', write, { altKey: true }), key('ArrowRight', outside)]) {
+    const wasPrevented = event.defaultPrevented;
+    assert.equal(handleJournalMethodKey(event), false);
+    assert.equal(event.defaultPrevented, wasPrevented);
+  }
+  assert.deepEqual(selected, ['record', 'write', 'focus-write']);
+});
+
+test('book section helpers map routes and step across all six sections without wrapping', () => {
+  assert.equal(bookTabIndex('/'), 0);
+  assert.equal(bookTabIndex('/history/'), 1);
+  assert.equal(bookTabIndex('/journal/new'), 1);
+  assert.equal(bookTabIndex('/record'), 1);
+  assert.equal(bookTabIndex('/journal/entry-1'), 1);
+  assert.equal(bookTabIndex('/dashboard'), 2);
+  assert.equal(bookTabIndex('/reflection'), 3);
+  assert.equal(bookTabIndex('/memories'), 3);
+  assert.equal(bookTabIndex('/reflection-chat/chat-1'), 4);
+  assert.equal(bookTabIndex('/settings'), 5);
+  assert.equal(bookTabIndex('/login'), -1);
+
+  assert.equal(adjacentBookSection('/', -1), null);
+  assert.equal(adjacentBookSection('/', 1), '/history');
+  assert.equal(adjacentBookSection('/history', 1), '/dashboard');
+  assert.equal(adjacentBookSection('/journal/new', -1), '/');
+  assert.equal(adjacentBookSection('/journal/new', 1), '/dashboard');
+  assert.equal(adjacentBookSection('/record', -1), '/');
+  assert.equal(adjacentBookSection('/record', 1), '/dashboard');
+  assert.equal(adjacentBookSection('/journal/entry-1', 1), '/dashboard');
+  assert.equal(adjacentBookSection('/dashboard', 1), '/reflection');
+  assert.equal(adjacentBookSection('/reflection', 1), '/reflection-chat');
+  assert.equal(adjacentBookSection('/reflection-chat/chat-1', 1), '/settings');
+  assert.equal(adjacentBookSection('/settings', 1), null);
+  assert.equal(adjacentBookSection('/settings', -1), '/reflection-chat');
+  assert.equal(adjacentBookSection('/unknown', 1), null);
+});
+
+test('normalizeWheelDelta handles pixel, Firefox line, and page delta modes', () => {
+  assert.deepEqual(normalizeWheelDelta({ deltaX: 12, deltaY: 48, deltaMode: 0 }, 900), { x: 12, y: 48 });
+  assert.deepEqual(normalizeWheelDelta({ deltaX: 0, deltaY: 1, deltaMode: 1 }, 900), { x: 0, y: LINE_DELTA_PX });
+  assert.deepEqual(normalizeWheelDelta({ deltaX: 0, deltaY: -1, deltaMode: 2 }, 900), { x: 0, y: -900 });
+});
+
+test('hasVerticalScrollRegion detects scrollable ancestors at any scroll position and ignores subpixel or non-scrollable areas', () => {
+  const makeNode = (props = {}) => ({
+    nodeType: 1,
+    parentElement: null,
+    scrollTop: 0,
+    scrollHeight: 200,
+    clientHeight: 200,
+    overflowY: 'visible',
+    closest: () => null,
+    ...props,
+  });
+  const styleOf = node => ({ overflowY: node.overflowY });
+
+  const book = makeNode();
+  const scrollPane = makeNode({ parentElement: book, overflowY: 'auto', scrollHeight: 800, clientHeight: 400, scrollTop: 0 });
+  const entryCard = makeNode({ parentElement: scrollPane });
+  const textNode = { nodeType: 3, parentElement: entryCard };
+
+  assert.equal(hasVerticalScrollRegion(textNode, book, styleOf), true);
+  scrollPane.scrollTop = 200;
+  assert.equal(hasVerticalScrollRegion(entryCard, book, styleOf), true);
+  scrollPane.scrollTop = 400;
+  assert.equal(hasVerticalScrollRegion(entryCard, book, styleOf), true);
+
+  const subpixelPane = makeNode({ parentElement: book, overflowY: 'auto', scrollHeight: 401, clientHeight: 400, scrollTop: 0 });
+  const header = makeNode({ parentElement: book, overflowY: 'visible' });
+  const horizontalOnly = makeNode({ parentElement: book, overflowY: 'hidden', scrollHeight: 900, clientHeight: 400 });
+  const nestedTextarea = makeNode({ parentElement: scrollPane, overflowY: 'scroll', scrollHeight: 600, clientHeight: 200, scrollTop: 0 });
+
+  assert.equal(hasVerticalScrollRegion(makeNode({ parentElement: subpixelPane }), book, styleOf), false);
+  assert.equal(hasVerticalScrollRegion(header, book, styleOf), false);
+  assert.equal(hasVerticalScrollRegion(makeNode({ parentElement: horizontalOnly }), book, styleOf), false);
+  assert.equal(hasVerticalScrollRegion(nestedTextarea, book, styleOf), true);
+});
+
+test('book wheel controller turns one section per gesture, respects scrollable regions, overlays, and unsaved guards', () => {
+  const makeNode = (props = {}) => ({
+    nodeType: 1,
+    parentElement: null,
+    scrollTop: 0,
+    scrollHeight: 200,
+    clientHeight: 200,
+    overflowY: 'visible',
+    closest: () => null,
+    contains(node) {
+      for (let cur = node; cur; cur = cur.parentElement) if (cur === this) return true;
+      return false;
+    },
+    ...props,
+  });
+
+  let openDialog = null;
+  const book = makeNode({
+    ownerDocument: { defaultView: { innerHeight: 900 }, querySelector: selector => (selector === 'dialog[open]' ? openDialog : null) },
+  });
+  const header = makeNode({ parentElement: book });
+  const entriesScroll = makeNode({ parentElement: book, overflowY: 'auto', scrollHeight: 900, clientHeight: 400, scrollTop: 0 });
+  const entryItem = makeNode({ parentElement: entriesScroll });
+  const outside = makeNode();
+
+  let currentPath = '/';
+  let clock = 1000;
+  let allowed = true;
+  const navigated = [];
+  const confirms = [];
+  const controller = createBookWheelController({
+    getPath: () => currentPath,
+    onNavigate: dest => { navigated.push(dest); currentPath = dest; },
+    confirmNavigation: () => { confirms.push(currentPath); clock += 50; return allowed; },
+    now: () => clock,
+    getStyle: node => ({ overflowY: node.overflowY }),
+  });
+
+  const wheel = (target, overrides = {}) => {
+    const event = {
+      target,
+      deltaX: 0,
+      deltaY: 50,
+      deltaMode: 0,
+      defaultPrevented: false,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      preventDefault() { this.defaultPrevented = true; },
+      ...overrides,
+    };
+    return { handled: controller.handleWheel(event, book), event };
+  };
+
+  // Traverse forward through all 6 sections, one gesture at a time, and stop at Settings.
+  for (const expected of ['/history', '/dashboard', '/reflection', '/reflection-chat', '/settings']) {
+    const res = wheel(header, { deltaY: 1, deltaMode: 1 }); // Firefox line tick
+    assert.equal(res.handled, true);
+    assert.equal(res.event.defaultPrevented, true);
+    assert.equal(currentPath, expected);
+    clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  }
+  const atEnd = wheel(header, { deltaY: 60 });
+  assert.equal(atEnd.handled, false);
+  assert.equal(atEnd.event.defaultPrevented, false);
+  assert.equal(currentPath, '/settings');
+
+  // Traverse back to Today and stop at Today.
+  clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  for (const expected of ['/reflection-chat', '/reflection', '/dashboard', '/history', '/']) {
+    assert.equal(wheel(header, { deltaY: -40 }).handled, true);
+    assert.equal(currentPath, expected);
+    clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  }
+  assert.equal(wheel(header, { deltaY: -40 }).handled, false);
+  assert.equal(currentPath, '/');
+
+  // Creation and Record map to Journal section position.
+  currentPath = '/journal/new';
+  clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  assert.equal(wheel(header, { deltaY: 50 }).handled, true);
+  assert.equal(currentPath, '/dashboard');
+
+  currentPath = '/record';
+  clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  assert.equal(wheel(header, { deltaY: -50 }).handled, true);
+  assert.equal(currentPath, '/');
+
+  // Trackpad burst & sustained inertia: stays on /history even past TURN_COOLDOWN_MS while gaps < GESTURE_IDLE_MS.
+  navigated.length = 0;
+  clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  assert.equal(wheel(header, { deltaY: 40 }).handled, true);
+  assert.equal(currentPath, '/history');
+  for (let i = 0; i < 6; i++) {
+    clock += 100;
+    const burst = wheel(header, { deltaY: 40 });
+    assert.equal(burst.handled, false);
+    assert.equal(burst.event.defaultPrevented, true);
+  }
+  assert.deepEqual(navigated, ['/history']);
+
+  // Scrollable content (e.g. Journal entries at top, middle, bottom) never turns and never prevents default—even while locked.
+  const overEntriesTop = wheel(entryItem, { deltaY: -50 });
+  assert.equal(overEntriesTop.handled, false);
+  assert.equal(overEntriesTop.event.defaultPrevented, false);
+  entriesScroll.scrollTop = 500;
+  const overEntriesBottom = wheel(entryItem, { deltaY: 50 });
+  assert.equal(overEntriesBottom.handled, false);
+  assert.equal(overEntriesBottom.event.defaultPrevented, false);
+
+  // Sub-threshold accumulation, direction reset, horizontal/modifier/outside/overlay ignores.
+  clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  currentPath = '/history';
+  assert.equal(wheel(header, { deltaY: WHEEL_THRESHOLD - 10 }).handled, false);
+  clock += 20;
+  assert.equal(wheel(header, { deltaY: -15 }).handled, false); // reversed: resets accumulation to -15
+  clock += 20;
+  assert.equal(wheel(header, { deltaY: -20 }).handled, true); // -15 + -20 = -35 crosses threshold
+  assert.equal(currentPath, '/');
+
+  clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  for (const ignored of [
+    wheel(outside, { deltaY: 60 }),
+    wheel(header, { deltaX: 60, deltaY: 40 }),
+    wheel(header, { deltaY: 0 }),
+    wheel(header, { deltaY: 60, ctrlKey: true }),
+    wheel(header, { deltaY: 60, shiftKey: true }),
+    wheel(header, { deltaY: 60, altKey: true }),
+    wheel(header, { deltaY: 60, metaKey: true }),
+    wheel(header, { deltaY: 60, defaultPrevented: true }),
+  ]) {
+    assert.equal(ignored.handled, false);
+  }
+  assert.equal(currentPath, '/');
+
+  openDialog = makeNode();
+  assert.equal(wheel(header, { deltaY: 60 }).handled, false);
+  openDialog = null;
+
+  const openPopover = makeNode({ parentElement: book, matches: selector => selector === ':popover-open' });
+  const popoverItem = makeNode({ parentElement: openPopover, closest: selector => (selector === '[popover]' ? openPopover : null) });
+  assert.equal(wheel(popoverItem, { deltaY: 60 }).handled, false);
+
+  // Unsaved-work guard blocks navigation when rejected and locks the gesture.
+  currentPath = '/journal/new';
+  allowed = false;
+  confirms.length = 0;
+  clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  const blocked = wheel(header, { deltaY: 50 });
+  assert.equal(blocked.handled, false);
+  assert.equal(blocked.event.defaultPrevented, true);
+  assert.equal(currentPath, '/journal/new');
+  assert.deepEqual(confirms, ['/journal/new']);
+
+  clock += 50;
+  const followUp = wheel(header, { deltaY: 50 });
+  assert.equal(followUp.handled, false);
+  assert.deepEqual(confirms, ['/journal/new']);
+
+  allowed = true;
+  clock += TURN_COOLDOWN_MS + GESTURE_IDLE_MS;
+  assert.equal(wheel(header, { deltaY: 50 }).handled, true);
+  assert.equal(currentPath, '/dashboard');
 });
 
 async function loadComponents() {

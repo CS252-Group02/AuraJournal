@@ -325,5 +325,72 @@ test('user navigation preserves browsing, recording and authentication continuit
     assert.ok(await evaluate('document.activeElement.getBoundingClientRect().bottom <= innerHeight'));
     await click('.sidebar-close');
   });
+  await context.test('wheel scrolling flips book sections sequentially without overriding scrollable content or guards', async () => {
+    await viewport(1440, 900);
+    await navigate('/', '.home-page');
+    const dispatchWheel = (selector, deltaY, deltaX = 0) => evaluate(`(() => {
+      const target = document.querySelector(${JSON.stringify(selector)});
+      const rect = target.getBoundingClientRect();
+      const event = new WheelEvent('wheel', {
+        bubbles: true, cancelable: true, deltaY: ${deltaY}, deltaX: ${deltaX}, deltaMode: 0,
+        clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+      });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    })()`);
+    const waitTurnGap = () => new Promise(resolve => setTimeout(resolve, 500));
+
+    for (const [expectedPath, readySelector] of [
+      ['/history', '.history-grid .journal-card'],
+      ['/dashboard', '.calendar'],
+      ['/reflection', '.week-picker'],
+      ['/reflection-chat', '.chat-page'],
+      ['/settings', '.settings-section'],
+    ]) {
+      await dispatchWheel('.book-left .book-run', 80);
+      await wait(`location.pathname === ${JSON.stringify(expectedPath)} && document.querySelector(${JSON.stringify(readySelector)})`);
+      await waitTurnGap();
+    }
+
+    // End of book does not wrap; wheel outside .book is ignored.
+    await dispatchWheel('.book-left .book-run', 80);
+    assert.equal(await evaluate('location.pathname'), '/settings');
+    assert.equal(await dispatchWheel('.app-shell', -80), false);
+    assert.equal(await evaluate('location.pathname'), '/settings');
+
+    // Rapid burst turns at most one section.
+    await dispatchWheel('.book-left .book-run', -80);
+    await dispatchWheel('.book-left .book-run', -80);
+    await dispatchWheel('.book-left .book-run', -80);
+    await wait('location.pathname === "/reflection-chat"');
+    await waitTurnGap();
+
+    // Overflowing Journal entries never turn a page, even at top or bottom scroll boundaries.
+    await navigate('/history', '.history-grid .journal-card');
+    await evaluate('document.querySelector(".book-right .book-scroll").scrollTo(0, 0)');
+    assert.equal(await dispatchWheel('.history-grid .journal-card', -80), false);
+    assert.equal(await evaluate('location.pathname'), '/history');
+    await evaluate('(() => { const s = document.querySelector(".book-right .book-scroll"); s.scrollTo(0, s.scrollHeight); })()');
+    assert.equal(await dispatchWheel('.history-grid .journal-card', 80), false);
+    assert.equal(await evaluate('location.pathname'), '/history');
+
+    // Creation routes treat Journal as their section position and respect unsaved guards.
+    await navigate('/journal/new', '#journal-content');
+    await dispatchWheel('.book-left .book-run', 80);
+    await wait('location.pathname === "/dashboard"');
+    await waitTurnGap();
+
+    await navigate('/record', '.record-trigger');
+    await dispatchWheel('.book-left .book-run', -80);
+    await wait('location.pathname === "/"');
+    await waitTurnGap();
+
+    await navigate('/journal/new', '#journal-content');
+    await fill('#journal-content', 'Unsaved writing guarded against wheel turn.');
+    const beforeDialogs = dialogs.length;
+    await dispatchWheel('.book-left .book-run', 80);
+    assert.equal(dialogs.length, beforeDialogs + 1);
+    assert.equal(await evaluate('location.pathname'), '/journal/new');
+  });
   assert.deepEqual(errors, []);
 });

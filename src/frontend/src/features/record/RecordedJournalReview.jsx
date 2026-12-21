@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { runDate } from '../journal/runDate.js';
-import RecordMethod from './RecordMethod.jsx';
+import JournalMethodSwitch from '../journal/JournalMethodSwitch.jsx';
 import JournalEditor from '../journal/JournalEditor.jsx';
 import { useJournalEditor } from '../journal/useJournalEditor.js';
 import AudioPlayback from './AudioPlayback.jsx';
@@ -37,7 +37,7 @@ export default function RecordedJournalReview({ model, userId, draftId, recovere
   const aside = <>
       <Link className="aj-back record-back" to={back.to} state={back.state}>← {back.label}</Link>
       <h1 className="visually-hidden">Review your journal</h1>
-      <RecordMethod />
+      <JournalMethodSwitch />
       <section className="record-review-tools" aria-label="Recording review tools">
         {!recovered && <p className="journal-editor-note">Recorded duration {String(Math.floor(model.elapsedSeconds / 60)).padStart(2, '0')}:{String(model.elapsedSeconds % 60).padStart(2, '0')}</p>}
         {recovered && <p className="journal-editor-note" role="status">{draft.recovery === 'restored'

@@ -67,11 +67,13 @@ src/frontend/
     ├── lib/
     │   └── api.js             # Cookie/CSRF requests, errors, session isolation
     ├── features/
+    │   ├── journal/
+    │   │   ├── JournalMethodSwitch.jsx     # Shared Write/Record method links
+    │   │   └── journalMethodNavigation.js  # Focused arrow-key handling
     │   └── record/
     │       ├── audioRecorder.js     # Sole capture/state/resource owner
     │       ├── useAudioRecorder.js  # React subscription and unmount cleanup
-    │       ├── RecordButton.jsx     # Start/Stop/Reset and local audio playback
-    │       └── RecordMethod.jsx     # Write/Record switch on the Record spread
+    │       └── RecordButton.jsx     # Start/Stop/Reset and local audio playback
     ├── styles/
     │   ├── index.css          # Ordered CSS entry imported once by main.jsx
     │   ├── global.css         # Shared document/element defaults and utilities
