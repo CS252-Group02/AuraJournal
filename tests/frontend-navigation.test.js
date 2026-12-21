@@ -339,7 +339,7 @@ test('navigation drawer lists every destination with working links, accessible n
   assert.match(html, /aria-label="Close navigation"/);
   assert.doesNotMatch(html, /Expand navigation|aria-pressed/);
   assert.match(html, /aria-label="Main navigation"/);
-  for (const [label, path] of [['Today', '/'], ['Journal', '/history'], ['Reflect', '/reflection']]) {
+  for (const [label, path] of [['Today', '/'], ['History', '/history'], ['Reflect', '/reflection']]) {
     assert.match(html, new RegExp(`aria-label="${label}"`));
     assert.ok(html.includes(`href="${path}"`));
   }
@@ -355,8 +355,8 @@ test('navigation drawer lists every destination with working links, accessible n
 
 test('sidebar highlights exactly one route, including Journal for a journal detail', async () => {
   const { Sidebar } = await components;
-  for (const [path, label] of [['/', 'Today'], ['/dashboard', 'Journal'], ['/history', 'Journal'],
-    ['/journal/id', 'Journal'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Reflect'], ['/reflection-chat/abc', 'Reflect'], ['/reflection?section=pixels', 'Reflect'], ['/settings', 'Settings']]) {
+  for (const [path, label] of [['/', 'Today'], ['/dashboard', 'History'], ['/history', 'History'],
+    ['/journal/id', 'History'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Reflect'], ['/reflection-chat/abc', 'Reflect'], ['/reflection?section=pixels', 'Reflect'], ['/settings', 'Settings']]) {
     const html = render(Sidebar, {}, path);
     assert.equal((html.match(/aria-current="page"/g) || []).length, 1, path);
     const active = html.match(/<(?:a|button)[^>]*aria-current="page"[^>]*>/)?.[0];

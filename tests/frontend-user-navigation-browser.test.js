@@ -116,7 +116,7 @@ test('user navigation preserves browsing, recording and authentication continuit
   await viewport(1440);
 
   await context.test('direct journal links use Journal fallback; Today links survive detail refresh', async () => {
-    await navigate('/journal/44444444-4444-4444-8444-000000000001', '.entry-text'); assert.match(await backLabel(), /Back to Journal/);
+    await navigate('/journal/44444444-4444-4444-8444-000000000001', '.entry-text'); assert.match(await backLabel(), /Back to History/);
     await navigate('/', '.home-recent .journal-card'); await click('.home-recent .journal-card'); await wait('document.querySelector(".entry-text")');
     assert.match(await backLabel(), /Back to Today/);
     await reload(); assert.match(await backLabel(), /Back to Today/);
@@ -127,7 +127,7 @@ test('user navigation preserves browsing, recording and authentication continuit
     const path = '/history?q=coffee&sort=oldest&filter=ai';
     await navigate(path, '.history-grid .journal-card'); await evaluate('document.querySelector(".book-right .book-scroll").scrollTo(0,600)');
     await click('.history-grid .journal-card'); await wait('document.querySelector(".entry-text")');
-    assert.match(await backLabel(), /Back to Journal/);
+    assert.match(await backLabel(), /Back to History/);
     await evaluate('history.back()'); await wait('document.querySelector(".history-grid .journal-card")');
     assert.equal(await evaluate('location.pathname+location.search'), path);
     await wait('document.querySelector(".book-right .book-scroll").scrollTop >= 590');
@@ -220,7 +220,7 @@ test('user navigation preserves browsing, recording and authentication continuit
     assert.equal(await evaluate('document.querySelector(".book-tabs a[aria-current=page]").getAttribute("aria-label")'), 'Reflection Chat');
     assert.equal(await evaluate('document.querySelector("a[aria-label=Reflect], a[aria-label=\\"Moments in Pixels\\"]")'), null);
     assert.equal(await evaluate('document.querySelector(".journal-create--floating")'), null);
-    for (const label of ['Today', 'Journal', 'Journey', 'Weekly recap', 'Reflection Chat', 'Settings']) {
+    for (const label of ['Today', 'History', 'Journey', 'Weekly recap', 'Reflection Chat', 'Settings']) {
       assert.ok(await evaluate(`document.querySelector('.book-tabs [aria-label=${JSON.stringify(label)}]').getBoundingClientRect().height >= 44`), label);
     }
   });
@@ -244,11 +244,11 @@ test('user navigation preserves browsing, recording and authentication continuit
     await navigate('/record', '.record-trigger'); await click('.record-trigger'); await wait('document.querySelector(".record-page")?.dataset.recordPhase === "recording"');
     await click('.shell-mobile-toggle'); await wait('document.querySelector(".shell-navigation-dialog").open');
     assert.equal(await evaluate('__navigation.captures'), 1); assert.equal(await evaluate('__navigation.stops'), 0);
-    await click('.sidebar-link[aria-label="Journal"]'); assert.equal(await evaluate('location.pathname'), '/record');
+    await click('.sidebar-link[aria-label="History"]'); assert.equal(await evaluate('location.pathname'), '/record');
     assert.equal(await evaluate('__navigation.stream.getTracks()[0].readyState'), 'live');
     await click('.sidebar-close'); await click('.record-trigger'); await wait('document.querySelector(".record-review-page .journal-editor")');
     await wait('new URLSearchParams(location.search).has("draft")'); await fill('#journal-content', 'A fictional review correction.');
-    await click('.shell-mobile-toggle'); await click('.sidebar-link[aria-label="Journal"]');
+    await click('.shell-mobile-toggle'); await click('.sidebar-link[aria-label="History"]');
     assert.equal(await evaluate('document.querySelector("#journal-content").value'), 'A fictional review correction.');
     await click('.sidebar-close');
     await evaluate('dispatchEvent(new Event("aurajournal:unauthorized"))'); await wait('document.querySelector(".login-button")'); await login();
@@ -258,7 +258,7 @@ test('user navigation preserves browsing, recording and authentication continuit
 
   await context.test('unsaved text and saved edits keep guards; intentional logout clears continuation', async () => {
     await viewport(1440); await navigate('/journal/new', '#journal-content'); await fill('#journal-content', 'Fictional recoverable writing.');
-    const before = dialogs.length; await click('.book-tabs a[aria-label="Journal"]'); assert.equal(dialogs.length, before + 1); assert.equal(await evaluate('location.pathname'), '/journal/new');
+    const before = dialogs.length; await click('.book-tabs a[aria-label="History"]'); assert.equal(dialogs.length, before + 1); assert.equal(await evaluate('location.pathname'), '/journal/new');
     await evaluate('dispatchEvent(new Event("aurajournal:unauthorized"))'); await wait('document.querySelector(".login-button")'); await login(); await wait('document.querySelector("#journal-content")');
     assert.equal(await evaluate('document.querySelector("#journal-content").value'), 'Fictional recoverable writing.');
     await click('.account-trigger'); accept = true; await evaluate('[...document.querySelectorAll(".account-panel button")].find(button=>button.textContent==="Log out").click()'); accept = false;
@@ -284,7 +284,7 @@ test('user navigation preserves browsing, recording and authentication continuit
     await login(); await wait('document.querySelector(".home-page")'); assert.equal(await evaluate('location.pathname'), '/');
     await navigate('/journal/44444444-4444-4444-8444-000000000002', '.entry-text');
     await evaluate('history.replaceState({...history.state,usr:{journalOrigin:{to:"/login",userId:"writer-a",at:Date.now()}}},"")');
-    await reload(); assert.match(await backLabel(), /Back to Journal/);
+    await reload(); assert.match(await backLabel(), /Back to History/);
   });
 
   await context.test('creation replaces the completed submission and deletion returns to the preserved collection', async () => {
@@ -295,7 +295,7 @@ test('user navigation preserves browsing, recording and authentication continuit
     await click('.journal-editor button[type=submit]'); await wait("document.querySelector('.journal-editor-review')");
     await click('.journal-editor button[type=submit]'); await wait('document.querySelector(".entry-text")');
     assert.equal(await evaluate('__navigation.requests.filter(r=>r.path==="/api/entries"&&r.method==="POST").length'), 1);
-    assert.match(await backLabel(), /Back to Journal/); await evaluate('history.back()'); await wait('document.querySelector(".history-page")');
+    assert.match(await backLabel(), /Back to History/); await evaluate('history.back()'); await wait('document.querySelector(".history-page")');
     await evaluate('history.forward()'); await wait('document.querySelector(".entry-text")');
     await evaluate('[...document.querySelectorAll(".entry-actions button")].find(button=>button.textContent==="Delete").click()');
     await click('.aj-dialog[open] .aj-btn-danger-solid'); await wait('document.querySelector(".history-page")'); assert.equal(await evaluate('location.search'), '?q=coffee&sort=oldest');
