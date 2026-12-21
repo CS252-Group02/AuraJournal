@@ -1,35 +1,124 @@
 import React, { useEffect, useRef, useState } from "react";
 import StreakLumiMascot from "./StreakLumiMascot.jsx";
+import { getStreakTier } from "./streakTiers.js";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
-function playDefaultChime() {
+const PARTICLE_EXTRA_COLORS = {
+  fireflies: ["#fff5d6", "#ffd39b"],
+  embers: ["#ff5400", "#fff3b0", "#ff6b1a"],
+  spiral: ["#d90429", "#fff3b0", "#fb8500"],
+  plasma: ["#e0f2fe", "#7dd3fc", "#fef08a"],
+  phoenix: ["#ffffff", "#fb923c", "#c084fc"],
+};
+
+function scheduleTone(ctx, freq, startOffset, duration, type = "triangle", peakGain = 0.14) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  const start = ctx.currentTime + startOffset;
+  gain.gain.setValueAtTime(0.001, start);
+  gain.gain.exponentialRampToValueAtTime(peakGain, start + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + duration + 0.04);
+}
+
+function playTierChime(tier) {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    [
-      { f: 523.25, t: 0.04, d: 0.14 },
-      { f: 659.25, t: 0.13, d: 0.14 },
-      { f: 783.99, t: 0.22, d: 0.18 },
-      { f: 1046.5, t: 0.33, d: 0.42 },
-    ].forEach((n) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.value = n.f;
-      const start = ctx.currentTime + n.t;
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.14, start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + n.d);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + n.d + 0.04);
+    const notes = tier?.chimeNotes?.length ? tier.chimeNotes : [523.25, 659.25, 783.99, 1046.5];
+    const step = tier?.id === "legend" ? 0.08 : 0.09;
+
+    notes.forEach((freq, idx) => {
+      const isLast = idx === notes.length - 1;
+      const startOffset = 0.04 + idx * step;
+      const duration = isLast ? 0.48 : 0.16;
+      scheduleTone(ctx, freq, startOffset, duration, "triangle", isLast ? 0.16 : 0.13);
+
+      // Multi-voice harmonic fanfare for Legendary phoenix milestone
+      if (tier?.particleStyle === "phoenix" && idx >= notes.length - 3) {
+        scheduleTone(ctx, freq * 0.5, startOffset + 0.01, duration + 0.08, "sine", 0.08);
+      }
     });
   } catch {
     // AudioContext blocked or unsupported
   }
+}
+
+function createTierParticles(cx, cy, tier) {
+  const style = tier.particleStyle || "embers";
+  const count = tier.particleCount || 64;
+  const colors = [
+    tier.accentColor,
+    tier.secondaryColor,
+    ...(PARTICLE_EXTRA_COLORS[style] || PARTICLE_EXTRA_COLORS.embers),
+  ];
+
+  return Array.from({ length: count }, (_, i) => {
+    const ang =
+      style === "spiral"
+        ? (i / count) * Math.PI * 6
+        : Math.random() * Math.PI * 2;
+    const baseSpeed =
+      style === "fireflies"
+        ? 1.1 + Math.random() * 3.4
+        : style === "plasma"
+        ? 3.8 + Math.random() * 11.5
+        : style === "phoenix"
+        ? 3.2 + Math.random() * 10.5
+        : 2.5 + Math.random() * 9.5;
+    const spreadX = style === "fireflies" ? 180 : 84;
+    const spreadY = style === "fireflies" ? 110 : 42;
+
+    return {
+      x: cx + (Math.random() - 0.5) * spreadX,
+      y: cy + (Math.random() - 0.5) * spreadY,
+      vx: Math.cos(ang) * baseSpeed * (style === "phoenix" ? 1.05 : 0.85),
+      vy:
+        Math.sin(ang) * baseSpeed -
+        (style === "fireflies" ? 1.2 : style === "phoenix" ? 5.4 : 4.0),
+      r: style === "fireflies" ? 2 + Math.random() * 3.2 : 2.2 + Math.random() * 4.5,
+      color: colors[i % colors.length],
+      life: 1,
+      decay:
+        style === "fireflies"
+          ? 0.008 + Math.random() * 0.007
+          : 0.01 + Math.random() * 0.01,
+      phase: Math.random() * Math.PI * 2,
+      swirl: (i % 2 === 0 ? 1 : -1) * (0.04 + Math.random() * 0.04),
+    };
+  });
+}
+
+function stepParticle(p, style) {
+  if (style === "spiral") {
+    const nx = p.vx * Math.cos(p.swirl) - p.vy * Math.sin(p.swirl);
+    const ny = p.vx * Math.sin(p.swirl) + p.vy * Math.cos(p.swirl);
+    p.vx = nx;
+    p.vy = ny - 0.045;
+  } else if (style === "fireflies") {
+    p.phase += 0.12;
+    p.vx += Math.sin(p.phase) * 0.06;
+    p.vy -= 0.02;
+  } else if (style === "plasma") {
+    p.vy -= 0.025;
+    p.vx *= 0.992;
+  } else if (style === "phoenix") {
+    p.vy += 0.035;
+    p.vx *= 0.988;
+  } else {
+    p.vy -= 0.04;
+    p.vx *= 0.985;
+  }
+  p.x += p.vx;
+  p.y += p.vy;
+  p.life -= p.decay;
 }
 
 function isMotionReduced(propReducedMotion) {
@@ -70,6 +159,7 @@ export default function StreakCelebrationModal({
   reducedMotion = false,
   onClose,
 }) {
+  const tier = getStreakTier(currentStreak);
   const initialReduced = isMotionReduced(reducedMotion);
   const [phase, setPhase] = useState(initialReduced ? "joy" : "sleepy");
   const [showNumber, setShowNumber] = useState(initialReduced);
@@ -95,6 +185,8 @@ export default function StreakCelebrationModal({
   useEffect(() => {
     if (!open) return;
 
+    const activeTier = getStreakTier(currentStreak);
+
     if (isMotionReduced(reducedMotion)) {
       setPhase("joy");
       setShowNumber(true);
@@ -115,47 +207,26 @@ export default function StreakCelebrationModal({
       setPhase("leap");
       if (soundEnabled) {
         if (soundUrl) {
-          new Audio(soundUrl).play().catch(() => playDefaultChime());
+          new Audio(soundUrl).play().catch(() => playTierChime(activeTier));
         } else {
-          playDefaultChime();
+          playTierChime(activeTier);
         }
       }
 
-      // Full-viewport rising fire-ember & spark fountain
       const canvas = canvasRef.current;
       if (canvas && typeof window !== "undefined") {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
         const ctx = canvas.getContext("2d");
-        const cx = canvas.width / 2;
-        const cy = canvas.height * 0.42;
-        const colors = ["#ff5400", "#ff8a1f", "#ffd166", "#fff3b0", "#ff6b1a"];
-        const count = currentStreak >= 30 ? 96 : 64;
-        const sparks = Array.from({ length: count }, () => {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 2.5 + Math.random() * 9.5;
-          return {
-            x: cx + (Math.random() - 0.5) * 80,
-            y: cy + (Math.random() - 0.5) * 40,
-            vx: Math.cos(ang) * spd * 0.85,
-            vy: Math.sin(ang) * spd - 4.2,
-            r: 2.2 + Math.random() * 4.5,
-            color: colors[Math.floor(Math.random() * colors.length)],
-            life: 1,
-            decay: 0.011 + Math.random() * 0.01,
-          };
-        });
+        const sparks = createTierParticles(canvas.width / 2, canvas.height * 0.42, activeTier);
+
         const tick = () => {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           let alive = false;
           sparks.forEach((p) => {
             if (p.life <= 0) return;
             alive = true;
-            p.x += p.vx;
-            p.y += p.vy;
-            p.vy -= 0.04; // warm embers rise slightly
-            p.vx *= 0.985;
-            p.life -= p.decay;
+            stepParticle(p, activeTier.particleStyle);
             ctx.save();
             ctx.globalAlpha = Math.max(0, p.life);
             ctx.fillStyle = p.color;
@@ -215,7 +286,10 @@ export default function StreakCelebrationModal({
 
   return (
     <div
-      className={`aj-streak-overlay aj-streak-fullscreen ${isIgnited ? "is-ignited" : ""}`}
+      className={`aj-streak-overlay aj-streak-fullscreen aj-streak-tier--${tier.id} ${
+        isIgnited ? "is-ignited" : ""
+      }`}
+      data-streak-tier={tier.id}
       role="dialog"
       aria-modal="true"
       aria-label="Streak celebration"
@@ -224,11 +298,13 @@ export default function StreakCelebrationModal({
       <canvas ref={canvasRef} className="aj-streak-sparks" />
 
       <div className="aj-streak-hero">
-        <StreakLumiMascot mode={mascotMode} phase={phase} showBurst={isIgnited} />
+        <StreakLumiMascot mode={mascotMode} phase={phase} showBurst={isIgnited} tier={tier.id} />
 
         <div className={`aj-streak-num-wrap ${showNumber ? "is-visible" : ""}`}>
+          <span className="aj-streak-badge">{tier.badge}</span>
           <p className="aj-streak-number">{displayStreak}</p>
           <p className="aj-streak-label">day streak!</p>
+          <p className="aj-streak-subline">{tier.headline}</p>
         </div>
 
         <div className="aj-week-box">
