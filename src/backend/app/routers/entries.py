@@ -106,16 +106,20 @@ def update_entry(entry_id: UUID, payload: EntryUpdate, request: Request,
         if entry.content != content:
             entry.content = content
             entry.content_version += 1
-            invalidate_pixel_jobs(session, entry.id)
             # Saved AI output describes the previous content and must be regenerated.
             entry.ai_summary = None
             entry.ai_reflection_question = None
             entry.ai_summarized_at = None
-            if entry.image is not None:
-                if has_owned_image_reference(entry.image):
-                    old_image_key = entry.image.image_url
-                session.delete(entry.image)
-            schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
+            preserve_image = entry.image is not None and getattr(
+                request.app.state, "preserve_existing_images_on_edit", False
+            )
+            if not preserve_image:
+                invalidate_pixel_jobs(session, entry.id)
+                if entry.image is not None:
+                    if has_owned_image_reference(entry.image):
+                        old_image_key = entry.image.image_url
+                    session.delete(entry.image)
+                schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
     for field in ("journal_date", "title", "category"):
         if field in updates:
             setattr(entry, field, updates[field])

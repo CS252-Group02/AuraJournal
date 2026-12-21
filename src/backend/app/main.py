@@ -40,6 +40,7 @@ from app.config import (
     pixellab_enabled,
     pixel_worker_concurrency,
     pixel_worker_enabled,
+    preserve_existing_images_on_edit,
 )
 from app.routers.pixel_art import router as pixel_art_router
 from app.services.image_storage import DatabaseImageStorage, ImageStorage
@@ -91,6 +92,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     else:
         app.state.image_storage = ImageStorage(journal_image_storage_dir())
     app.state.pixel_art_enabled = pixellab_enabled()
+    app.state.preserve_existing_images_on_edit = preserve_existing_images_on_edit()
     app.state.pixel_art_concurrency = pixel_worker_concurrency()
     app.state.pixel_art_capacity = BoundedSemaphore(app.state.pixel_art_concurrency)
 
