@@ -56,7 +56,7 @@ function DashboardContent({ user }) {
         {status === 'error' && <StatePanel title="Couldn’t load your journals" tone="error" role="alert"
           action={<button type="button" className="aj-btn" onClick={reload}>Try again</button>}>{error}</StatePanel>}
         {ready && invalidCount > 0 && <p className="dashboard-status" role="status">
-          {invalidCount} {invalidCount === 1 ? 'entry could' : 'entries could'} not be placed on the calendar because the date is unavailable. <Link to="/history">View them in Journal.</Link>
+          {invalidCount} {invalidCount === 1 ? 'entry could' : 'entries could'} not be placed on the calendar because the date is unavailable. <Link to="/history">View them in History.</Link>
         </p>}
         {ready && entries.length === 0 && <StatePanel title="No journals yet" action={<NewJournalButton />} />}
         <Calendar month={view.month} todayKey={view.todayKey} selectedKey={view.selectedKey}
