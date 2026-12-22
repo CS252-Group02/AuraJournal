@@ -20,6 +20,7 @@ import ContextDiscussion from '../features/reflection-chat/ContextDiscussion.jsx
 import EntryArtwork from '../features/journal/EntryArtwork.jsx';
 import { categoryLabel, hasJournalChanges } from '../features/journal/journalValidation.js';
 import { journalReturn } from '../features/journal/journalNavigation.js';
+import { useLumi } from '../components/lumi/lumiContext.js';
 
 function summaryError(error) {
   if (error.status === 503) return 'The AI is resting right now. Try again in a little while.';
@@ -185,6 +186,20 @@ function EntryState({ top, children }) {
 function EntryContent({ id, userId }) {
   const source = useJournalEntry(id);
   const location = useLocation(), back = journalReturn(location.state, userId);
+  const lumi = useLumi();
+  useEffect(() => {
+    const createdId = location.state?.createdEntryId;
+    if (!createdId || createdId !== id) return;
+    const controller = new AbortController();
+    api(`/api/recap/streak-event?entry_id=${encodeURIComponent(createdId)}`, { signal: controller.signal })
+      .then(event => {
+        if (!controller.signal.aborted && event?.extended_today) {
+          lumi?.celebrateStreak?.(event, { key: location.key || createdId });
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [id, location.key, location.state?.createdEntryId, lumi]);
   const top = <>
     <Link to={back.to} state={back.state} className="aj-back">← {back.label}</Link>
     {source.entry && source.status === 'error' && <p className="aj-error" role="alert">Could not refresh this journal. Your current view and draft are kept. <button className="aj-btn aj-btn-quiet" type="button" onClick={source.reload}>Retry refresh</button></p>}

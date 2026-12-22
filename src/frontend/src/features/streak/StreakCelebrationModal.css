@@ -1,11 +1,37 @@
 /* Fullscreen Fire-Ignition Streak Celebration */
 .aj-streak-overlay.aj-streak-fullscreen {
+  --aj-tier-bg-core: #352318;
+  --aj-tier-bg-mid: #1d1410;
+  --aj-tier-bg-edge: #110c0a;
+  --aj-tier-bloom-a: rgba(255, 224, 125, 0.56);
+  --aj-tier-bloom-b: rgba(255, 140, 36, 0.36);
+  --aj-tier-bloom-c: rgba(255, 88, 0, 0.16);
+  --aj-tier-num-top: #fff8d6;
+  --aj-tier-num-mid: #ffd166;
+  --aj-tier-num-bot: #ff7a1a;
+  --aj-tier-glow-a: rgba(255, 209, 102, 0.65);
+  --aj-tier-glow-b: rgba(255, 122, 26, 0.85);
+  --aj-tier-accent: #ff9f1c;
+  --aj-tier-secondary: #ffd166;
+  --aj-tier-btn-top: #ff9f1c;
+  --aj-tier-btn-bot: #e56a12;
+  --aj-tier-btn-lip: #9f4307;
+  --aj-tier-btn-ink: #1f130b;
+  --aj-tier-badge-bg: rgba(255, 159, 28, 0.18);
+  --aj-tier-badge-border: rgba(255, 209, 102, 0.45);
+  --aj-tier-badge-ink: #ffe59e;
+
   position: fixed;
   inset: 0;
   width: 100vw;
   height: 100vh;
   z-index: 1000;
-  background: radial-gradient(circle at 50% 44%, #352318 0%, #1d1410 55%, #110c0a 100%);
+  background: radial-gradient(
+    circle at 50% 44%,
+    var(--aj-tier-bg-core) 0%,
+    var(--aj-tier-bg-mid) 55%,
+    var(--aj-tier-bg-edge) 100%
+  );
   display: flex;
   align-items: center;
   justify-content: center;
@@ -16,13 +42,109 @@
   transition: background 0.6s ease;
 }
 
+.aj-streak-overlay.aj-streak-tier--spark {
+  --aj-tier-bg-core: #35261e;
+  --aj-tier-bg-mid: #1f1713;
+  --aj-tier-bg-edge: #120d0b;
+  --aj-tier-bloom-a: rgba(255, 232, 179, 0.52);
+  --aj-tier-bloom-b: rgba(255, 179, 107, 0.34);
+  --aj-tier-bloom-c: rgba(255, 140, 66, 0.14);
+  --aj-tier-num-top: #fff9eb;
+  --aj-tier-num-mid: #ffe2a8;
+  --aj-tier-num-bot: #ff9f43;
+  --aj-tier-glow-a: rgba(255, 226, 168, 0.6);
+  --aj-tier-glow-b: rgba(255, 179, 107, 0.75);
+  --aj-tier-accent: #ffb36b;
+  --aj-tier-secondary: #ffe2a8;
+  --aj-tier-btn-top: #ffb36b;
+  --aj-tier-btn-bot: #e87e24;
+  --aj-tier-btn-lip: #9c4b0e;
+  --aj-tier-badge-bg: rgba(255, 179, 107, 0.18);
+  --aj-tier-badge-border: rgba(255, 226, 168, 0.45);
+  --aj-tier-badge-ink: #ffedd0;
+}
+
+.aj-streak-overlay.aj-streak-tier--blaze {
+  --aj-tier-bg-core: #3e1914;
+  --aj-tier-bg-mid: #23100e;
+  --aj-tier-bg-edge: #130807;
+  --aj-tier-bloom-a: rgba(255, 209, 102, 0.58);
+  --aj-tier-bloom-b: rgba(255, 84, 0, 0.4);
+  --aj-tier-bloom-c: rgba(217, 4, 41, 0.2);
+  --aj-tier-num-top: #fff3b0;
+  --aj-tier-num-mid: #ffb703;
+  --aj-tier-num-bot: #ff5400;
+  --aj-tier-glow-a: rgba(255, 183, 3, 0.7);
+  --aj-tier-glow-b: rgba(255, 84, 0, 0.9);
+  --aj-tier-accent: #ff5400;
+  --aj-tier-secondary: #ffb703;
+  --aj-tier-btn-top: #ff7b00;
+  --aj-tier-btn-bot: #d90429;
+  --aj-tier-btn-lip: #7f0218;
+  --aj-tier-btn-ink: #fff8ed;
+  --aj-tier-badge-bg: rgba(255, 84, 0, 0.24);
+  --aj-tier-badge-border: rgba(255, 183, 3, 0.5);
+  --aj-tier-badge-ink: #ffe094;
+}
+
+.aj-streak-overlay.aj-streak-tier--supernova {
+  --aj-tier-bg-core: #14223f;
+  --aj-tier-bg-mid: #0e1428;
+  --aj-tier-bg-edge: #070a16;
+  --aj-tier-bloom-a: rgba(186, 230, 253, 0.52);
+  --aj-tier-bloom-b: rgba(56, 189, 248, 0.36);
+  --aj-tier-bloom-c: rgba(168, 85, 247, 0.22);
+  --aj-tier-num-top: #f0f9ff;
+  --aj-tier-num-mid: #38bdf8;
+  --aj-tier-num-bot: #a855f7;
+  --aj-tier-glow-a: rgba(56, 189, 248, 0.72);
+  --aj-tier-glow-b: rgba(168, 85, 247, 0.85);
+  --aj-tier-accent: #38bdf8;
+  --aj-tier-secondary: #a855f7;
+  --aj-tier-btn-top: #38bdf8;
+  --aj-tier-btn-bot: #7c3aed;
+  --aj-tier-btn-lip: #4c1d95;
+  --aj-tier-btn-ink: #f8fafc;
+  --aj-tier-badge-bg: rgba(56, 189, 248, 0.18);
+  --aj-tier-badge-border: rgba(168, 85, 247, 0.5);
+  --aj-tier-badge-ink: #bae6fd;
+}
+
+.aj-streak-overlay.aj-streak-tier--legend {
+  --aj-tier-bg-core: #3b1735;
+  --aj-tier-bg-mid: #220e21;
+  --aj-tier-bg-edge: #110711;
+  --aj-tier-bloom-a: rgba(254, 240, 138, 0.62);
+  --aj-tier-bloom-b: rgba(244, 63, 94, 0.38);
+  --aj-tier-bloom-c: rgba(168, 85, 247, 0.24);
+  --aj-tier-num-top: #ffffff;
+  --aj-tier-num-mid: #fde047;
+  --aj-tier-num-bot: #f43f5e;
+  --aj-tier-glow-a: rgba(253, 224, 71, 0.82);
+  --aj-tier-glow-b: rgba(244, 63, 94, 0.88);
+  --aj-tier-accent: #fde047;
+  --aj-tier-secondary: #f43f5e;
+  --aj-tier-btn-top: #fde047;
+  --aj-tier-btn-bot: #f43f5e;
+  --aj-tier-btn-lip: #9f1239;
+  --aj-tier-btn-ink: #1f0d16;
+  --aj-tier-badge-bg: rgba(244, 63, 94, 0.22);
+  --aj-tier-badge-border: rgba(253, 224, 71, 0.58);
+  --aj-tier-badge-ink: #fef08a;
+}
+
 .aj-streak-bloom {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 1000;
-  background:
-    radial-gradient(circle at 50% 36%, rgba(255, 224, 125, 0.56) 0%, rgba(255, 140, 36, 0.36) 28%, rgba(255, 88, 0, 0.16) 54%, transparent 80%);
+  background: radial-gradient(
+    circle at 50% 36%,
+    var(--aj-tier-bloom-a) 0%,
+    var(--aj-tier-bloom-b) 28%,
+    var(--aj-tier-bloom-c) 54%,
+    transparent 80%
+  );
   opacity: 0;
   transform: scale(0.6);
   transition: opacity 0.65s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
@@ -62,11 +184,31 @@
 
 .aj-streak-num-wrap {
   opacity: 0;
-  margin-top: 0.25rem;
+  margin-top: 0.15rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .aj-streak-num-wrap.is-visible {
   animation: ajNumPop 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aj-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.28rem 0.8rem;
+  margin-bottom: 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--aj-tier-badge-border);
+  background: var(--aj-tier-badge-bg);
+  color: var(--aj-tier-badge-ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
 .aj-streak-number {
@@ -75,16 +217,21 @@
   font-weight: 800;
   line-height: 0.96;
   letter-spacing: -0.04em;
-  background: linear-gradient(180deg, #fff8d6 0%, #ffd166 45%, #ff7a1a 100%);
+  background: linear-gradient(
+    180deg,
+    var(--aj-tier-num-top) 0%,
+    var(--aj-tier-num-mid) 45%,
+    var(--aj-tier-num-bot) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 24px rgba(255, 209, 102, 0.65)) drop-shadow(0 10px 40px rgba(255, 122, 26, 0.85));
+  filter: drop-shadow(0 0 24px var(--aj-tier-glow-a)) drop-shadow(0 10px 40px var(--aj-tier-glow-b));
   font-variant-numeric: tabular-nums;
 }
 
 .aj-streak-label {
-  margin: 0.35rem 0 0;
+  margin: 0.3rem 0 0;
   font-size: 1.35rem;
   font-weight: 700;
   color: #fff4df;
@@ -92,13 +239,21 @@
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
 }
 
+.aj-streak-subline {
+  margin: 0.35rem 0 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: rgba(255, 244, 223, 0.82);
+  letter-spacing: 0.01em;
+}
+
 /* 7-Day Sweeping Pill */
 .aj-week-box {
-  margin-top: 1.75rem;
+  margin-top: 1.55rem;
   width: 100%;
   border-radius: 20px;
-  border: 1px solid rgba(255, 209, 102, 0.24);
-  background: rgba(28, 19, 14, 0.72);
+  border: 1px solid var(--aj-tier-badge-border);
+  background: rgba(22, 16, 14, 0.72);
   backdrop-filter: blur(10px);
   padding: 1.05rem 1.2rem;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.34);
@@ -122,8 +277,8 @@
 .aj-week-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #ffaa33, #ff6b1a);
-  box-shadow: 0 0 14px rgba(255, 138, 31, 0.65);
+  background: linear-gradient(90deg, var(--aj-tier-secondary), var(--aj-tier-accent));
+  box-shadow: 0 0 14px var(--aj-tier-glow-a);
   transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -149,7 +304,7 @@
 }
 
 .aj-day-letter.is-today {
-  color: #ffd166;
+  color: var(--aj-tier-secondary);
 }
 
 .aj-day-circle {
@@ -157,7 +312,7 @@
   height: 36px;
   border-radius: 999px;
   border: 2px solid rgba(255, 244, 223, 0.22);
-  background: rgba(34, 23, 17, 0.9);
+  background: rgba(28, 20, 18, 0.9);
   color: transparent;
   display: flex;
   align-items: center;
@@ -167,9 +322,9 @@
 }
 
 .aj-day-circle.is-past {
-  border-color: #ffaa33;
-  background: #ffaa33;
-  color: #24160d;
+  border-color: var(--aj-tier-accent);
+  background: var(--aj-tier-accent);
+  color: #1f130b;
 }
 
 @keyframes ajTodaySlam {
@@ -179,27 +334,27 @@
 }
 
 .aj-day-circle.is-stamped {
-  border-color: #ffd166;
-  background: linear-gradient(135deg, #ffd166, #ff7a1a);
-  color: #24160d;
-  box-shadow: 0 0 20px rgba(255, 138, 31, 0.72);
+  border-color: var(--aj-tier-secondary);
+  background: linear-gradient(135deg, var(--aj-tier-secondary), var(--aj-tier-accent));
+  color: #1f130b;
+  box-shadow: 0 0 20px var(--aj-tier-glow-a);
   animation: ajTodaySlam 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .aj-streak-btn {
-  margin-top: 1.9rem;
+  margin-top: 1.75rem;
   width: 100%;
   max-width: 320px;
   border: none;
   border-radius: 16px;
-  background: linear-gradient(180deg, #ff9f1c 0%, #e56a12 100%);
-  color: #1f130b;
+  background: linear-gradient(180deg, var(--aj-tier-btn-top) 0%, var(--aj-tier-btn-bot) 100%);
+  color: var(--aj-tier-btn-ink);
   padding: 0.95rem 1.5rem;
   font-size: 0.92rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   cursor: pointer;
-  box-shadow: 0 4px 0 #9f4307, 0 12px 28px rgba(255, 122, 26, 0.35);
+  box-shadow: 0 4px 0 var(--aj-tier-btn-lip), 0 12px 28px var(--aj-tier-glow-a);
   transition: filter 0.15s ease, transform 0.12s ease;
   font-family: inherit;
 }
@@ -210,7 +365,7 @@
 
 .aj-streak-btn:active {
   transform: translateY(2px);
-  box-shadow: 0 2px 0 #9f4307, 0 8px 18px rgba(255, 122, 26, 0.28);
+  box-shadow: 0 2px 0 var(--aj-tier-btn-lip), 0 8px 18px var(--aj-tier-glow-a);
 }
 
 @media (prefers-reduced-motion: reduce) {

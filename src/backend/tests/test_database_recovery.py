@@ -9,6 +9,7 @@ from sqlalchemy.engine import make_url
 
 from scripts.setup_data import setup
 from scripts.verify_database_recovery import canonical_check, manifest, pg_environment, recovery_drill
+from conftest import migrate
 
 
 def test_pg_tools_use_the_same_socket_and_port_as_sqlalchemy():
@@ -79,9 +80,10 @@ def test_real_archive_round_trip(recovery_databases, tmp_path, schema):
     ('reflection_chat_messages', 'ck_reflection_chat_message_role_outcome', 'reflection'),
 ])
 def test_check_ddl_round_trip_matches_but_changed_allowed_value_does_not(
-    migrated_engine, table, constraint, literal,
+    isolated_engine, table, constraint, literal,
 ):
-    with migrated_engine.begin() as connection:
+    migrate(isolated_engine)
+    with isolated_engine.begin() as connection:
         schema = connection.scalar(text('SELECT current_schema()'))
         before = manifest(connection, schema)
         definition = connection.scalar(text('''

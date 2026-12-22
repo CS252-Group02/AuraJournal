@@ -1,5 +1,48 @@
 .home-date { display: block; }
 .home-stats { margin-top: 4px; }
+.home-streak-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+.home-streak-flame {
+  flex-shrink: 0;
+  color: #ff7a1a;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+.home-streak-trigger:hover,
+.home-streak-trigger:focus-visible {
+  color: #c24b08;
+  background-color: rgba(255, 138, 31, 0.12);
+}
+.home-streak-trigger:hover .home-streak-flame,
+.home-streak-trigger:focus-visible .home-streak-flame {
+  transform: scale(1.14) translateY(-1px);
+  filter: drop-shadow(0 0 6px rgba(255, 138, 31, 0.55));
+}
+.home-streak-trigger:focus-visible {
+  outline: 2px solid #ff8a1f;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-streak-trigger,
+  .home-streak-flame {
+    transition: none;
+  }
+}
+html[data-motion="reduced"] .home-streak-trigger,
+html[data-motion="reduced"] .home-streak-flame {
+  transition: none;
+}
 .home-recent { margin-top: 24px; }
 .home-all { margin-top: 10px; }
 .home-all a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--bk-line2); }
