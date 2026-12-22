@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
 import { api, getAuthEpoch } from '../lib/api.js';
@@ -187,9 +187,18 @@ function EntryContent({ id, userId }) {
   const source = useJournalEntry(id);
   const location = useLocation(), back = journalReturn(location.state, userId);
   const lumi = useLumi();
+  useLayoutEffect(() => {
+    const createdId = location.state?.createdEntryId;
+    if (!createdId || createdId !== id) return;
+    const preloadedEvent = location.state?.streakEvent;
+    if (preloadedEvent?.extended_today === true) {
+      lumi?.celebrateStreak?.(preloadedEvent, { key: location.key || createdId });
+    }
+  }, [id, location.key, location.state?.createdEntryId, location.state?.streakEvent, lumi]);
   useEffect(() => {
     const createdId = location.state?.createdEntryId;
     if (!createdId || createdId !== id) return;
+    if (location.state?.streakEvent !== undefined) return;
     const controller = new AbortController();
     api(`/api/recap/streak-event?entry_id=${encodeURIComponent(createdId)}`, { signal: controller.signal })
       .then(event => {
@@ -199,7 +208,7 @@ function EntryContent({ id, userId }) {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [id, location.key, location.state?.createdEntryId, lumi]);
+  }, [id, location.key, location.state?.createdEntryId, location.state?.streakEvent, lumi]);
   const top = <>
     <Link to={back.to} state={back.state} className="aj-back">← {back.label}</Link>
     {source.entry && source.status === 'error' && <p className="aj-error" role="alert">Could not refresh this journal. Your current view and draft are kept. <button className="aj-btn aj-btn-quiet" type="button" onClick={source.reload}>Retry refresh</button></p>}

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { access, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import test from 'node:test';
@@ -77,7 +77,7 @@ test('all 3 lumi_*.webp and 4 recap/*.webp assets exist on disk', async () => {
   }
 });
 
-test('StreakCelebrationModal returns empty string when closed and renders fullscreen fire ignition when open', async () => {
+test('StreakCelebrationModal returns empty string when closed and renders Duolingo-style flame without Lumi when open', async () => {
   const StreakCelebrationModal = await loadComponent(
     '../src/frontend/src/features/streak/StreakCelebrationModal.jsx'
   );
@@ -96,16 +96,55 @@ test('StreakCelebrationModal returns empty string when closed and renders fullsc
       open: true,
       previousStreak: 4,
       currentStreak: 5,
+      weekDays: [true, true, true, true, true, false, false],
+      todayIndex: 4,
       reducedMotion: true,
       onClose: () => {},
     })
   );
   assert.match(openHtml, /aj-streak-overlay aj-streak-fullscreen/);
   assert.match(openHtml, /aj-streak-sparks/);
-  assert.match(openHtml, /aj-fire-aura/);
+  assert.match(openHtml, /data-streak-flame="true"/);
+  assert.match(openHtml, /data-streak-tier="kindle"/);
+  assert.match(openHtml, /aj-week-box/);
+  assert.match(openHtml, /aj-week-grid/);
+  assert.match(openHtml, /aj-week-fill/);
+  assert.match(openHtml, /aj-day-circle[^"]*is-stamped/);
   assert.match(openHtml, /day streak!/);
   assert.match(openHtml, />5</);
   assert.match(openHtml, /CONTINUE/);
+
+  // R1: Zero Lumi SVG/mascot inside the streak celebration modal
+  assert.doesNotMatch(openHtml, /aj-lumi-svg/);
+  assert.doesNotMatch(openHtml, /aj-lumi-tier--/);
+  assert.doesNotMatch(openHtml, /aj-fire-aura/);
+  assert.doesNotMatch(openHtml, /\/lumi\//);
+  assert.doesNotMatch(openHtml, /lumi-mascot/);
+
+  const modalSource = await readFile(
+    new URL('../src/frontend/src/features/streak/StreakCelebrationModal.jsx', import.meta.url),
+    'utf8'
+  );
+  assert.doesNotMatch(modalSource, /StreakLumiMascot/);
+});
+
+test('StreakLumiMascot remains intact for LandingPage and streak JSX files have zero .css imports', async () => {
+  const StreakLumiMascot = await loadComponent(
+    '../src/frontend/src/features/streak/StreakLumiMascot.jsx'
+  );
+  const mascotHtml = renderToStaticMarkup(
+    React.createElement(StreakLumiMascot, { mode: 'svg', phase: 'joy', showBurst: true, tier: 'blaze' })
+  );
+  assert.match(mascotHtml, /aj-lumi-svg/);
+  assert.match(mascotHtml, /aj-lumi-tier--blaze/);
+  assert.match(mascotHtml, /aj-tier-blaze/);
+
+  const streakDir = new URL('../src/frontend/src/features/streak/', import.meta.url);
+  for (const name of await readdir(streakDir)) {
+    if (!name.endsWith('.jsx')) continue;
+    const source = await readFile(new URL(name, streakDir), 'utf8');
+    assert.doesNotMatch(source, /import\s+['"][^'"]+\.css['"]/, `${name} must not import .css directly`);
+  }
 });
 
 test('getStreakTier maps boundaries deterministically across all 5 tiers', async () => {
@@ -146,7 +185,7 @@ test('getStreakTier maps boundaries deterministically across all 5 tiers', async
   }
 });
 
-test('StreakCelebrationModal renders distinct badges, headlines, and SVG choreography across all 5 tiers', async () => {
+test('StreakCelebrationModal renders distinct flame tiers, badges, and headlines across all 5 tiers without Lumi', async () => {
   const StreakCelebrationModal = await loadComponent(
     '../src/frontend/src/features/streak/StreakCelebrationModal.jsx'
   );
@@ -155,14 +194,14 @@ test('StreakCelebrationModal renders distinct badges, headlines, and SVG choreog
   );
 
   const cases = [
-    { streak: 1, tier: STREAK_TIERS[0], svgClass: 'aj-tier-spark' },
-    { streak: 5, tier: STREAK_TIERS[1], svgClass: 'aj-tier-kindle' },
-    { streak: 7, tier: STREAK_TIERS[2], svgClass: 'aj-tier-blaze' },
-    { streak: 14, tier: STREAK_TIERS[3], svgClass: 'aj-tier-supernova' },
-    { streak: 30, tier: STREAK_TIERS[4], svgClass: 'aj-tier-legend' },
+    { streak: 1, tier: STREAK_TIERS[0] },
+    { streak: 5, tier: STREAK_TIERS[1] },
+    { streak: 7, tier: STREAK_TIERS[2] },
+    { streak: 14, tier: STREAK_TIERS[3] },
+    { streak: 30, tier: STREAK_TIERS[4] },
   ];
 
-  for (const { streak, tier, svgClass } of cases) {
+  for (const { streak, tier } of cases) {
     const html = renderToStaticMarkup(
       React.createElement(StreakCelebrationModal, {
         open: true,
@@ -175,11 +214,163 @@ test('StreakCelebrationModal renders distinct badges, headlines, and SVG choreog
 
     assert.match(html, new RegExp(`data-streak-tier="${tier.id}"`));
     assert.match(html, new RegExp(`aj-streak-tier--${tier.id}`));
-    assert.match(html, new RegExp(`aj-lumi-tier--${tier.id}`));
-    assert.match(html, /aj-fire-aura/);
-    assert.match(html, new RegExp(svgClass));
+    assert.match(html, /data-streak-flame="true"/);
+    assert.doesNotMatch(html, /aj-lumi-svg/);
+    assert.doesNotMatch(html, /aj-lumi-tier--/);
     assert.match(html, new RegExp(`aj-streak-badge[^>]*>${tier.badge}<`));
     assert.match(html, new RegExp(`aj-streak-subline[^>]*>${tier.headline}<`));
+  }
+});
+
+test('streakSound plays synchronized cues and handles missing/suspended AudioContext and blocked audio safely', async () => {
+  const { playStreakSound } = await loadModule(
+    '../src/frontend/src/features/streak/streakSound.js'
+  );
+  const { getStreakTier } = await loadModule(
+    '../src/frontend/src/features/streak/streakTiers.js'
+  );
+
+  const tier = getStreakTier(7);
+  const unhandled = [];
+  const onUnhandled = (reason) => unhandled.push(reason);
+  process.on('unhandledRejection', onUnhandled);
+
+  try {
+    // Missing AudioContext
+    const noopHandle = playStreakSound({ tier, soundEnabled: true });
+    noopHandle?.stop?.();
+
+    // Disabled sound does not construct AudioContext
+    let constructed = 0;
+    class UnusedAudioContext {
+      constructor() {
+        constructed += 1;
+      }
+    }
+    const disabledHandle = playStreakSound({
+      tier,
+      soundEnabled: false,
+      AudioContextCtor: UnusedAudioContext,
+    });
+    disabledHandle?.stop?.();
+    assert.equal(constructed, 0);
+
+    // Suspended AudioContext with rejected resume() + multi-stage synthesis
+    const makeFakeCtx = ({ suspended = false, rejectResume = false } = {}) => {
+      const state = {
+        resumed: 0,
+        closed: 0,
+        oscillators: [],
+        gains: [],
+        sources: [],
+      };
+      class FakeAudioCtx {
+        constructor() {
+          this.state = suspended ? 'suspended' : 'running';
+          this.currentTime = 0.5;
+          this.sampleRate = 44100;
+          this.destination = {};
+        }
+        resume() {
+          state.resumed += 1;
+          if (rejectResume) return Promise.reject(new Error('Autoplay blocked'));
+          this.state = 'running';
+          return Promise.resolve();
+        }
+        close() {
+          state.closed += 1;
+          this.state = 'closed';
+          return Promise.resolve();
+        }
+        createOscillator() {
+          const osc = {
+            type: 'sine',
+            frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+            connect() {},
+            start(t) { osc.startedAt = t; },
+            stop(t) { osc.stoppedAt = t; },
+            disconnect() {},
+          };
+          state.oscillators.push(osc);
+          return osc;
+        }
+        createGain() {
+          const gain = {
+            gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+            connect() {},
+            disconnect() {},
+          };
+          state.gains.push(gain);
+          return gain;
+        }
+        createBiquadFilter() {
+          return {
+            type: 'bandpass',
+            frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+            Q: { value: 1 },
+            connect() {},
+            disconnect() {},
+          };
+        }
+        createBuffer(_ch, length) {
+          const data = new Float32Array(length);
+          return { getChannelData: () => data };
+        }
+        createBufferSource() {
+          const src = { buffer: null, connect() {}, start() {}, stop() {}, disconnect() {} };
+          state.sources.push(src);
+          return src;
+        }
+      }
+      return { FakeAudioCtx, state };
+    };
+
+    const blocked = makeFakeCtx({ suspended: true, rejectResume: true });
+    const blockedHandle = playStreakSound({
+      tier,
+      soundEnabled: true,
+      AudioContextCtor: blocked.FakeAudioCtx,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    blockedHandle?.stop?.();
+    assert.equal(blocked.state.resumed, 1);
+
+    const running = makeFakeCtx({ suspended: false });
+    const runningHandle = playStreakSound({
+      tier,
+      soundEnabled: true,
+      AudioContextCtor: running.FakeAudioCtx,
+    });
+    assert.ok(
+      running.state.oscillators.length >= 4,
+      `Expected multi-stage streak audio cues (>=4 oscillators), got ${running.state.oscillators.length}`
+    );
+    runningHandle?.stop?.();
+
+    // Blocked HTMLAudioElement.play() falls back cleanly without unhandled rejection
+    const origAudio = globalThis.Audio;
+    globalThis.Audio = class FakeAudio {
+      play() {
+        return Promise.reject(new DOMException('play() blocked', 'NotAllowedError'));
+      }
+    };
+    try {
+      const urlHandle = playStreakSound({
+        tier,
+        soundEnabled: true,
+        soundUrl: '/sounds/streak.mp3',
+        AudioContextCtor: running.FakeAudioCtx,
+      });
+      await new Promise((r) => setTimeout(r, 20));
+      urlHandle?.stop?.();
+    } finally {
+      if (origAudio === undefined) delete globalThis.Audio;
+      else globalThis.Audio = origAudio;
+    }
+
+    assert.equal(unhandled.length, 0, `Unexpected unhandled rejections: ${unhandled}`);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
   }
 });
 

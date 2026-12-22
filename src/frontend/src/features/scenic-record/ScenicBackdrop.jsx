@@ -1,83 +1,151 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { DEFAULT_SCENIC_THEME_ID, getScenicTheme } from './scenicThemes.js';
 
-function LumiLeafCap({ prefix, transform = '' }) {
+const DESKTOP_VIEWBOX = '0 0 1600 900';
+const MOBILE_VIEWBOX_BY_THEME = {
+  fishing: '770 110 560 980',
+  'rainy-forest': '900 100 580 1000',
+  campfire: '790 110 560 980',
+};
+
+function LumiLeafCap({ prefix, transform = '', isRecording = false }) {
   return (
-    <g className="scenic-lumi-cap" transform={transform}>
-      <path
-        d="M-1 -44 C-7 -58 -19 -64 -27 -59 C-23 -48 -12 -43 -1 -44 Z"
-        fill={`url(#${prefix}-cap-light)`}
-        stroke="#3f5d49"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M-21 -56 Q-11 -51 -2 -45"
-        fill="none"
-        stroke="#3f5d49"
-        strokeWidth="1.4"
-        opacity="0.55"
-        strokeLinecap="round"
-      />
-      <path
-        d="M-1 -44 C1 -52 4 -58 8 -60 C11 -57 9 -50 4 -44 Z"
-        fill={`url(#${prefix}-cap-dark)`}
-        stroke="#3f5d49"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M-54 -4 Q0 8 54 -4 L47 -12 L-47 -12 Z"
-        fill="#446850"
-        stroke="#3f5d49"
-        strokeWidth="2.1"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M0 -44 C-26 -38 -45 -24 -56 -5 C-43 -3 -32 -6 -23 -12 Z"
-        fill={`url(#${prefix}-cap-dark)`}
-        stroke="#3f5d49"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M0 -44 C26 -38 45 -24 56 -5 C43 -3 32 -6 23 -12 Z"
-        fill={`url(#${prefix}-cap-dark)`}
-        stroke="#3f5d49"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M0 -44 C-18 -33 -33 -18 -38 -4 C-25 -3 -14 -7 -6 -12 Z"
-        fill={`url(#${prefix}-cap-mid)`}
-        stroke="#3f5d49"
-        strokeWidth="2.3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M0 -44 C18 -33 33 -18 38 -4 C25 -3 14 -7 6 -12 Z"
-        fill={`url(#${prefix}-cap-mid)`}
-        stroke="#3f5d49"
-        strokeWidth="2.3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M0 -44 C-11 -30 -19 -17 -20 -6 L0 2 L20 -6 C19 -17 11 -30 0 -44 Z"
-        fill={`url(#${prefix}-cap-light)`}
-        stroke="#3f5d49"
-        strokeWidth="2.3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M0 -42 L0 0 M0 -28 L-10 -19 M0 -28 L10 -19 M0 -16 L-12 -8 M0 -16 L12 -8"
-        fill="none"
-        stroke="#3f5d49"
-        strokeWidth="1.25"
-        opacity="0.48"
-        strokeLinecap="round"
-      />
+    <g transform={transform}>
+      <g className={`scenic-lumi-cap${isRecording ? ' scenic-lumi-cap--attentive' : ''}`}>
+        <path
+          d="M-1 -44 C-7 -58 -19 -64 -27 -59 C-23 -48 -12 -43 -1 -44 Z"
+          fill={`url(#${prefix}-cap-light)`}
+          stroke="#3f5d49"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M-21 -56 Q-11 -51 -2 -45"
+          fill="none"
+          stroke="#3f5d49"
+          strokeWidth="1.4"
+          opacity="0.55"
+          strokeLinecap="round"
+        />
+        <path
+          d="M-1 -44 C1 -52 4 -58 8 -60 C11 -57 9 -50 4 -44 Z"
+          fill={`url(#${prefix}-cap-dark)`}
+          stroke="#3f5d49"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M-54 -4 Q0 8 54 -4 L47 -12 L-47 -12 Z"
+          fill="#446850"
+          stroke="#3f5d49"
+          strokeWidth="2.1"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M0 -44 C-26 -38 -45 -24 -56 -5 C-43 -3 -32 -6 -23 -12 Z"
+          fill={`url(#${prefix}-cap-dark)`}
+          stroke="#3f5d49"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M0 -44 C26 -38 45 -24 56 -5 C43 -3 32 -6 23 -12 Z"
+          fill={`url(#${prefix}-cap-dark)`}
+          stroke="#3f5d49"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M0 -44 C-18 -33 -33 -18 -38 -4 C-25 -3 -14 -7 -6 -12 Z"
+          fill={`url(#${prefix}-cap-mid)`}
+          stroke="#3f5d49"
+          strokeWidth="2.3"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M0 -44 C18 -33 33 -18 38 -4 C25 -3 14 -7 6 -12 Z"
+          fill={`url(#${prefix}-cap-mid)`}
+          stroke="#3f5d49"
+          strokeWidth="2.3"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M0 -44 C-11 -30 -19 -17 -20 -6 L0 2 L20 -6 C19 -17 11 -30 0 -44 Z"
+          fill={`url(#${prefix}-cap-light)`}
+          stroke="#3f5d49"
+          strokeWidth="2.3"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M0 -42 L0 0 M0 -28 L-10 -19 M0 -28 L10 -19 M0 -16 L-12 -8 M0 -16 L12 -8"
+          fill="none"
+          stroke="#3f5d49"
+          strokeWidth="1.25"
+          opacity="0.48"
+          strokeLinecap="round"
+        />
+      </g>
+    </g>
+  );
+}
+
+function LumiFace({ prefix, isRecording = false, offsetX = 0 }) {
+  return (
+    <g transform={offsetX ? `translate(${offsetX} 0)` : undefined}>
+      <ellipse cx="-24" cy="3" rx={isRecording ? 11.2 : 10} ry={isRecording ? 7.2 : 6.5} fill={`url(#${prefix}-cheek)`} />
+      <ellipse cx="22" cy="3" rx={isRecording ? 11.2 : 10} ry={isRecording ? 7.2 : 6.5} fill={`url(#${prefix}-cheek)`} />
+      {isRecording ? (
+        <g data-scenic-part="lumi-listening-face" className="scenic-lumi-listening-face">
+          {/* Attentive raised brows */}
+          <path d="M-21 -12 Q-14 -16 -8 -12" fill="none" stroke="#534031" strokeWidth="2.1" strokeLinecap="round" />
+          <path d="M7 -12 Q14 -16 20 -12" fill="none" stroke="#534031" strokeWidth="2.1" strokeLinecap="round" />
+          {/* Bright wide listening eyes with catchlights */}
+          <g className="scenic-lumi-eyes scenic-lumi-eyes--listening">
+            <circle cx="-14" cy="-3" r="4.8" fill="#4c3a2c" />
+            <circle cx="14" cy="-3" r="4.8" fill="#4c3a2c" />
+            <circle cx="-15.4" cy="-4.6" r="1.6" fill="#fffdf8" />
+            <circle cx="12.6" cy="-4.6" r="1.6" fill="#fffdf8" />
+            <circle cx="-12.5" cy="-1.5" r="0.8" fill="#fffdf8" opacity="0.85" />
+            <circle cx="15.5" cy="-1.5" r="0.8" fill="#fffdf8" opacity="0.85" />
+          </g>
+          {/* Happy attentive smile */}
+          <path d="M-6 7 Q0 13 6 7" fill="none" stroke="#534031" strokeWidth="2.5" strokeLinecap="round" />
+        </g>
+      ) : (
+        <g data-scenic-part="lumi-idle-face" className="scenic-lumi-idle-face">
+          {/* Cozy blinking idle eyes */}
+          <g className="scenic-lumi-eyes scenic-lumi-eyes--idle">
+            <circle cx="-14" cy="-3" r="3.6" fill="#4c3a2c" />
+            <circle cx="14" cy="-3" r="3.6" fill="#4c3a2c" />
+            <circle cx="-15.2" cy="-4.2" r="1.15" fill="#fffdf8" />
+            <circle cx="12.8" cy="-4.2" r="1.15" fill="#fffdf8" />
+          </g>
+          <path d="M-5.5 6 Q0 10.5 5.5 6" fill="none" stroke="#534031" strokeWidth="2.3" strokeLinecap="round" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+function LumiListeningWaves() {
+  return (
+    <g data-scenic-part="listening-waves" className="scenic-listening-waves" fill="none" strokeLinecap="round">
+      <path className="scenic-wave scenic-wave--1" d="M-62 -28 C-74 -12 -74 12 -62 28" stroke="#fff3c4" strokeWidth="2.6" />
+      <path className="scenic-wave scenic-wave--2" d="M-76 -40 C-92 -18 -92 18 -76 40" stroke="#ffe18c" strokeWidth="2.2" />
+      <path className="scenic-wave scenic-wave--1" d="M62 -28 C74 -12 74 12 62 28" stroke="#fff3c4" strokeWidth="2.6" />
+      <path className="scenic-wave scenic-wave--2" d="M76 -40 C92 -18 92 18 76 40" stroke="#ffe18c" strokeWidth="2.2" />
+    </g>
+  );
+}
+
+function LumiIdleSparkles() {
+  return (
+    <g data-scenic-part="idle-sparkles" className="scenic-idle-sparkles">
+      <path className="scenic-idle-sparkle scenic-idle-sparkle--1" d="M-58 -58 Q-58 -51 -51 -51 Q-58 -51 -58 -44 Q-58 -51 -65 -51 Q-58 -51 -58 -58 Z" fill="#fff3bd" />
+      <circle className="scenic-idle-sparkle scenic-idle-sparkle--2" cx="56" cy="-54" r="2.8" fill="#ffe694" />
+      <text className="scenic-idle-sparkle scenic-idle-sparkle--3" x="48" y="-20" fontSize="16" fontFamily="Georgia, serif" fill="#fff3bd">♪</text>
     </g>
   );
 }
@@ -460,50 +528,58 @@ function FishingScene({ isRecording }) {
       </g>
 
       {/* Lumi sitting happily on the wooden plank pier beside you */}
-      <g data-scenic-part="lumi" className="scenic-lumi scenic-lumi--fishing" transform="translate(1058 538)">
+      <g
+        data-scenic-part="lumi"
+        data-lumi-mode={isRecording ? 'recording' : 'idle'}
+        className={`scenic-lumi scenic-lumi--fishing ${isRecording ? 'is-recording' : 'is-idle'}`}
+        transform="translate(1058 538)"
+      >
+        {isRecording ? <LumiListeningWaves /> : <LumiIdleSparkles />}
         <g className="scenic-lumi-rig">
-        {/* Soft seat shadow on planks */}
-        <ellipse cx="0" cy="56" rx="50" ry="11" fill="#4f331c" opacity="0.34" />
+          {/* Soft seat shadow on planks */}
+          <ellipse cx="0" cy="56" rx="50" ry="11" fill="#4f331c" opacity="0.34" />
 
-        {/* Dangling little mochi feet over the pier edge */}
-        <ellipse cx="-24" cy="54" rx="13" ry="10" transform="rotate(-18 -24 54)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
-        <ellipse cx="14" cy="56" rx="13" ry="10" transform="rotate(14 14 56)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
+          {/* Dangling little mochi feet over the pier edge */}
+          <g className="scenic-lumi-feet">
+            <g className="scenic-lumi-foot scenic-lumi-foot--left">
+              <ellipse cx="-24" cy="54" rx="13" ry="10" transform="rotate(-18 -24 54)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
+            </g>
+            <g className="scenic-lumi-foot scenic-lumi-foot--right">
+              <ellipse cx="14" cy="56" rx="13" ry="10" transform="rotate(14 14 56)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
+            </g>
+          </g>
 
-        {/* Chubby cream-mochi body */}
-        <path
-          d="M-36 -10 C-39 -34 -24 -46 0 -46 C24 -46 39 -34 36 -10 C47 6 50 30 42 46 C34 58 17 61 0 61 C-17 61 -34 58 -42 46 C-50 30 -47 6 -36 -10 Z"
-          fill={`url(#${prefix}-mochi)`}
-          stroke="#765c47"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        <path d="M-34 36 C-24 52 24 52 34 36" fill="none" stroke="#e2ceb0" strokeWidth="4.5" strokeLinecap="round" opacity="0.45" />
+          {/* Chubby cream-mochi body */}
+          <path
+            d="M-36 -10 C-39 -34 -24 -46 0 -46 C24 -46 39 -34 36 -10 C47 6 50 30 42 46 C34 58 17 61 0 61 C-17 61 -34 58 -42 46 C-50 30 -47 6 -36 -10 Z"
+            fill={`url(#${prefix}-mochi)`}
+            stroke="#765c47"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path d="M-34 36 C-24 52 24 52 34 36" fill="none" stroke="#e2ceb0" strokeWidth="4.5" strokeLinecap="round" opacity="0.45" />
 
-        {/* Rosy cheeks & gentle content face looking slightly left toward the bobber */}
-        <ellipse cx="-25" cy="4" rx="10" ry="6.5" fill={`url(#${prefix}-cheek)`} />
-        <ellipse cx="19" cy="4" rx="10" ry="6.5" fill={`url(#${prefix}-cheek)`} />
-        <path d="M-21 -1 Q-15 -7 -9 -1" fill="none" stroke="#534031" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="M5 -1 Q11 -7 17 -1" fill="none" stroke="#534031" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="M-7 7 Q-2 12 3 7" fill="none" stroke="#534031" strokeWidth="2.4" strokeLinecap="round" />
+          {/* Face: blinking idle vs attentive listening */}
+          <LumiFace prefix={prefix} isRecording={isRecording} offsetX={-2} />
 
-        {/* Cozy paws cradling the bamboo rod handle */}
-        <path
-          d="M-38 14 C-48 16 -52 6 -42 -2 C-34 -8 -24 -2 -26 8"
-          fill={`url(#${prefix}-mochi)`}
-          stroke="#765c47"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-        <path
-          d="M-14 22 C-24 22 -34 14 -36 4 C-38 -4 -26 -8 -18 0"
-          fill={`url(#${prefix}-mochi)`}
-          stroke="#765c47"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
+          {/* Cozy paws cradling the bamboo rod handle */}
+          <path
+            d="M-38 14 C-48 16 -52 6 -42 -2 C-34 -8 -24 -2 -26 8"
+            fill={`url(#${prefix}-mochi)`}
+            stroke="#765c47"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M-14 22 C-24 22 -34 14 -36 4 C-38 -4 -26 -8 -18 0"
+            fill={`url(#${prefix}-mochi)`}
+            stroke="#765c47"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
 
-        {/* Sage leaf cap */}
-        <LumiLeafCap prefix={prefix} transform="translate(0 -32) rotate(-2)" />
+          {/* Sage leaf cap */}
+          <LumiLeafCap prefix={prefix} transform="translate(0 -32) rotate(-2)" isRecording={isRecording} />
         </g>
       </g>
 
@@ -653,62 +729,73 @@ function RainyForestScene({ isRecording }) {
       </g>
 
       {/* Lumi seated on porch under a giant green leaf umbrella with steaming tea */}
-      <g data-scenic-part="lumi" className="scenic-lumi scenic-lumi--rainy" transform="translate(1208 574)">
+      <g
+        data-scenic-part="lumi"
+        data-lumi-mode={isRecording ? 'recording' : 'idle'}
+        className={`scenic-lumi scenic-lumi--rainy ${isRecording ? 'is-recording' : 'is-idle'}`}
+        transform="translate(1208 574)"
+      >
+        {isRecording ? <LumiListeningWaves /> : <LumiIdleSparkles />}
         <g className="scenic-lumi-rig">
-        <ellipse cx="0" cy="60" rx="54" ry="12" fill="#2a1a10" opacity="0.38" />
+          <ellipse cx="0" cy="60" rx="54" ry="12" fill="#2a1a10" opacity="0.38" />
 
-        {/* Giant green leaf umbrella held overhead */}
-        <g data-scenic-part="leaf-umbrella" className="scenic-leaf-umbrella">
-          <path d="M36 22 Q54 -36 32 -118" fill="none" stroke="#476e4e" strokeWidth="6" strokeLinecap="round" />
+          {/* Giant green leaf umbrella held overhead */}
+          <g data-scenic-part="leaf-umbrella" className="scenic-leaf-umbrella">
+            <path d="M36 22 Q54 -36 32 -118" fill="none" stroke="#476e4e" strokeWidth="6" strokeLinecap="round" />
+            <path
+              d="M-92 -82 C-74 -144 4 -168 78 -134 C112 -118 122 -86 108 -72 C74 -84 36 -86 0 -80 C-36 -74 -66 -66 -92 -82 Z"
+              fill={`url(#${prefix}-leaf-umbrella)`}
+              stroke="#2a4e36"
+              strokeWidth="3"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M28 -144 Q16 -112 8 -82 M28 -144 Q-16 -120 -52 -82 M28 -144 Q64 -116 86 -78"
+              fill="none"
+              stroke="#98c99f"
+              strokeWidth="2"
+              opacity="0.55"
+              strokeLinecap="round"
+            />
+          </g>
+
+          {/* Cozy seated mochi body */}
+          <ellipse cx="-24" cy="52" rx="14" ry="10" transform="rotate(-14 -24 52)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
+          <ellipse cx="24" cy="52" rx="14" ry="10" transform="rotate(14 24 52)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
           <path
-            d="M-92 -82 C-74 -144 4 -168 78 -134 C112 -118 122 -86 108 -72 C74 -84 36 -86 0 -80 C-36 -74 -66 -66 -92 -82 Z"
-            fill={`url(#${prefix}-leaf-umbrella)`}
-            stroke="#2a4e36"
+            d="M-38 -12 C-41 -36 -25 -48 0 -48 C25 -48 41 -36 38 -12 C49 5 52 30 43 47 C35 60 18 63 0 63 C-18 63 -35 60 -43 47 C-52 30 -49 5 -38 -12 Z"
+            fill={`url(#${prefix}-mochi)`}
+            stroke="#765c47"
             strokeWidth="3"
-            strokeLinejoin="round"
           />
-          <path
-            d="M28 -144 Q16 -112 8 -82 M28 -144 Q-16 -120 -52 -82 M28 -144 Q64 -116 86 -78"
-            fill="none"
-            stroke="#98c99f"
-            strokeWidth="2"
-            opacity="0.55"
-            strokeLinecap="round"
-          />
+
+          {/* Face: cozy tea blink in idle vs attentive listening while recording */}
+          <LumiFace prefix={prefix} isRecording={isRecording} />
+
+          {/* Steaming cup of warm tea */}
+          <g data-scenic-part="tea-cup" transform="translate(0 28)">
+            <g className="scenic-tea-cup-motion">
+              <path className="scenic-steam scenic-steam--1" d="M-6 -10 Q-12 -20 -5 -30" fill="none" stroke="#f7f1e3" strokeWidth="2.3" strokeLinecap="round" opacity="0.72" />
+              <path className="scenic-steam scenic-steam--2" d="M6 -12 Q12 -22 5 -32" fill="none" stroke="#f7f1e3" strokeWidth="2.3" strokeLinecap="round" opacity="0.65" />
+              <path d="M16 4 C24 4 24 16 15 16" fill="none" stroke="#537461" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M-16 0 L16 0 L13 20 C12 24 6 27 0 27 C-6 27 -12 24 -13 20 Z" fill="#7ba388" stroke="#42614d" strokeWidth="2.4" strokeLinejoin="round" />
+              <ellipse cx="0" cy="0" rx="16" ry="4" fill="#d9a86c" stroke="#42614d" strokeWidth="2" />
+            </g>
+          </g>
+
+          {/* Paws warming around the mug */}
+          <path d="M-32 24 C-24 34 -16 38 -10 34 C-7 31 -12 24 -20 20" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M32 24 C24 34 16 38 10 34 C7 31 12 24 20 20" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.6" strokeLinecap="round" />
+
+          <LumiLeafCap prefix={prefix} transform="translate(0 -34) rotate(-1)" isRecording={isRecording} />
         </g>
+      </g>
 
-        {/* Cozy seated mochi body */}
-        <ellipse cx="-24" cy="52" rx="14" ry="10" transform="rotate(-14 -24 52)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
-        <ellipse cx="24" cy="52" rx="14" ry="10" transform="rotate(14 24 52)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
-        <path
-          d="M-38 -12 C-41 -36 -25 -48 0 -48 C25 -48 41 -36 38 -12 C49 5 52 30 43 47 C35 60 18 63 0 63 C-18 63 -35 60 -43 47 C-52 30 -49 5 -38 -12 Z"
-          fill={`url(#${prefix}-mochi)`}
-          stroke="#765c47"
-          strokeWidth="3"
-        />
-
-        {/* Peaceful closed-eye tea smile */}
-        <ellipse cx="-24" cy="2" rx="10" ry="6.5" fill={`url(#${prefix}-cheek)`} />
-        <ellipse cx="24" cy="2" rx="10" ry="6.5" fill={`url(#${prefix}-cheek)`} />
-        <path d="M-21 -3 Q-14 -9 -7 -3" fill="none" stroke="#534031" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="M7 -3 Q14 -9 21 -3" fill="none" stroke="#534031" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="M-6 5 Q0 10 6 5" fill="none" stroke="#534031" strokeWidth="2.4" strokeLinecap="round" />
-
-        {/* Steaming cup of warm tea */}
-        <g data-scenic-part="tea-cup" transform="translate(0 28)">
-          <path className="scenic-steam scenic-steam--1" d="M-6 -10 Q-12 -20 -5 -30" fill="none" stroke="#f7f1e3" strokeWidth="2.3" strokeLinecap="round" opacity="0.72" />
-          <path className="scenic-steam scenic-steam--2" d="M6 -12 Q12 -22 5 -32" fill="none" stroke="#f7f1e3" strokeWidth="2.3" strokeLinecap="round" opacity="0.65" />
-          <path d="M16 4 C24 4 24 16 15 16" fill="none" stroke="#537461" strokeWidth="2.8" strokeLinecap="round" />
-          <path d="M-16 0 L16 0 L13 20 C12 24 6 27 0 27 C-6 27 -12 24 -13 20 Z" fill="#7ba388" stroke="#42614d" strokeWidth="2.4" strokeLinejoin="round" />
-          <ellipse cx="0" cy="0" rx="16" ry="4" fill="#d9a86c" stroke="#42614d" strokeWidth="2" />
-        </g>
-
-        {/* Paws warming around the mug */}
-        <path d="M-32 24 C-24 34 -16 38 -10 34 C-7 31 -12 24 -20 20" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.6" strokeLinecap="round" />
-        <path d="M32 24 C24 34 16 38 10 34 C7 31 12 24 20 20" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.6" strokeLinecap="round" />
-
-        <LumiLeafCap prefix={prefix} transform="translate(0 -34) rotate(-1)" />
-        </g>
+      {/* Soft fireflies peeking under the porch eaves while recording */}
+      <g data-scenic-part="fireflies" className={`scenic-fireflies${isRecording ? ' is-recording' : ''}`}>
+        <circle className="scenic-firefly scenic-firefly--1" cx="1010" cy="430" r="3.6" fill="#fff0a6" />
+        <circle className="scenic-firefly scenic-firefly--2" cx="1140" cy="390" r="3.2" fill="#ffe585" />
+        <circle className="scenic-firefly scenic-firefly--3" cx="1330" cy="445" r="3.8" fill="#fff3b5" />
       </g>
     </>
   );
@@ -848,29 +935,34 @@ function CampfireScene({ isRecording }) {
       </g>
 
       {/* Lumi sitting on the mossy log holding its warm lantern */}
-      <g data-scenic-part="lumi" className="scenic-lumi scenic-lumi--campfire" transform="translate(1156 544)">
+      <g
+        data-scenic-part="lumi"
+        data-lumi-mode={isRecording ? 'recording' : 'idle'}
+        className={`scenic-lumi scenic-lumi--campfire ${isRecording ? 'is-recording' : 'is-idle'}`}
+        transform="translate(1156 544)"
+      >
+        {isRecording ? <LumiListeningWaves /> : <LumiIdleSparkles />}
         <g className="scenic-lumi-rig">
-        <ellipse cx="-20" cy="52" rx="13" ry="10" transform="rotate(-14 -20 52)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
-        <ellipse cx="20" cy="52" rx="13" ry="10" transform="rotate(14 20 52)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
+          <ellipse cx="-20" cy="52" rx="13" ry="10" transform="rotate(-14 -20 52)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
+          <ellipse cx="20" cy="52" rx="13" ry="10" transform="rotate(14 20 52)" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" />
 
-        <path
-          d="M-36 -12 C-39 -36 -24 -48 0 -48 C24 -48 39 -36 36 -12 C47 5 50 30 42 47 C34 59 17 62 0 62 C-17 62 -34 59 -42 47 C-50 30 -47 5 -36 -12 Z"
-          fill={`url(#${prefix}-mochi)`}
-          stroke="#765c47"
-          strokeWidth="3"
-        />
-        <ellipse cx="-24" cy="2" rx="10" ry="6.5" fill={`url(#${prefix}-cheek)`} />
-        <ellipse cx="22" cy="2" rx="10" ry="6.5" fill={`url(#${prefix}-cheek)`} />
-        <path d="M-21 -3 Q-14 -9 -7 -3" fill="none" stroke="#534031" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="M7 -3 Q14 -9 21 -3" fill="none" stroke="#534031" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="M-6 6 Q0 11 6 6" fill="none" stroke="#534031" strokeWidth="2.4" strokeLinecap="round" />
+          <path
+            d="M-36 -12 C-39 -36 -24 -48 0 -48 C24 -48 39 -36 36 -12 C47 5 50 30 42 47 C34 59 17 62 0 62 C-17 62 -34 59 -42 47 C-50 30 -47 5 -36 -12 Z"
+            fill={`url(#${prefix}-mochi)`}
+            stroke="#765c47"
+            strokeWidth="3"
+          />
 
-        {/* Paw holding warm lantern stick */}
-        <path d="M-38 14 C-50 18 -56 8 -46 0 C-38 -6 -28 0 -30 10" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="M-46 10 L-62 -24 C-64 -30 -72 -32 -80 -32" fill="none" stroke="#805a3c" strokeWidth="4.4" strokeLinecap="round" />
-        <LumiLantern prefix={prefix} x={-80} y={-20} scale={0.78} isRecording={isRecording} />
+          <LumiFace prefix={prefix} isRecording={isRecording} />
 
-        <LumiLeafCap prefix={prefix} transform="translate(0 -34) rotate(2)" />
+          {/* Paw holding warm lantern stick */}
+          <g className="scenic-campfire-lantern-rig">
+            <path d="M-38 14 C-50 18 -56 8 -46 0 C-38 -6 -28 0 -30 10" fill={`url(#${prefix}-mochi)`} stroke="#765c47" strokeWidth="2.8" strokeLinecap="round" />
+            <path d="M-46 10 L-62 -24 C-64 -30 -72 -32 -80 -32" fill="none" stroke="#805a3c" strokeWidth="4.4" strokeLinecap="round" />
+            <LumiLantern prefix={prefix} x={-80} y={-20} scale={0.78} isRecording={isRecording} />
+          </g>
+
+          <LumiLeafCap prefix={prefix} transform="translate(0 -34) rotate(2)" isRecording={isRecording} />
         </g>
       </g>
 
@@ -891,6 +983,31 @@ export function ScenicBackdrop({
   reducedMotion = false,
 }) {
   const theme = getScenicTheme(themeId);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mediaQuery = window.matchMedia('(max-width: 900px)');
+    const syncViewport = () => setIsMobileViewport(Boolean(mediaQuery.matches));
+    syncViewport();
+
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', syncViewport);
+      return () => mediaQuery.removeEventListener('change', syncViewport);
+    }
+    if (typeof mediaQuery.addListener === 'function') {
+      mediaQuery.addListener(syncViewport);
+      return () => mediaQuery.removeListener(syncViewport);
+    }
+    return undefined;
+  }, []);
+
+  const viewBox = isMobileViewport
+    ? (MOBILE_VIEWBOX_BY_THEME[theme.id] || DESKTOP_VIEWBOX)
+    : DESKTOP_VIEWBOX;
+
   const className = [
     'scenic-backdrop',
     `scenic-backdrop--${theme.id}`,
@@ -903,7 +1020,7 @@ export function ScenicBackdrop({
   return (
     <svg
       className={className}
-      viewBox="0 0 1600 900"
+      viewBox={viewBox}
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
       focusable="false"

@@ -83,11 +83,13 @@ test('LandingPage renders 4 app tabs, Scenic Voice Studio pills, streak tiers, k
   assert.match(html, /Lake &amp; breeze/);
   assert.match(html, /Simulate voice/);
 
-  // Streak tier showcase buttons & inline SVG Lumi
+  // Streak tier showcase buttons & animated celebration preview
   for (const tierLabel of ['Day 1 · Spark', 'Day 7 · Blaze', 'Day 14 · Blue Flame', 'Day 30\\+ · Legend']) {
     assert.match(html, new RegExp(`aj-tier-btn[^>]*>${tierLabel}</button>`));
   }
-  assert.match(html, /aj-lumi-svg/);
+  assert.match(html, /aj-flame-svg/);
+  assert.match(html, /class="aj-streak-number">14<\/p>/);
+  assert.match(html, /aj-week-box/);
 
   // Keepsake images strictly use /landing/*.webp
   const imgSrcs = [...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]);

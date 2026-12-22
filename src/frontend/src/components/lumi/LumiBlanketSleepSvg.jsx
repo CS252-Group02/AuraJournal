@@ -76,7 +76,7 @@ export function LumiBlanketSleepSvg({
           strokeWidth="4.2"
           strokeLinecap="round"
         />
-        <circle cx="215" cy="168" r="24" fill="url(#lumi-blanket-ember)" />
+        <circle className="lumi-blanket-ember" cx="215" cy="168" r="24" fill="url(#lumi-blanket-ember)" />
         <line x1="215" y1="143" x2="215" y2="152" stroke="#7a624d" strokeWidth="2" strokeLinecap="round" />
         <rect x="207" y="151" width="16" height="4.2" rx="2" fill="#8a6244" />
         <path
@@ -95,6 +95,7 @@ export function LumiBlanketSleepSvg({
         />
         <rect x="208" y="181" width="14" height="3.8" rx="1.8" fill="#8a6244" />
         <path
+          className="lumi-blanket-ember-flame"
           d="M215 162 C215 162 219.5 167 219.5 171 C219.5 174 217.5 176 215 176 C212.5 176 210.5 174 210.5 171 C210.5 167 215 162 215 162 Z"
           fill="#ff9f43"
           opacity="0.4"
@@ -125,46 +126,6 @@ export function LumiBlanketSleepSvg({
           strokeWidth="2.2"
           strokeLinecap="round"
           opacity="0.7"
-        />
-      </g>
-
-      {/* Sage multi-petal leaf cap peeking out on the pillow */}
-      <g transform="translate(59 164) rotate(-80) translate(-114 -82)">
-        <path
-          d="M114 49 C108 35 96 29 88 34 C91 45 102 51 114 49 Z"
-          fill="#739e7f"
-          stroke="#3c5e47"
-          strokeWidth="2.6"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M114 49 L121 36"
-          fill="none"
-          stroke="#3c5e47"
-          strokeWidth="3.1"
-          strokeLinecap="round"
-        />
-        <path
-          d="M60 88 C69 62 92 49 114 49 C136 49 159 62 168 88 C154 84 143 91 131 83 C121 91 107 91 97 83 C85 91 74 84 60 88 Z"
-          fill="url(#lumi-blanket-sage)"
-          stroke="#3c5e47"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M97 83 C104 65 114 49 114 49 C114 49 124 65 131 83 L114 90 Z"
-          fill="url(#lumi-blanket-sage-light)"
-          stroke="#3c5e47"
-          strokeWidth="2.4"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M114 50 L114 88 M88 59 L78 83 M140 59 L150 83"
-          fill="none"
-          stroke="#3c5e47"
-          strokeWidth="1.6"
-          opacity="0.5"
-          strokeLinecap="round"
         />
       </g>
 
@@ -206,6 +167,48 @@ export function LumiBlanketSleepSvg({
           strokeWidth="2.3"
           strokeLinecap="round"
         />
+
+        {/* Sage multi-petal leaf cap hugging the crown of Lumi's sleeping head */}
+        <g className="lumi-blanket-cap">
+          <g transform="translate(81 146) rotate(-14) scale(0.57) translate(-114 -84)">
+            <path
+              d="M114 49 C108 35 96 29 88 34 C91 45 102 51 114 49 Z"
+              fill="#739e7f"
+              stroke="#3c5e47"
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M114 49 L121 36"
+              fill="none"
+              stroke="#3c5e47"
+              strokeWidth="3.1"
+              strokeLinecap="round"
+            />
+            <path
+              d="M60 88 C69 62 92 49 114 49 C136 49 159 62 168 88 C154 84 143 91 131 83 C121 91 107 91 97 83 C85 91 74 84 60 88 Z"
+              fill="url(#lumi-blanket-sage)"
+              stroke="#3c5e47"
+              strokeWidth="3"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M97 83 C104 65 114 49 114 49 C114 49 124 65 131 83 L114 90 Z"
+              fill="url(#lumi-blanket-sage-light)"
+              stroke="#3c5e47"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M114 50 L114 88 M88 59 L78 83 M140 59 L150 83"
+              fill="none"
+              stroke="#3c5e47"
+              strokeWidth="1.6"
+              opacity="0.5"
+              strokeLinecap="round"
+            />
+          </g>
+        </g>
       </g>
 
       {/* Rhythmic chest breathing blanket & tucked paw */}

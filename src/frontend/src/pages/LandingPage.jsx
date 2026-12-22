@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import StreakLumiMascot from "../features/streak/StreakLumiMascot.jsx";
+import StreakFlameHero from "../features/streak/StreakFlameHero.jsx";
 
 const ASSETS = {
   coffee: "/landing/coffee.webp",
@@ -310,6 +310,57 @@ function ScenicMiniSvg({ sceneId }) {
       <ellipse cx="226" cy="216" rx="14" ry="4" fill="none" stroke="#d5efe6" strokeWidth="1.4" opacity="0.45" />
       <circle cx="226" cy="213" r="4.5" fill="#e06753" opacity="0.9" />
     </svg>
+  );
+}
+
+function StreakCelebrationPreview({ tier }) {
+  const [hasEntered, setHasEntered] = useState(false);
+  const previewRef = useRef(null);
+
+  useEffect(() => {
+    const node = previewRef.current;
+    if (!node || hasEntered) return;
+    if (!window.IntersectionObserver) {
+      setHasEntered(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setHasEntered(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.2 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasEntered]);
+
+  return (
+    <div
+      ref={previewRef}
+      className={`aj-streak-overlay aj-streak-tier--${tier.id} aj-lp-streak-celebration${hasEntered ? " is-ignited" : ""}`}
+    >
+      <StreakFlameHero tier={tier.id} phase={hasEntered ? "ignite" : "idle"} showBurst={hasEntered} />
+      <div className={`aj-streak-num-wrap${hasEntered ? " is-visible" : ""}`}>
+        <p className="aj-streak-number">{tier.days}</p>
+        <p className="aj-streak-label">day streak!</p>
+      </div>
+      <div className="aj-week-box" aria-hidden="true">
+        <div className="aj-week-inner">
+          <div className="aj-week-track"><div className="aj-week-fill" style={{ width: "16.67%" }} /></div>
+          <div className="aj-week-grid">
+            {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
+              <div key={index} className="aj-day-col">
+                <span className={`aj-day-letter${index === 1 ? " is-today" : ""}`}>{day}</span>
+                <span className={`aj-day-circle${index === 0 ? " is-past" : index === 1 ? " is-stamped" : ""}`}>
+                  {index < 2 ? "✓" : "·"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -823,10 +874,8 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                <div className="aj-lp-lumi-preview">
-                  <div className="aj-lp-lumi-stage-wrap">
-                    <StreakLumiMascot mode="svg" tier={selectedTier.id} phase="joy" showBurst />
-                  </div>
+                <div className="aj-lp-streak-preview">
+                  <StreakCelebrationPreview key={selectedTier.id} tier={selectedTier} />
                 </div>
 
                 <div className="aj-tier-buttons" role="group" aria-label="Streak milestones">

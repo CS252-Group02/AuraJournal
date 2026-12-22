@@ -5,8 +5,10 @@ import { LumiMascot } from './LumiMascot.jsx';
 import { useLumi } from './lumiContext.js';
 import {
   DEFAULT_QUOTES,
+  LUMI_REACTIONS,
   randomIdleSleepDelayMs,
   resolveLumiPose,
+  resolvePageWhisper,
 } from './lumiPoses.js';
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1180px)';
@@ -126,6 +128,8 @@ export function computeCompanionPosition({ flippingSide, size, layout }) {
  */
 export function LumiCompanionWidget({
   assetBasePath = '/lumi',
+  currentPath = '/',
+  enablePageFlip = false,
   isRecording: isRecordingProp,
   isWriting: isWritingProp,
   isReflecting: isReflectingProp,
@@ -158,6 +162,9 @@ export function LumiCompanionWidget({
   const [scenicDismissed, setScenicDismissed] = useState(false);
   const [flipState, setFlipState] = useState({ side: null, seq: 0 });
   const [sleepPhase, setSleepPhase] = useState('awake');
+  const [hovered, setHovered] = useState(false);
+  const [interactionCount, setInteractionCount] = useState(0);
+  const [reaction, setReaction] = useState(null);
   const [mascotSize, setMascotSize] = useState(readMascotSize);
   const [layout, setLayout] = useState(measureLayout);
   const [reducedMotion, setReducedMotion] = useState(isReducedMotionActive);
@@ -167,8 +174,10 @@ export function LumiCompanionWidget({
   const flipTimerRef = useRef(null);
   const idleTimerRef = useRef(null);
   const drowsyTimerRef = useRef(null);
+  const reactionTimerRef = useRef(null);
+  const interactionCountRef = useRef(0);
 
-  const flippingSide = flipState.side;
+  const flippingSide = enablePageFlip ? flipState.side : null;
 
   const clearSleepTimers = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -240,11 +249,12 @@ export function LumiCompanionWidget({
     return undefined;
   }, [reducedMotion]);
 
-  // Page-flip effort animation synced to pageTurn.js (850ms)
+  // Page-flip effort animation (disabled by default via enablePageFlip = false)
   useEffect(() => {
     if (prevTurnKeyRef.current === turnKey) return undefined;
     prevTurnKeyRef.current = turnKey;
 
+    if (!enablePageFlip) return undefined;
     if (typeof window === 'undefined') return undefined;
     if (reducedMotion || isReducedMotionActive()) return undefined;
     if (turnDirection !== 'forward' && turnDirection !== 'back') return undefined;
@@ -263,13 +273,17 @@ export function LumiCompanionWidget({
     }, FLIP_DURATION_MS);
 
     return undefined;
-  }, [turnKey, turnDirection, reducedMotion, clearSleepTimers]);
+  }, [enablePageFlip, turnKey, turnDirection, reducedMotion, clearSleepTimers]);
 
-  // Clear flip timer on unmount
+  // Clear timers on unmount
   useEffect(() => () => {
     if (flipTimerRef.current && typeof window !== 'undefined') {
       window.clearTimeout(flipTimerRef.current);
       flipTimerRef.current = null;
+    }
+    if (reactionTimerRef.current && typeof window !== 'undefined') {
+      window.clearTimeout(reactionTimerRef.current);
+      reactionTimerRef.current = null;
     }
     clearSleepTimers();
   }, [clearSleepTimers]);
@@ -298,7 +312,15 @@ export function LumiCompanionWidget({
       }, delay);
     };
 
-    const handleActivity = () => {
+    const handleActivity = (event) => {
+      if (
+        event?.type !== 'wheel'
+        && rootRef.current
+        && event?.target
+        && rootRef.current.contains(event.target)
+      ) {
+        return;
+      }
       setSleepPhase((prev) => (prev === 'awake' ? prev : 'awake'));
       scheduleIdleSleep();
     };
@@ -349,10 +371,37 @@ export function LumiCompanionWidget({
   const safeQuotes = quotes.length > 0 ? quotes : DEFAULT_QUOTES;
   const activeQuote = safeQuotes[quoteIdx % safeQuotes.length];
 
+  const triggerReaction = useCallback((kind, note) => {
+    const nextCount = interactionCountRef.current + 1;
+    interactionCountRef.current = nextCount;
+    const preset = LUMI_REACTIONS[(nextCount - 1) % LUMI_REACTIONS.length];
+    setInteractionCount(nextCount);
+    setReaction({
+      kind: kind || preset.kind,
+      note: note || preset.note,
+      seq: nextCount,
+    });
+    if (typeof window !== 'undefined') {
+      if (reactionTimerRef.current) window.clearTimeout(reactionTimerRef.current);
+      reactionTimerRef.current = window.setTimeout(() => {
+        setReaction((prev) => (prev ? { ...prev, fading: true } : null));
+        reactionTimerRef.current = window.setTimeout(() => {
+          setReaction(null);
+          reactionTimerRef.current = null;
+        }, 280);
+      }, 950);
+    }
+  }, []);
+
   const handleMascotClick = () => {
-    if (sleepPhase !== 'awake') {
+    const wasSleeping = sleepPhase !== 'awake';
+    if (wasSleeping) {
       clearSleepTimers();
       setSleepPhase('awake');
+      triggerReaction('wake', 'Lumi stretches awake! ✦');
+    } else {
+      const nextPreset = LUMI_REACTIONS[interactionCount % LUMI_REACTIONS.length];
+      triggerReaction(nextPreset.kind, nextPreset.note);
     }
     setLayout(measureLayout());
     setCardOpen((prev) => !prev);
@@ -366,6 +415,23 @@ export function LumiCompanionWidget({
       && !scenicDismissed
       && !flippingSide,
   );
+
+  const showWhisper = Boolean(
+    hovered
+      && !cardOpen
+      && !showScenicSuggestion
+      && !flippingSide,
+  );
+
+  const whisperText = resolvePageWhisper({
+    currentPath,
+    sleepPhase,
+    isRecording,
+    isWriting,
+    isReflecting,
+    hasEntryToday,
+    streakDays,
+  });
 
   const placement = computeCompanionPosition({
     flippingSide,
@@ -381,16 +447,47 @@ export function LumiCompanionWidget({
     : '';
   const alignClass = placement.alignRight ? 'is-align-right' : '';
   const belowClass = placement.placeCardBelow ? 'is-card-below' : '';
+  const hoverClass = hovered ? 'is-hovered' : '';
 
   return (
     <aside
       ref={rootRef}
-      className={`lumi-companion ${stateClass} ${sleepClass} ${alignClass} ${belowClass}`.trim()}
+      className={`lumi-companion ${stateClass} ${sleepClass} ${alignClass} ${belowClass} ${hoverClass}`.trim()}
       data-lumi-state={flippingSide ? `flipping-${flippingSide}` : 'perched'}
       data-sleep-phase={sleepPhase}
+      data-lumi-reaction={reaction?.kind ?? 'idle'}
+      data-lumi-interactions={interactionCount}
       style={{ transform: `translate3d(${placement.x}px, ${placement.y}px, 0)` }}
       aria-label="Lumi journaling companion"
     >
+      {showWhisper && (
+        <div
+          className="lumi-hover-whisper"
+          data-lumi-whisper="true"
+          aria-hidden="true"
+        >
+          <span>{whisperText}</span>
+        </div>
+      )}
+
+      {reaction && (
+        <div
+          key={`burst-${reaction.seq}`}
+          className={`lumi-reaction-burst lumi-reaction-burst--${reaction.kind}${reaction.fading ? ' is-fading' : ''}`}
+          data-lumi-burst={reaction.kind}
+          aria-hidden="true"
+        >
+          <span className="lumi-burst-item lumi-burst-item--1">
+            {reaction.kind === 'sparkle' || reaction.kind === 'wake' ? '✦' : '♥'}
+          </span>
+          <span className="lumi-burst-item lumi-burst-item--2">✦</span>
+          <span className="lumi-burst-item lumi-burst-item--3">♪</span>
+          <svg className="lumi-burst-item lumi-burst-item--4 lumi-burst-leaf" viewBox="0 0 20 20" width="14" height="14">
+            <path d="M16 4 C9 4 4 9 4 16 C11 16 16 11 16 4 Z" fill="#70977b" stroke="#3c5e47" strokeWidth="1.4" />
+          </svg>
+        </div>
+      )}
+
       {showScenicSuggestion && (
         <div
           className="lumi-scenic-bubble"
@@ -508,6 +605,23 @@ export function LumiCompanionWidget({
             </>
           )}
 
+          <div className="lumi-interact-bar">
+            {LUMI_REACTIONS.slice(0, 3).map((item) => (
+              <button
+                key={item.kind}
+                type="button"
+                className="lumi-interact-btn"
+                data-lumi-interact={item.kind}
+                onClick={() => triggerReaction(item.kind, item.note)}
+              >
+                <span aria-hidden="true">{item.symbol}</span> {item.label}
+              </button>
+            ))}
+          </div>
+          {reaction?.note && (
+            <p className="lumi-reaction-note" aria-live="polite">{reaction.note}</p>
+          )}
+
           {hasRecapData && (
             <div className="lumi-card-recap-row">
               <button
@@ -544,6 +658,10 @@ export function LumiCompanionWidget({
               <button
                 type="button"
                 onClick={handleMascotClick}
+                onMouseEnter={() => setHovered(true)}
+                onMouseLeave={() => setHovered(false)}
+                onFocus={() => setHovered(true)}
+                onBlur={() => setHovered(false)}
                 aria-label="Wake Lumi and open Lumi note"
                 className="lumi-mascot-btn lumi-mascot-btn--sleeping"
                 style={{ width: mascotSize, height: mascotSize, cursor: 'pointer' }}
@@ -557,7 +675,11 @@ export function LumiCompanionWidget({
               size={mascotSize}
               assetBasePath={assetBasePath}
               paused={reducedMotion}
+              perked={hovered}
+              reacting={Boolean(reaction)}
+              ambient={sleepPhase === 'awake' && !flippingSide}
               onClick={handleMascotClick}
+              onHoverChange={setHovered}
               ariaLabel={cardOpen ? 'Close Lumi note' : 'Open Lumi note'}
             />
           )}

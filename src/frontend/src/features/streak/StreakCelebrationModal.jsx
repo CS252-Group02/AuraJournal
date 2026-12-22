@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
-import StreakLumiMascot from "./StreakLumiMascot.jsx";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import StreakFlameHero from "./StreakFlameHero.jsx";
+import { playStreakSound } from "./streakSound.js";
 import { getStreakTier } from "./streakTiers.js";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -11,45 +12,6 @@ const PARTICLE_EXTRA_COLORS = {
   plasma: ["#e0f2fe", "#7dd3fc", "#fef08a"],
   phoenix: ["#ffffff", "#fb923c", "#c084fc"],
 };
-
-function scheduleTone(ctx, freq, startOffset, duration, type = "triangle", peakGain = 0.14) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.value = freq;
-  const start = ctx.currentTime + startOffset;
-  gain.gain.setValueAtTime(0.001, start);
-  gain.gain.exponentialRampToValueAtTime(peakGain, start + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(start);
-  osc.stop(start + duration + 0.04);
-}
-
-function playTierChime(tier) {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const notes = tier?.chimeNotes?.length ? tier.chimeNotes : [523.25, 659.25, 783.99, 1046.5];
-    const step = tier?.id === "legend" ? 0.08 : 0.09;
-
-    notes.forEach((freq, idx) => {
-      const isLast = idx === notes.length - 1;
-      const startOffset = 0.04 + idx * step;
-      const duration = isLast ? 0.48 : 0.16;
-      scheduleTone(ctx, freq, startOffset, duration, "triangle", isLast ? 0.16 : 0.13);
-
-      // Multi-voice harmonic fanfare for Legendary phoenix milestone
-      if (tier?.particleStyle === "phoenix" && idx >= notes.length - 3) {
-        scheduleTone(ctx, freq * 0.5, startOffset + 0.01, duration + 0.08, "sine", 0.08);
-      }
-    });
-  } catch {
-    // AudioContext blocked or unsupported
-  }
-}
 
 function createTierParticles(cx, cy, tier) {
   const style = tier.particleStyle || "embers";
@@ -67,29 +29,31 @@ function createTierParticles(cx, cy, tier) {
         : Math.random() * Math.PI * 2;
     const baseSpeed =
       style === "fireflies"
-        ? 1.1 + Math.random() * 3.4
+        ? 1.4 + Math.random() * 4.2
         : style === "plasma"
-        ? 3.8 + Math.random() * 11.5
+        ? 4.0 + Math.random() * 11.5
         : style === "phoenix"
-        ? 3.2 + Math.random() * 10.5
-        : 2.5 + Math.random() * 9.5;
-    const spreadX = style === "fireflies" ? 180 : 84;
-    const spreadY = style === "fireflies" ? 110 : 42;
+        ? 3.4 + Math.random() * 10.5
+        : 2.8 + Math.random() * 9.5;
+    const spreadX = style === "fireflies" ? 160 : 80;
+    const spreadY = style === "fireflies" ? 100 : 40;
 
     return {
       x: cx + (Math.random() - 0.5) * spreadX,
       y: cy + (Math.random() - 0.5) * spreadY,
-      vx: Math.cos(ang) * baseSpeed * (style === "phoenix" ? 1.05 : 0.85),
+      vx: Math.cos(ang) * baseSpeed * (style === "phoenix" ? 1.05 : 0.88),
       vy:
         Math.sin(ang) * baseSpeed -
-        (style === "fireflies" ? 1.2 : style === "phoenix" ? 5.4 : 4.0),
-      r: style === "fireflies" ? 2 + Math.random() * 3.2 : 2.2 + Math.random() * 4.5,
+        (style === "fireflies" ? 1.4 : style === "phoenix" ? 5.2 : 3.8),
+      r: style === "fireflies" ? 2.2 + Math.random() * 3.2 : 2.5 + Math.random() * 4.2,
       color: colors[i % colors.length],
+      shape: i % 3 === 0 ? "diamond" : "circle",
+      rotation: Math.random() * Math.PI,
       life: 1,
       decay:
         style === "fireflies"
-          ? 0.008 + Math.random() * 0.007
-          : 0.01 + Math.random() * 0.01,
+          ? 0.009 + Math.random() * 0.007
+          : 0.011 + Math.random() * 0.01,
       phase: Math.random() * Math.PI * 2,
       swirl: (i % 2 === 0 ? 1 : -1) * (0.04 + Math.random() * 0.04),
     };
@@ -118,6 +82,7 @@ function stepParticle(p, style) {
   }
   p.x += p.vx;
   p.y += p.vy;
+  p.rotation += 0.08;
   p.life -= p.decay;
 }
 
@@ -133,7 +98,7 @@ function isMotionReduced(propReducedMotion) {
 }
 
 /**
- * Fullscreen fire-ignition streak celebration powered by StreakLumiMascot.
+ * Fullscreen Duolingo-inspired fire-ignition streak celebration.
  *
  * @param {Object} props
  * @param {boolean} props.open
@@ -141,7 +106,7 @@ function isMotionReduced(propReducedMotion) {
  * @param {number} [props.currentStreak=1]
  * @param {boolean[]} [props.weekDays] - 7 booleans (Mon..Sun) reflecting state AFTER today's save.
  * @param {number} [props.todayIndex] - 0 (Mon) .. 6 (Sun). Defaults to current local weekday.
- * @param {"svg"|"painted"} [props.mascotMode="svg"]
+ * @param {"svg"|"painted"} [props.mascotMode] - Deprecated, kept for backwards call-site compatibility.
  * @param {boolean} [props.soundEnabled=true]
  * @param {string} [props.soundUrl]
  * @param {boolean} [props.reducedMotion=false]
@@ -153,22 +118,40 @@ export default function StreakCelebrationModal({
   currentStreak = 1,
   weekDays = [true, true, true, true, true, true, true],
   todayIndex,
-  mascotMode = "svg",
+  mascotMode: _ignoredMascotMode,
   soundEnabled = true,
   soundUrl,
   reducedMotion = false,
   onClose,
 }) {
   const tier = getStreakTier(currentStreak);
-  const initialReduced = isMotionReduced(reducedMotion);
-  const [phase, setPhase] = useState(initialReduced ? "joy" : "sleepy");
-  const [showNumber, setShowNumber] = useState(initialReduced);
-  const [stampedToday, setStampedToday] = useState(initialReduced);
-  const [displayStreak, setDisplayStreak] = useState(initialReduced ? currentStreak : previousStreak);
+  const isReduced = isMotionReduced(reducedMotion);
+  const [phase, setPhase] = useState(isReduced ? "joy" : "ignite");
+  const [showNumber, setShowNumber] = useState(true);
+  const [stampedToday, setStampedToday] = useState(isReduced);
+  const [displayStreak, setDisplayStreak] = useState(isReduced ? currentStreak : previousStreak);
   const canvasRef = useRef(null);
 
   const resolvedTodayIdx =
     typeof todayIndex === "number" ? todayIndex : (new Date().getDay() + 6) % 7;
+
+  // Reset visual animation state synchronously before paint on open/close
+  // so replaying the modal never flashes the previous stamped/final state for 1 frame.
+  useLayoutEffect(() => {
+    const startVal = Number.isFinite(previousStreak) ? previousStreak : 0;
+    const endVal = Number.isFinite(currentStreak) ? currentStreak : 1;
+    if (isMotionReduced(reducedMotion)) {
+      setPhase("joy");
+      setShowNumber(true);
+      setStampedToday(true);
+      setDisplayStreak(endVal);
+      return;
+    }
+    setPhase("ignite");
+    setShowNumber(true);
+    setStampedToday(false);
+    setDisplayStreak(startVal);
+  }, [open, previousStreak, currentStreak, reducedMotion]);
 
   // Escape key closes the fullscreen celebration
   useEffect(() => {
@@ -186,40 +169,41 @@ export default function StreakCelebrationModal({
     if (!open) return;
 
     const activeTier = getStreakTier(currentStreak);
+    const soundCtrl = playStreakSound({
+      tier: activeTier,
+      soundEnabled,
+      soundUrl,
+    });
 
     if (isMotionReduced(reducedMotion)) {
       setPhase("joy");
       setShowNumber(true);
       setStampedToday(true);
       setDisplayStreak(currentStreak);
-      return;
+      return () => {
+        soundCtrl?.stop?.();
+      };
     }
 
-    setPhase("sleepy");
-    setShowNumber(false);
+    setPhase("ignite");
+    setShowNumber(true);
     setStampedToday(false);
-    setDisplayStreak(previousStreak);
+
+    const startVal = Number.isFinite(previousStreak) ? previousStreak : 0;
+    const endVal = Number.isFinite(currentStreak) ? currentStreak : 1;
+    setDisplayStreak(startVal);
 
     let sparkRafId = null;
     let rollRafId = null;
 
-    const t1 = setTimeout(() => {
-      setPhase("leap");
-      if (soundEnabled) {
-        if (soundUrl) {
-          new Audio(soundUrl).play().catch(() => playTierChime(activeTier));
-        } else {
-          playTierChime(activeTier);
-        }
-      }
-
-      const canvas = canvasRef.current;
-      if (canvas && typeof window !== "undefined") {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-        const ctx = canvas.getContext("2d");
-        const sparks = createTierParticles(canvas.width / 2, canvas.height * 0.42, activeTier);
-
+    // Immediate canvas sparks at t = 0ms
+    const canvas = canvasRef.current;
+    if (canvas && typeof window !== "undefined") {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        const sparks = createTierParticles(canvas.width / 2, canvas.height * 0.38, activeTier);
         const tick = () => {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           let alive = false;
@@ -230,56 +214,66 @@ export default function StreakCelebrationModal({
             ctx.save();
             ctx.globalAlpha = Math.max(0, p.life);
             ctx.fillStyle = p.color;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-            ctx.fill();
+            if (p.shape === "diamond") {
+              ctx.translate(p.x, p.y);
+              ctx.rotate(p.rotation);
+              ctx.beginPath();
+              ctx.moveTo(0, -p.r * 1.25);
+              ctx.lineTo(p.r * 0.9, 0);
+              ctx.lineTo(0, p.r * 1.25);
+              ctx.lineTo(-p.r * 0.9, 0);
+              ctx.closePath();
+              ctx.fill();
+            } else {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              ctx.fill();
+            }
             ctx.restore();
           });
           if (alive) sparkRafId = requestAnimationFrame(tick);
         };
         sparkRafId = requestAnimationFrame(tick);
       }
-    }, 260);
+    }
 
-    const t2 = setTimeout(() => {
-      setShowNumber(true);
-      const startVal = Number.isFinite(previousStreak) ? previousStreak : 0;
-      const endVal = Number.isFinite(currentStreak) ? currentStreak : 1;
-      if (startVal === endVal) {
-        setDisplayStreak(endVal);
-        return;
-      }
-      const duration = 560;
-      const startTime = performance.now();
+    // Immediate counter roll-up at t = 0ms over ~380ms
+    if (startVal !== endVal && typeof requestAnimationFrame === "function") {
+      const duration = 380;
+      const startTime = typeof performance !== "undefined" ? performance.now() : Date.now();
       const roll = (now) => {
         const progress = Math.min(1, (now - startTime) / duration);
         const eased = 1 - Math.pow(1 - progress, 3);
         setDisplayStreak(Math.round(startVal + (endVal - startVal) * eased));
         if (progress < 1) {
           rollRafId = requestAnimationFrame(roll);
+        } else {
+          setDisplayStreak(endVal);
         }
       };
       rollRafId = requestAnimationFrame(roll);
-    }, 580);
+    } else {
+      setDisplayStreak(endVal);
+    }
 
-    const t3 = setTimeout(() => {
+    // Stamp today on the weekly pill bar at t = 400ms
+    const stampTimer = setTimeout(() => {
       setPhase("joy");
       setStampedToday(true);
-      setDisplayStreak(currentStreak);
-    }, 980);
+      setDisplayStreak(endVal);
+    }, 400);
 
     return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
+      clearTimeout(stampTimer);
       if (sparkRafId) cancelAnimationFrame(sparkRafId);
       if (rollRafId) cancelAnimationFrame(rollRafId);
+      soundCtrl?.stop?.();
     };
   }, [open, previousStreak, currentStreak, soundEnabled, soundUrl, reducedMotion]);
 
   if (!open) return null;
 
-  const isIgnited = phase === "leap" || phase === "joy";
+  const isIgnited = phase === "ignite" || phase === "joy" || phase === "leap";
   const fillPct = stampedToday
     ? (resolvedTodayIdx / 6) * 100
     : Math.max(0, (resolvedTodayIdx - 1) / 6) * 100;
@@ -298,7 +292,12 @@ export default function StreakCelebrationModal({
       <canvas ref={canvasRef} className="aj-streak-sparks" />
 
       <div className="aj-streak-hero">
-        <StreakLumiMascot mode={mascotMode} phase={phase} showBurst={isIgnited} tier={tier.id} />
+        <StreakFlameHero
+          tier={tier.id}
+          phase={phase}
+          showBurst={isIgnited}
+          reducedMotion={isReduced}
+        />
 
         <div className={`aj-streak-num-wrap ${showNumber ? "is-visible" : ""}`}>
           <span className="aj-streak-badge">{tier.badge}</span>

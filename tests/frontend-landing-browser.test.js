@@ -143,9 +143,14 @@ test('landing page integrates cleanly across auth states, interactions, viewport
     assert.match(await evaluate('document.querySelector(".aj-whisper").textContent'), /Late desk lamp/);
     await clickText('.aj-heat-cell', '8');
     assert.match(await evaluate('document.querySelector("#journey").textContent'), /Dec 8 · 4 pages/);
+    await evaluate('document.querySelector(".aj-lp-streak-celebration").scrollIntoView({ block: "center" })');
+    await waitFor('document.querySelector(".aj-lp-streak-celebration").classList.contains("is-ignited")');
     await clickText('.aj-tier-btn', 'Day 30+ · Legend');
     assert.match(await evaluate('document.querySelector("#journey").textContent'), /LANTERN LEGEND/);
-    assert.equal(await evaluate('document.querySelector("#journey svg.aj-lumi-svg") !== null'), true);
+    await waitFor('document.querySelector("#journey .aj-streak-flame-stage")?.dataset.streakTier === "legend"');
+    await waitFor('document.querySelector("#journey .aj-lp-streak-celebration")?.classList.contains("is-ignited")');
+    assert.equal(await evaluate('document.querySelector("#journey svg.aj-flame-svg") !== null'), true);
+    assert.equal(await evaluate('document.querySelector("#journey .aj-streak-number").textContent'), '30');
 
     assert.equal(await evaluate('document.querySelector(".aj-nav a[href=\'/login\']") !== null'), true);
     assert.equal(await evaluate('document.querySelector(".aj-nav a[href=\'/register\']") !== null'), true);
@@ -264,18 +269,22 @@ test('landing page integrates cleanly across auth states, interactions, viewport
     const reduced = await evaluate(`(() => ({
       tabTransition: getComputedStyle(document.querySelector('.aj-tab')).transitionDuration,
       pageAnimation: getComputedStyle(document.querySelector('.aj-lp-page')).animationName,
+      streakAnimation: getComputedStyle(document.querySelector('.aj-flame-rays svg')).animationName,
     }))()`);
     assert.equal(reduced.tabTransition, '0s');
     assert.equal(reduced.pageAnimation, 'none');
+    assert.equal(reduced.streakAnimation, 'none');
 
     await call('Emulation.setEmulatedMedia', { features: [] });
     await evaluate('document.documentElement.dataset.motion = "reduced"');
     const appReduced = await evaluate(`(() => ({
       tabTransition: getComputedStyle(document.querySelector('.aj-tab')).transitionDuration,
       pageAnimation: getComputedStyle(document.querySelector('.aj-lp-page')).animationName,
+      streakAnimation: getComputedStyle(document.querySelector('.aj-flame-rays svg')).animationName,
     }))()`);
     assert.equal(appReduced.tabTransition, '0s');
     assert.equal(appReduced.pageAnimation, 'none');
+    assert.equal(appReduced.streakAnimation, 'none');
   });
 
   assert.deepEqual(errors, []);

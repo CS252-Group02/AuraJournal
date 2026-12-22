@@ -989,29 +989,79 @@
   color: var(--lp-muted);
 }
 
-.aj-landing .aj-lp-lumi-preview {
+.aj-landing .aj-lp-streak-preview {
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 0.5rem 0;
 }
 
-.aj-landing .aj-lp-lumi-stage-wrap {
+.aj-landing .aj-lp-streak-celebration {
   width: 100%;
-  max-width: 260px;
-  height: 210px;
+  max-width: 360px;
+  min-height: 264px;
+  box-sizing: border-box;
+  padding: 0.2rem 0.8rem 0.8rem;
   border-radius: 16px;
-  background: radial-gradient(circle at 50% 60%, #fff6dd 0%, #f5efe0 72%, #ece4d2 100%);
-  border: 1px solid var(--lp-line);
+  background: radial-gradient(circle at 50% 28%, var(--aj-tier-bg-core) 0%, var(--aj-tier-bg-mid) 58%, var(--aj-tier-bg-edge) 100%);
+  border: 1px solid color-mix(in srgb, var(--aj-tier-accent) 48%, transparent);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  color: #fff4df;
+  font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-.aj-landing .aj-lp-lumi-stage-wrap .aj-lumi-stage {
-  width: 216px;
-  height: 196px;
+.aj-landing .aj-lp-streak-celebration .aj-streak-flame-stage {
+  width: 156px;
+  height: 144px;
+  flex: none;
+  margin: 0;
+}
+
+.aj-landing .aj-lp-streak-celebration .aj-streak-num-wrap {
+  margin-top: -0.8rem;
+}
+
+.aj-landing .aj-lp-streak-celebration .aj-streak-number {
+  font-size: 3.2rem;
+}
+
+.aj-landing .aj-lp-streak-celebration .aj-streak-label {
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+}
+
+.aj-landing .aj-lp-streak-celebration .aj-week-box {
+  margin-top: 0.65rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 12px;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.aj-landing .aj-lp-streak-celebration .aj-week-track {
+  left: 13px;
+  right: 13px;
+  top: 21px;
+  height: 7px;
+}
+
+.aj-landing .aj-lp-streak-celebration .aj-day-col {
+  gap: 4px;
+}
+
+.aj-landing .aj-lp-streak-celebration .aj-day-letter {
+  font-size: 9px;
+}
+
+.aj-landing .aj-lp-streak-celebration .aj-day-circle {
+  width: 24px;
+  height: 24px;
+  border-width: 1.5px;
+  font-size: 10px;
 }
 
 .aj-landing .aj-tier-buttons {

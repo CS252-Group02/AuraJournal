@@ -29,6 +29,8 @@ export default function AppShell() {
   const [scenicIndex, setScenicIndex] = useState(0);
   const dialog = useRef(null), opener = useRef(null), guard = useRef(null), restoreFocus = useRef(true);
   const handledStreakKeys = useRef(new Set());
+  const currentPathRef = useRef(location.pathname);
+  currentPathRef.current = location.pathname;
   const drawerMode = !spread;
   const setSignal = useCallback(next => {
     setLumiSignalState(prev => ({ ...prev, ...(next || {}) }));
@@ -40,9 +42,14 @@ export default function AppShell() {
       handledStreakKeys.current.add(options.key);
     }
     if (options.force || (event.extended_today && preferences.showStreak)) {
-      setStreakModal(event);
+      setStreakModal({ event, pathname: currentPathRef.current });
     }
   }, [preferences.showStreak]);
+  useEffect(() => {
+    if (streakModal && streakModal.pathname !== location.pathname) {
+      setStreakModal(null);
+    }
+  }, [streakModal, location.pathname]);
   const lumiValue = useMemo(() => ({ setSignal, celebrateStreak }), [setSignal, celebrateStreak]);
   const registerNavigationGuard = useCallback(callback => {
     guard.current = callback;
@@ -101,6 +108,7 @@ export default function AppShell() {
     aria-label="Open navigation" aria-expanded={open} aria-controls="app-navigation-drawer"><NavigationIcon name="menu" /></button> : null;
   const year = new Date().getFullYear();
   const companion = <LumiCompanionWidget
+    currentPath={location.pathname}
     turnKey={pageKey}
     turnDirection={computedTurnDir}
     isRecordPage={isRecordPage}
@@ -140,11 +148,11 @@ export default function AppShell() {
           action={mode.floatingRecord ? <FloatingRecordButton /> : null}>{page}</Book>
       </div>
       <StreakCelebrationModal
-        open={Boolean(streakModal)}
-        previousStreak={streakModal?.previous_streak ?? 0}
-        currentStreak={streakModal?.current_streak ?? 1}
-        weekDays={streakModal?.week_days}
-        todayIndex={streakModal?.today_index}
+        open={Boolean(streakModal?.event)}
+        previousStreak={streakModal?.event?.previous_streak ?? 0}
+        currentStreak={streakModal?.event?.current_streak ?? 1}
+        weekDays={streakModal?.event?.week_days}
+        todayIndex={streakModal?.event?.today_index}
         mascotMode="svg"
         reducedMotion={preferences.motion === 'reduced'}
         onClose={() => setStreakModal(null)}
