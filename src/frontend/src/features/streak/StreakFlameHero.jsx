@@ -5,17 +5,17 @@ const FLAME_PALETTES = {
     haloCore: "#fff5d6",
     haloMid: "#ffb36b",
     haloEdge: "#ff8c42",
-    rayColor: "#ffd39b",
+    rayColor: "#d97706",
     outerStart: "#ff7a18",
     outerMid: "#ffa63b",
-    outerEnd: "#ffe29a",
+    outerEnd: "#d97706",
     midStart: "#ff9a2e",
     midEnd: "#ffdf8e",
     coreStart: "#ffd670",
     coreEnd: "#fffbe6",
-    accent: "#ffe2a8",
-    secondary: "#ffb36b",
-    ring: "#ffd166",
+    accent: "#b45309",
+    secondary: "#c2410c",
+    ring: "#d97706",
   },
   kindle: {
     haloCore: "#fff3b0",
@@ -53,32 +53,32 @@ const FLAME_PALETTES = {
     haloCore: "#e0f2fe",
     haloMid: "#38bdf8",
     haloEdge: "#7c3aed",
-    rayColor: "#7dd3fc",
+    rayColor: "#0369a1",
     outerStart: "#6d28d9",
     outerMid: "#0ea5e9",
-    outerEnd: "#bae6fd",
+    outerEnd: "#0284c7",
     midStart: "#38bdf8",
     midEnd: "#a5f3fc",
     coreStart: "#e0f2fe",
     coreEnd: "#ffffff",
-    accent: "#fef08a",
-    secondary: "#a855f7",
-    ring: "#38bdf8",
+    accent: "#b45309",
+    secondary: "#7e22ce",
+    ring: "#0284c7",
   },
   legend: {
     haloCore: "#fef9c3",
     haloMid: "#f43f5e",
     haloEdge: "#9333ea",
-    rayColor: "#fde047",
+    rayColor: "#ca8a04",
     outerStart: "#db2777",
     outerMid: "#f97316",
-    outerEnd: "#fde047",
+    outerEnd: "#d97706",
     midStart: "#f43f5e",
     midEnd: "#fef08a",
     coreStart: "#fde047",
     coreEnd: "#ffffff",
-    accent: "#ffffff",
-    secondary: "#fde047",
+    accent: "#be123c",
+    secondary: "#d97706",
     ring: "#f43f5e",
   },
 };
@@ -185,7 +185,7 @@ export default function StreakFlameHero({
         </defs>
 
         {/* Ground pedestal shadow & glow */}
-        <ellipse cx="120" cy="206" rx="54" ry="10" fill="rgba(12, 8, 6, 0.38)" />
+        <ellipse cx="120" cy="206" rx="54" ry="10" className="aj-flame-shadow" />
         <ellipse
           cx="120"
           cy="132"
@@ -260,7 +260,7 @@ export default function StreakFlameHero({
                 className="aj-flame-wing aj-flame-wing--left"
                 d="M84 152 C54 138 30 108 18 76 C36 82 52 94 62 106 C50 86 42 66 36 48 C58 58 76 80 86 104 Z"
                 fill={`url(#${gradId}-outer)`}
-                stroke="#fde047"
+                stroke={palette.secondary}
                 strokeWidth="1.6"
                 opacity="0.92"
               />
@@ -268,7 +268,7 @@ export default function StreakFlameHero({
                 className="aj-flame-wing aj-flame-wing--right"
                 d="M156 152 C186 138 210 108 222 76 C204 82 188 94 178 106 C190 86 198 66 204 48 C182 58 164 80 154 104 Z"
                 fill={`url(#${gradId}-outer)`}
-                stroke="#fde047"
+                stroke={palette.secondary}
                 strokeWidth="1.6"
                 opacity="0.92"
               />
@@ -321,7 +321,7 @@ export default function StreakFlameHero({
           <g className="aj-flame-sparks-group">
             <FourPointStar cx={54} cy={72} r={8.5} fill={palette.accent} className="aj-flame-spark aj-flame-spark--1" />
             <FourPointStar cx={186} cy={66} r={9.5} fill={palette.secondary} className="aj-flame-spark aj-flame-spark--2" />
-            <DiamondSpark cx={74} cy={42} size={6.5} fill={palette.coreEnd} className="aj-flame-spark aj-flame-spark--3" />
+            <DiamondSpark cx={74} cy={42} size={6.5} fill={palette.ring} className="aj-flame-spark aj-flame-spark--3" />
             <DiamondSpark cx={166} cy={38} size={6} fill={palette.accent} className="aj-flame-spark aj-flame-spark--4" />
             <circle cx={42} cy={118} r={4.2} fill={palette.secondary} className="aj-flame-spark aj-flame-spark--5" />
             <circle cx={198} cy={116} r={4.2} fill={palette.accent} className="aj-flame-spark aj-flame-spark--6" />
@@ -332,7 +332,7 @@ export default function StreakFlameHero({
               </>
             )}
             {(activeTier === "supernova" || activeTier === "legend") && (
-              <FourPointStar cx={120} cy={14} r={7.5} fill="#ffffff" className="aj-flame-spark aj-flame-spark--9" />
+              <FourPointStar cx={120} cy={14} r={7.5} fill={palette.ring} className="aj-flame-spark aj-flame-spark--9" />
             )}
           </g>
         </g>
