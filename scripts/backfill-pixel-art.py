@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import sys
@@ -60,16 +61,16 @@ def main() -> int:
                     update(PixelArtJob)
                     .where(
                         PixelArtJob.entry_id.in_(unimaged_ids),
-                        PixelArtJob.status.in_(["failed", "unavailable"]),
+                        PixelArtJob.submitted_at.is_(None),
+                        PixelArtJob.status.in_(["failed", "unavailable", "cancelled", "pending"]),
                     )
                     .values(
                         status="pending",
                         error_code=None,
                         attempts=0,
-                        submitted_at=None,
                         attempt_token=None,
                         lease_expires_at=None,
-                        available_at=utcnow(),
+                        available_at=utcnow() + timedelta(minutes=30),
                     )
                 )
                 s.commit()
@@ -112,11 +113,20 @@ def main() -> int:
                     if entry is None or entry.image is not None:
                         skipped += 1
                         break
-                    job = schedule_pixel_art(s, entry, enabled=True)
+                    target_version = entry.content_version
+                    schedule_pixel_art(s, entry, enabled=True)
+                    job = s.scalar(
+                        select(PixelArtJob).where(
+                            PixelArtJob.entry_id == eid,
+                            PixelArtJob.source_version == target_version,
+                        )
+                    )
                     if job is not None and job.status != "ready":
-                        job.status = "pending"
-                        job.error_code = None
-                        job.available_at = utcnow()
+                        if job.submitted_at is None:
+                            job.status = "pending"
+                            job.error_code = None
+                            job.attempt_token = None
+                        job.available_at = datetime(2000, 1, 1, tzinfo=timezone.utc)
                         job.lease_expires_at = None
                     s.commit()
 
@@ -124,7 +134,12 @@ def main() -> int:
                 run_pixel_job_once(app.state)
 
                 with Session() as s:
-                    job = s.scalar(select(PixelArtJob).where(PixelArtJob.entry_id == eid))
+                    job = s.scalar(
+                        select(PixelArtJob).where(
+                            PixelArtJob.entry_id == eid,
+                            PixelArtJob.source_version == target_version,
+                        )
+                    )
                     has_img = s.scalar(
                         select(func.count()).select_from(JournalImage).where(JournalImage.entry_id == eid)
                     ) or 0
@@ -157,7 +172,24 @@ def main() -> int:
             print(f"FINAL journal_images={img_total}", flush=True)
         return 0
     finally:
-        app.state.engine.dispose()
+        try:
+            with Session() as s:
+                user_id = s.scalar(select(User.id).where(User.email == args.email.strip().lower()))
+                if user_id is not None:
+                    user_entry_ids = select(JournalEntry.id).where(JournalEntry.user_id == user_id)
+                    now_utc = utcnow()
+                    s.execute(
+                        update(PixelArtJob)
+                        .where(
+                            PixelArtJob.entry_id.in_(user_entry_ids),
+                            PixelArtJob.status == "pending",
+                            PixelArtJob.available_at > now_utc,
+                        )
+                        .values(available_at=now_utc)
+                    )
+                    s.commit()
+        finally:
+            app.state.engine.dispose()
 
 
 if __name__ == "__main__":
