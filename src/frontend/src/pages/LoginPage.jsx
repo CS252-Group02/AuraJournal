@@ -39,7 +39,7 @@ export default function Login() {
   return (
     <AuthLayout tagline="Capture your inner light.">
       <form className="login-form" onSubmit={submit} noValidate>
-        <h1 className="visually-hidden">Log in</h1>
+        <h1 className="login-title">Welcome</h1>
         {deleted && <p className="login-notice" role="status">Your account and journals were deleted.</p>}
 
         <Field

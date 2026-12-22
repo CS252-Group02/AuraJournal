@@ -69,6 +69,8 @@ test('guest forms stay centered in their card beside the artwork, support keyboa
             Math.abs(form.left + form.right - card.left - card.right) < 2 &&
             (innerWidth > 820 ? hero.right <= card.left : hero.bottom <= card.top) && hero.height >= 180 &&
             art.width === document.documentElement.clientWidth &&
+            (innerWidth < 1280 || Math.abs(hero.width / innerWidth - .7) < .02) &&
+            rect('.login-title').bottom <= rect('label').top &&
             Math.abs(form.top + form.bottom - header.bottom - footer.top) < 2 &&
             form.bottom <= footer.top && rect('.appearance-toggle').left > document.documentElement.clientWidth / 2 &&
             rect('input').height >= 44 && rect('.login-button').height >= 44;
