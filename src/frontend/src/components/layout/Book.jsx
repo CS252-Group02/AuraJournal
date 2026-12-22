@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BOOK_TABS, RECAP_TAB, bookSection, bookThickness, turnDirection } from './bookPages.js';
 import { createBookWheelController } from './bookWheel.js';
 import { capturePages, turnPage } from './pageTurn.js';
+import { playPageTurn } from '../../lib/pageTurnSound.js';
 import { BookContext } from './bookContext.js';
 
 export default class Book extends Component {
@@ -28,7 +29,9 @@ export default class Book extends Component {
     return capturePages(this.book.current, turnDirection(previous.path, this.props.path));
   }
 
-  componentDidUpdate(_previous, _state, snapshot) {
+  componentDidUpdate(previous, _state, snapshot) {
+    // A committed navigation is independent of the optional, deferred 3D flip.
+    if (previous.turnKey !== this.props.turnKey) playPageTurn();
     if (!snapshot) return;
     queueMicrotask(() => {
       this.stop?.();

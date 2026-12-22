@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import LumiMascot from "../../components/lumi/LumiMascot.jsx";
 import { apiPng } from "../../lib/api.js";
+import { playPageTurn } from "../../lib/pageTurnSound.js";
 
 const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 
@@ -193,6 +194,7 @@ export default function AnnualRecapBook({
   useEffect(() => {
     if (prevSpreadRef.current === spread) return;
     prevSpreadRef.current = spread;
+    playPageTurn();
     if (isReduced) {
       setIsFlipping(false);
       return;
