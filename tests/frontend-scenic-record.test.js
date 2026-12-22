@@ -1648,7 +1648,7 @@ test('Zero .css imports exist in any .jsx file under src/frontend/src (except ma
         const rel = path.relative(ROOT_DIR, full);
         const text = fs.readFileSync(full, 'utf8');
         const matches = text.match(/import\s+[^;\n]*\.css['"]/g) || [];
-        if (rel === 'src/frontend/src/main.jsx') {
+        if (full === path.join(srcRoot, 'main.jsx')) {
           for (const m of matches) {
             if (!m.includes('./styles/index.css')) violations.push(`${rel}: ${m}`);
           }

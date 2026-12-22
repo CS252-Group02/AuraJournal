@@ -1,0 +1,6 @@
+# Keep the real listener ports inside Caddy. Docker picks free loopback ports on CI.
+services:
+  web:
+    ports: !override
+      - "127.0.0.1::80"
+      - "127.0.0.1::443"
