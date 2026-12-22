@@ -62,6 +62,28 @@ async function loadComponent(relativePath, options) {
   return exports.default;
 }
 
+function relativeLuminance(hex) {
+  const rgb = hex.match(/[\da-f]{2}/gi).map((channel) => parseInt(channel, 16) / 255);
+  const [red, green, blue] = rgb.map((value) =>
+    value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  );
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrastRatio(first, second) {
+  const values = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+}
+
+function mixHex(first, second, secondWeight) {
+  const firstRgb = first.match(/[\da-f]{2}/gi).map((channel) => parseInt(channel, 16));
+  const secondRgb = second.match(/[\da-f]{2}/gi).map((channel) => parseInt(channel, 16));
+  return `#${firstRgb
+    .map((channel, index) => Math.round(channel * (1 - secondWeight) + secondRgb[index] * secondWeight))
+    .map((channel) => channel.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
 test('all 3 lumi_*.webp and 4 recap/*.webp assets exist on disk', async () => {
   const assets = [
     '../src/frontend/public/lumi/lumi_cheer.webp',
@@ -183,6 +205,68 @@ test('getStreakTier maps boundaries deterministically across all 5 tiers', async
   for (const [days, expectedId] of expectations) {
     assert.equal(getStreakTier(days).id, expectedId, `Expected day ${days} -> ${expectedId}`);
   }
+});
+
+test('streak celebration uses theme-scoped light surfaces, visible sparks, and AA CTA colors', async () => {
+  const css = await readFile(
+    new URL('../src/frontend/src/features/streak/StreakCelebrationModal.css', import.meta.url),
+    'utf8'
+  );
+  const flameSource = await readFile(
+    new URL('../src/frontend/src/features/streak/StreakFlameHero.jsx', import.meta.url),
+    'utf8'
+  );
+  const modalSource = await readFile(
+    new URL('../src/frontend/src/features/streak/StreakCelebrationModal.jsx', import.meta.url),
+    'utf8'
+  );
+  const landingCss = await readFile(
+    new URL('../src/frontend/src/styles/landing.css', import.meta.url),
+    'utf8'
+  );
+  const palettesCss = await readFile(
+    new URL('../src/frontend/src/styles/palettes.css', import.meta.url),
+    'utf8'
+  );
+
+  assert.match(css, /--aj-streak-canvas:\s*var\(--aj-surface/);
+  assert.match(css, /:root\[data-theme="dark"\]\s+\.aj-streak-overlay\.aj-streak-fullscreen\s*\{/);
+  assert.match(css, /\.aj-streak-btn:focus-visible/);
+
+  const buttonStops = [...css.matchAll(/--aj-tier-btn-(?:top|bot):\s*(#[\da-f]{6})/gi)];
+  assert.equal(buttonStops.length, 10);
+  for (const [, color] of buttonStops) {
+    assert.ok(contrastRatio(color, '#ffffff') >= 4.5, `${color} fails white text contrast`);
+  }
+
+  const lightModeCss = css.split('/* Dark theme applies only')[0];
+  const numberStops = [...lightModeCss.matchAll(/--aj-tier-num-(?:top|mid|bot):\s*(#[\da-f]{6})/gi)];
+  assert.equal(numberStops.length, 15);
+  const lightSurfaces = [...palettesCss.matchAll(/\[data-theme="light"\][^{]*\{([^}]*)\}/g)]
+    .map(([, block]) => block.match(/--aj-surface:\s*(#[\da-f]{6})/i)?.[1])
+    .filter(Boolean);
+  assert.ok(lightSurfaces.length >= 2);
+  const tierTints = [...lightModeCss.matchAll(/--aj-tier-tint:\s*(#[\da-f]{6})/gi)].map(([, color]) => color);
+  const numberBackgrounds = new Set(['#fffefa', ...lightSurfaces]);
+  for (const surface of lightSurfaces) {
+    for (const tint of tierTints) numberBackgrounds.add(mixHex(surface, tint, 0.22));
+  }
+  for (const [, color] of numberStops) {
+    for (const background of numberBackgrounds) {
+      assert.ok(contrastRatio(color, background) >= 3, `${color} fails large-number contrast on ${background}`);
+    }
+  }
+
+  assert.match(flameSource, /className="aj-flame-shadow"/);
+  assert.match(flameSource, /fill=\{palette\.ring\} className="aj-flame-spark aj-flame-spark--3"/);
+  assert.match(flameSource, /fill=\{palette\.ring\} className="aj-flame-spark aj-flame-spark--9"/);
+  assert.doesNotMatch(flameSource, /(?:FourPointStar|DiamondSpark)[^\n]*fill="#ffffff"/);
+  assert.match(flameSource, /stroke=\{palette\.secondary\}/);
+
+  assert.match(modalSource, /document\.documentElement\?\.dataset\?\.theme === "dark"/);
+  assert.match(modalSource, /LIGHT_PARTICLE_EXTRA_COLORS/);
+  assert.match(landingCss, /--aj-streak-canvas:\s*var\(--lp-surface\)/);
+  assert.match(landingCss, /color:\s*var\(--lp-ink\)/);
 });
 
 test('StreakCelebrationModal renders distinct flame tiers, badges, and headlines across all 5 tiers without Lumi', async () => {

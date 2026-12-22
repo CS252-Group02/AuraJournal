@@ -13,13 +13,35 @@ const PARTICLE_EXTRA_COLORS = {
   phoenix: ["#ffffff", "#fb923c", "#c084fc"],
 };
 
+const LIGHT_TIER_PARTICLE_COLORS = {
+  spark: ["#c2410c", "#b45309"],
+  kindle: ["#c2410c", "#9a3412"],
+  blaze: ["#dc2626", "#9f1239"],
+  supernova: ["#0369a1", "#7e22ce"],
+  legend: ["#be123c", "#9333ea"],
+};
+
+const LIGHT_PARTICLE_EXTRA_COLORS = {
+  fireflies: ["#d97706", "#b45309"],
+  embers: ["#dc2626", "#9a3412", "#c2410c"],
+  spiral: ["#9f1239", "#b91c1c", "#c2410c"],
+  plasma: ["#0369a1", "#2563eb", "#7c3aed"],
+  phoenix: ["#be123c", "#ea580c", "#7e22ce"],
+};
+
 function createTierParticles(cx, cy, tier) {
   const style = tier.particleStyle || "embers";
   const count = tier.particleCount || 64;
+  const isDark = typeof document !== "undefined" && document.documentElement?.dataset?.theme === "dark";
+  const tierColors = !isDark && LIGHT_TIER_PARTICLE_COLORS[tier.id]
+    ? LIGHT_TIER_PARTICLE_COLORS[tier.id]
+    : [tier.accentColor, tier.secondaryColor];
+  const extraColors = isDark
+    ? PARTICLE_EXTRA_COLORS[style] || PARTICLE_EXTRA_COLORS.embers
+    : LIGHT_PARTICLE_EXTRA_COLORS[style] || LIGHT_PARTICLE_EXTRA_COLORS.embers;
   const colors = [
-    tier.accentColor,
-    tier.secondaryColor,
-    ...(PARTICLE_EXTRA_COLORS[style] || PARTICLE_EXTRA_COLORS.embers),
+    ...tierColors,
+    ...extraColors,
   ];
 
   return Array.from({ length: count }, (_, i) => {
