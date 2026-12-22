@@ -48,11 +48,27 @@ function ScenicRecordContent({ userId, services = recordServices }) {
   const volumeRef = useRef(DEFAULT_MUSIC_VOLUME);
   const mutedRef = useRef(false);
   const duckedRef = useRef(isDucking);
+  const userPausedRef = useRef(false);
 
   const [audioSupported, setAudioSupported] = useState(true);
   const [audioPlaying, setAudioPlaying] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [audioMuted, setAudioMuted] = useState(false);
   const [audioVolume, setAudioVolume] = useState(DEFAULT_MUSIC_VOLUME);
+  const [lumiCheers, setLumiCheers] = useState(0);
+  const [lumiBurstVisible, setLumiBurstVisible] = useState(false);
+  const cheerTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (cheerTimerRef.current) clearTimeout(cheerTimerRef.current);
+  }, []);
+
+  function cheerScenicLumi() {
+    setLumiCheers((c) => c + 1);
+    setLumiBurstVisible(true);
+    if (cheerTimerRef.current) clearTimeout(cheerTimerRef.current);
+    cheerTimerRef.current = setTimeout(() => setLumiBurstVisible(false), 900);
+  }
 
   volumeRef.current = audioVolume;
   mutedRef.current = audioMuted;
@@ -66,12 +82,67 @@ function ScenicRecordContent({ userId, services = recordServices }) {
       ducked: duckedRef.current,
     });
     audioRef.current = controller;
-    setAudioSupported(controller.getState().supported);
+
+    function syncAudioState(nextState) {
+      setAudioSupported(nextState.supported);
+      setAudioPlaying(nextState.playing);
+      setAutoplayBlocked(Boolean(nextState.blocked));
+    }
+
+    const unsubscribe = controller.onStateChange(syncAudioState);
+    const initialState = userPausedRef.current
+      ? controller.getState()
+      : controller.start(initialThemeRef.current);
+    syncAudioState(initialState);
+
     return () => {
+      unsubscribe();
       controller.dispose();
       if (audioRef.current === controller) audioRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!autoplayBlocked || typeof window === 'undefined') return undefined;
+    const gestureEvents = ['pointerdown', 'keydown', 'touchstart', 'click'];
+    let active = true;
+
+    function removeUnlockListeners() {
+      if (!active) return;
+      active = false;
+      for (const type of gestureEvents) {
+        window.removeEventListener(type, handleUnlockGesture, true);
+      }
+    }
+
+    function handleUnlockGesture(event) {
+      if (!active) return;
+      if (userPausedRef.current || mutedRef.current || volumeRef.current <= 0) {
+        removeUnlockListeners();
+        return;
+      }
+      if (event?.target?.closest?.('.scenic-audio-controls, .scenic-music-toggle')) {
+        return;
+      }
+      const controller = audioRef.current;
+      if (!controller) {
+        removeUnlockListeners();
+        return;
+      }
+      removeUnlockListeners();
+      controller.setDucked(duckedRef.current);
+      controller.unlock().then((nextState) => {
+        if (!nextState || nextState.disposed || audioRef.current !== controller) return;
+        setAudioPlaying(nextState.playing);
+        setAutoplayBlocked(Boolean(nextState.blocked));
+      });
+    }
+
+    for (const type of gestureEvents) {
+      window.addEventListener(type, handleUnlockGesture, { capture: true, passive: true });
+    }
+    return removeUnlockListeners;
+  }, [autoplayBlocked]);
 
   useEffect(() => {
     audioRef.current?.switchTheme(theme.id);
@@ -128,16 +199,19 @@ function ScenicRecordContent({ userId, services = recordServices }) {
     audioRef.current?.switchTheme(resolved.id);
   }
 
-  const soundActive = audioPlaying && !audioMuted;
+  const soundActive = audioPlaying && !audioMuted && !autoplayBlocked;
 
   function toggleMusic() {
     const controller = audioRef.current;
     if (!controller) return;
     if (soundActive) {
+      userPausedRef.current = true;
       controller.stop();
       setAudioPlaying(false);
+      setAutoplayBlocked(false);
       return;
     }
+    userPausedRef.current = false;
     const targetVolume = audioVolume > 0 ? audioVolume : DEFAULT_MUSIC_VOLUME;
     if (audioVolume === 0) setAudioVolume(targetVolume);
     controller.setVolume(targetVolume);
@@ -146,6 +220,7 @@ function ScenicRecordContent({ userId, services = recordServices }) {
     const nextState = controller.start(theme.id);
     setAudioMuted(false);
     setAudioPlaying(nextState.playing);
+    setAutoplayBlocked(Boolean(nextState.blocked));
   }
 
   function handleVolumeChange(event) {
@@ -160,6 +235,10 @@ function ScenicRecordContent({ userId, services = recordServices }) {
     } else if (audioMuted) {
       controller.setMuted(false);
       setAudioMuted(false);
+    }
+    if (nextVolume > 0 && audioPlaying && autoplayBlocked && !userPausedRef.current) {
+      controller.setDucked(duckedRef.current);
+      controller.unlock();
     }
   }
 
@@ -245,6 +324,29 @@ function ScenicRecordContent({ userId, services = recordServices }) {
       />
 
       {topbar}
+
+      {!reviewing && (
+        <div className="scenic-lumi-chip" data-scenic-lumi-cheer={lumiCheers}>
+          {lumiBurstVisible && (
+            <span key={`burst-${lumiCheers}`} className="scenic-lumi-chip-burst" aria-hidden="true">
+              {live ? '✦ ♪' : '♥ ✦'}
+            </span>
+          )}
+          <button
+            type="button"
+            className={`scenic-lumi-chip-btn${live ? ' is-recording' : ''}`}
+            onClick={cheerScenicLumi}
+            aria-label={live ? 'Lumi is listening — tap to send a sparkle' : 'Pat Lumi in scenic mode'}
+          >
+            <span aria-hidden="true">{live ? '✦' : '🌿'}</span>
+            <span>
+              {lumiBurstVisible
+                ? (live ? 'Lumi cheers you on ♪' : 'Lumi wiggles happily ♥')
+                : (live ? 'Lumi is listening…' : 'Lumi is resting here')}
+            </span>
+          </button>
+        </div>
+      )}
 
       {reviewing ? (
         <div className="scenic-review-sheet">

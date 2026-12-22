@@ -146,7 +146,7 @@ test('LumiEffortFlipSvg renders grimacing effort face, sweat drop, and mirrors c
   assert.match(leftHtml, /scale\(-1 1\)/);
 });
 
-test('LumiBlanketSleepSvg renders horizontal pillow, quilted blanket, breathing rig, and z Z z', async () => {
+test('LumiBlanketSleepSvg renders horizontal pillow, quilted blanket, breathing rig, and z Z z with aligned leaf cap', async () => {
   const { LumiBlanketSleepSvg } = await loadLumiModules();
   const html = renderToStaticMarkup(React.createElement(LumiBlanketSleepSvg, { size: 136 }));
 
@@ -154,11 +154,18 @@ test('LumiBlanketSleepSvg renders horizontal pillow, quilted blanket, breathing 
   assert.match(html, /lumi-blanket-pillow/);
   assert.match(html, /lumi-blanket-quilt-clip/);
   assert.match(html, /lumi-blanket-breathe/);
+  assert.match(html, /lumi-blanket-head/);
+  assert.match(html, /lumi-blanket-cap/);
+  assert.doesNotMatch(html, /translate\(59 164\) rotate\(-80\)/);
   assert.match(html, /lumi-sleep-z1/);
   assert.match(html, /lumi-sleep-z2/);
   assert.match(html, /lumi-sleep-z3/);
   assert.match(html, />z<\/text>/);
   assert.match(html, />Z<\/text>/);
+
+  const lumiCss = fs.readFileSync(path.join(LUMI_DIR, 'lumi.css'), 'utf8');
+  assert.match(lumiCss, /\.lumi-blanket-head\b/);
+  assert.match(lumiCss, /\.lumi-blanket-cap\b/);
 });
 
 test('computeCompanionPosition keeps perched Lumi fully visible and anchors flips to outer book edges', async () => {
@@ -252,4 +259,34 @@ test('LumiCompanionWidget shows scenic theme suggestion ONLY on the audio record
   );
   assert.doesNotMatch(recordingHtml, /data-lumi-scenic="true"/);
   assert.match(recordingHtml, /Listening…/);
+});
+
+test('Lumi page-flipping is deactivated in UI flow while LumiEffortFlipSvg and CSS remain intact', async () => {
+  const { LumiCompanionWidget } = await loadLumiModules();
+
+  assert.ok(fs.existsSync(path.join(LUMI_DIR, 'LumiEffortFlipSvg.jsx')));
+  const lumiCss = fs.readFileSync(path.join(LUMI_DIR, 'lumi.css'), 'utf8');
+  assert.match(lumiCss, /\.lumi-state--flipping\b/);
+  assert.match(lumiCss, /\.lumi-effort-sweat\b/);
+
+  const widgetSource = fs.readFileSync(path.join(LUMI_DIR, 'LumiCompanionWidget.jsx'), 'utf8');
+  assert.match(widgetSource, /enablePageFlip\s*=\s*false/);
+  const appShellSource = fs.readFileSync(
+    path.join(ROOT_DIR, 'src/frontend/src/components/layout/AppShell.jsx'),
+    'utf8',
+  );
+  assert.doesNotMatch(appShellSource, /enablePageFlip\s*=\s*\{?\s*true/);
+
+  for (const currentPath of ['/', '/history', '/dashboard', '/reflection']) {
+    const html = renderToStaticMarkup(
+      React.createElement(LumiCompanionWidget, {
+        currentPath,
+        turnKey: currentPath,
+        turnDirection: 'forward',
+      }),
+    );
+    assert.match(html, /lumi-state--perched/);
+    assert.doesNotMatch(html, /lumi-state--flipping/);
+    assert.doesNotMatch(html, /role="dialog"/);
+  }
 });

@@ -8,6 +8,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
   automaticTitle = false, automaticCategory = false, progressMessage = 'Saving…', reviewReady = false, reviewNotice = '',
   aside = null, after = null, leftRun, rightRun, className = '' }) {
   const busy = status === 'saving' || status === 'checking' || status === 'preparing';
+  const locked = busy || status === 'saved';
   const count = journalLength(value.content);
   const words = value.content.trim() ? value.content.trim().split(/\s+/).length : 0;
   const state = status === 'checking' ? 'Checking…' : busy ? progressMessage : status === 'saved' ? 'Saved' : storageStatus === 'unavailable' ? 'Device recovery unavailable' :
@@ -19,7 +20,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
       {reviewNotice && <p className="bk-fine">{reviewNotice}</p>}
     </section>}
     <div className="bk-field journal-editor-category"><label htmlFor="journal-category">Category</label>
-      <select id="journal-category" value={value.category} disabled={busy || readOnly}
+      <select id="journal-category" value={value.category} disabled={locked || readOnly}
         onChange={event => onChange('category', event.target.value)}
         aria-invalid={Boolean(errors.category)}
         aria-describedby={errors.category ? 'journal-category-error' : undefined}>
@@ -30,7 +31,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
       </select>
       {errors.category && <p id="journal-category-error" className="aj-error" role="alert">{errors.category}</p>}</div>
     <div className="bk-field journal-editor-date"><label htmlFor="journal-date">Journal date</label>
-      <input id="journal-date" type="date" value={value.journal_date} readOnly={busy || readOnly} required
+      <input id="journal-date" type="date" value={value.journal_date} readOnly={locked || readOnly} required
         min="0001-01-01" max="9999-12-31" onChange={event => onChange('journal_date', event.target.value)}
         aria-invalid={Boolean(errors.journal_date)} aria-describedby={errors.journal_date ? 'journal-date-error' : undefined} />
       {errors.journal_date && <p id="journal-date-error" className="aj-error" role="alert">{errors.journal_date}</p>}</div>
@@ -47,7 +48,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
   </>;
   const right = <div className="bk-fill journal-editor-sheet">
     <label className="visually-hidden" htmlFor="journal-title">Title</label>
-    <input id="journal-title" className="journal-editor-title" value={value.title} readOnly={busy || readOnly}
+    <input id="journal-title" className="journal-editor-title" value={value.title} readOnly={locked || readOnly}
       placeholder={automaticTitle ? 'Title' : 'Untitled page'}
       onChange={event => onChange('title', event.target.value)}
       aria-invalid={Boolean(errors.title)}
@@ -55,7 +56,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
     {errors.title && <p id="journal-title-error" className="aj-error" role="alert">{errors.title}</p>}
     <label className="visually-hidden" htmlFor="journal-content">What’s on your mind?</label>
     <textarea id="journal-content" className="bk-ruled journal-editor-text" value={value.content} onChange={event => onChange('content', event.target.value)}
-      rows={14} readOnly={busy || readOnly} required placeholder="Start here…"
+      rows={14} readOnly={locked || readOnly} required placeholder="Start here…"
       aria-invalid={Boolean(errors.content) || count > MAX_JOURNAL_LENGTH}
       aria-describedby={`journal-content-count${showArtDisclosure ? ' journal-art-disclosure' : ''}${errors.content ? ' journal-content-error' : ''}`} />
     {errors.content && <p id="journal-content-error" className="aj-error" role="alert">{errors.content}</p>}
@@ -72,8 +73,8 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
     <span className="bk-meta-s journal-editor-progress"><span id="journal-content-count" className={count > MAX_JOURNAL_LENGTH ? 'aj-error' : ''}>
       {count.toLocaleString()}/{MAX_JOURNAL_LENGTH.toLocaleString()}</span> · <span role="status">{state}</span></span>
     <span className="gap" />
-    <button type="button" className="aj-btn aj-btn-quiet" onClick={onDiscard} disabled={busy}>{discardLabel}</button>
-    <button type="submit" className="aj-btn" disabled={busy || saveDisabled || status === 'uncertain'}>{status === 'checking' ? 'Checking…' : busy ? progressMessage : submitLabel}</button>
+    <button type="button" className="aj-btn aj-btn-quiet" onClick={onDiscard} disabled={locked}>{discardLabel}</button>
+    <button type="submit" className="aj-btn" disabled={locked || saveDisabled || status === 'uncertain'}>{status === 'checking' ? 'Checking…' : busy ? progressMessage : submitLabel}</button>
   </div>;
   return <Spread as="form" className={`journal-editor ${className}`.trim()} onSubmit={onSubmit} noValidate aria-label="Journal editor" aria-busy={busy}
     leftRun={leftRun} rightRun={rightRun} left={left} right={right} rightFoot={foot} />;

@@ -156,6 +156,55 @@ export function resolveLumiPose({
   return 'reading';
 }
 
+export const LUMI_REACTIONS = [
+  { kind: 'heart', symbol: '♥', label: 'Pat Lumi', note: 'Lumi wiggles happily!' },
+  { kind: 'sparkle', symbol: '✦', label: 'Sparkle', note: 'Lantern glow boosted!' },
+  { kind: 'cheer', symbol: '♪', label: 'Warm Tea', note: 'Cozy chamomile vibes!' },
+  { kind: 'leaf', symbol: '✿', label: 'Leaf Boop', note: 'Leaf sprout perks up!' },
+];
+
+export function resolvePageWhisper({
+  currentPath = '/',
+  sleepPhase = 'awake',
+  isRecording = false,
+  isWriting = false,
+  isReflecting = false,
+  hasEntryToday = false,
+  streakDays = 0,
+} = {}) {
+  if (sleepPhase === 'sleeping') return 'Zzz… tap gently to wake Lumi';
+  if (sleepPhase === 'drowsy') return 'Getting sleepy… tap for a cozy note';
+  if (isRecording) return "I'm listening right beside you ♪";
+  if (isWriting) return 'Cheering on every word ✦';
+  if (isReflecting) return 'Gathering gentle patterns for you';
+
+  const normalized = String(currentPath || '/').replace(/\/+$/, '') || '/';
+  if (normalized === '/' || normalized === '/today') {
+    if (!hasEntryToday) {
+      return streakDays > 0
+        ? `${streakDays}-day lantern glows — write a tiny note!`
+        : "Today's page is ready whenever you are";
+    }
+    return "Lovely work today — tap me for a cheer!";
+  }
+  if (normalized.startsWith('/history') || normalized.startsWith('/calendar')) {
+    return 'Revisiting favorite memories together';
+  }
+  if (normalized.startsWith('/reflect') || normalized.startsWith('/reflection-chat')) {
+    return 'Quiet thoughts become clearer here';
+  }
+  if (normalized.startsWith('/journal')) {
+    return 'Turning through your journal pages';
+  }
+  if (normalized.startsWith('/recap')) {
+    return 'Look how bright your year has been!';
+  }
+  if (normalized.startsWith('/settings')) {
+    return 'Tidying up your cozy nook';
+  }
+  return 'Tap Lumi for a cozy note ♥';
+}
+
 export const IDLE_SLEEP_MIN_MS = 25000;
 export const IDLE_SLEEP_MAX_MS = 45000;
 

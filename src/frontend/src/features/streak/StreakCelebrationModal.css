@@ -176,9 +176,225 @@
   align-items: center;
 }
 
+/* Duolingo-Inspired Geometric Flame Hero */
+.aj-streak-flame-stage {
+  --aj-flame-ring-inner: #ff9f1c;
+  --aj-flame-ring-outer: #ffd166;
+  position: relative;
+  width: 240px;
+  height: 224px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.2rem;
+}
+
+.aj-flame-tier--spark {
+  --aj-flame-ring-inner: #ffb36b;
+  --aj-flame-ring-outer: #ffe2a8;
+}
+
+.aj-flame-tier--blaze {
+  --aj-flame-ring-inner: #ff5400;
+  --aj-flame-ring-outer: #ffb703;
+}
+
+.aj-flame-tier--supernova {
+  --aj-flame-ring-inner: #38bdf8;
+  --aj-flame-ring-outer: #a855f7;
+}
+
+.aj-flame-tier--legend {
+  --aj-flame-ring-inner: #fde047;
+  --aj-flame-ring-outer: #f43f5e;
+}
+
+@media (max-width: 600px) {
+  .aj-streak-flame-stage {
+    width: 196px;
+    height: 184px;
+  }
+}
+
+.aj-flame-svg {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+@keyframes ajFlameRaysSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes ajFlameRaysPulse {
+  0%, 100% { transform: scale(0.96); opacity: 0.56; }
+  50%      { transform: scale(1.08); opacity: 0.85; }
+}
+
+.aj-flame-rays {
+  position: absolute;
+  inset: -34px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.45);
+  transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aj-flame-rays.is-lit {
+  opacity: 0.82;
+  transform: scale(1);
+}
+
+.aj-flame-rays svg {
+  width: 100%;
+  height: 100%;
+  animation: ajFlameRaysSpin 20s linear infinite;
+}
+
+.aj-flame-rays.is-lit svg g {
+  transform-origin: 120px 124px;
+  animation: ajFlameRaysPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes ajFlameShockExpand {
+  0%   { transform: scale(0.28); opacity: 0.92; border-width: 7px; }
+  100% { transform: scale(2.4); opacity: 0; border-width: 1px; }
+}
+
+.aj-flame-shock {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 88px;
+  height: 88px;
+  margin-left: -44px;
+  margin-top: -44px;
+  border-radius: 999px;
+  border: 6px solid var(--aj-flame-ring-inner);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.aj-flame-shock--outer {
+  border-color: var(--aj-flame-ring-outer);
+}
+
+.aj-flame-shock.is-active {
+  animation: ajFlameShockExpand 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.aj-flame-shock--outer.is-active {
+  animation: ajFlameShockExpand 0.88s 0.08s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes ajFlameIgnitePop {
+  0%   { transform: scale(0.32) translateY(28px); opacity: 0; }
+  52%  { transform: scale(1.13, 0.92) translateY(-6px); opacity: 1; }
+  76%  { transform: scale(0.96, 1.05) translateY(2px); opacity: 1; }
+  100% { transform: scale(1, 1) translateY(0); opacity: 1; }
+}
+
+@keyframes ajFlameFlickerOuter {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  33%      { transform: scale(1.03, 1.05) skewX(-1.5deg); }
+  66%      { transform: scale(0.98, 1.02) skewX(1.5deg); }
+}
+
+@keyframes ajFlameFlickerCore {
+  0%, 100% { transform: scale(1, 1) translateY(0); }
+  50%      { transform: scale(1.05, 1.08) translateY(-2px); }
+}
+
+@keyframes ajFlameLickWave {
+  0%, 100% { transform: rotate(0deg) scaleY(1); }
+  50%      { transform: rotate(-5deg) scaleY(1.08); }
+}
+
+@keyframes ajFlameSparkFloat {
+  0%, 100% { transform: translateY(0) scale(0.85) rotate(0deg); opacity: 0.7; }
+  50%      { transform: translateY(-7px) scale(1.18) rotate(16deg); opacity: 1; }
+}
+
+@keyframes ajFlameOrbitSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes ajFlameWingFlap {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50%      { transform: rotate(-4deg) scale(1.05); }
+}
+
+.aj-flame-body {
+  transform-origin: 120px 190px;
+}
+
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-body {
+  animation: ajFlameIgnitePop 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-outer {
+  transform-origin: 120px 194px;
+  animation: ajFlameFlickerOuter 1.35s ease-in-out infinite;
+}
+
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-mid,
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-core {
+  transform-origin: 120px 192px;
+  animation: ajFlameFlickerCore 0.95s ease-in-out infinite;
+}
+
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-lick--left {
+  transform-origin: 78px 156px;
+  animation: ajFlameLickWave 1.1s ease-in-out infinite;
+}
+
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-lick--right {
+  transform-origin: 162px 156px;
+  animation: ajFlameLickWave 1.1s 0.25s ease-in-out infinite reverse;
+}
+
+.aj-flame-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-spark--1 { animation: ajFlameSparkFloat 1.5s ease-in-out infinite; }
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-spark--2 { animation: ajFlameSparkFloat 1.7s 0.2s ease-in-out infinite; }
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-spark--3 { animation: ajFlameSparkFloat 1.4s 0.4s ease-in-out infinite; }
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-spark--4 { animation: ajFlameSparkFloat 1.8s 0.1s ease-in-out infinite; }
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-spark--5 { animation: ajFlameSparkFloat 1.6s 0.5s ease-in-out infinite; }
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-spark--6 { animation: ajFlameSparkFloat 1.9s 0.3s ease-in-out infinite; }
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-spark--7 { animation: ajFlameSparkFloat 1.55s 0.15s ease-in-out infinite; }
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-spark--8 { animation: ajFlameSparkFloat 1.65s 0.45s ease-in-out infinite; }
+.aj-streak-flame-stage.is-ignited:not(.is-reduced) .aj-flame-spark--9 { animation: ajFlameSparkFloat 1.35s 0.25s ease-in-out infinite; }
+
+.aj-flame-orbit--inner {
+  transform-origin: 120px 132px;
+  animation: ajFlameOrbitSpin 4.2s linear infinite;
+}
+
+.aj-flame-orbit--outer {
+  transform-origin: 120px 132px;
+  animation: ajFlameOrbitSpin 6.4s linear infinite reverse;
+}
+
+.aj-flame-wing--left {
+  transform-origin: 84px 132px;
+  animation: ajFlameWingFlap 2.2s ease-in-out infinite;
+}
+
+.aj-flame-wing--right {
+  transform-origin: 156px 132px;
+  animation: ajFlameWingFlap 2.2s ease-in-out infinite reverse;
+}
+
 @keyframes ajNumPop {
-  0%   { opacity: 0; transform: scale(0.35) translateY(24px); }
-  60%  { opacity: 1; transform: scale(1.14) translateY(-5px); }
+  0%   { opacity: 0; transform: scale(0.65) translateY(10px); }
+  60%  { opacity: 1; transform: scale(1.08) translateY(-3px); }
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
@@ -191,7 +407,7 @@
 }
 
 .aj-streak-num-wrap.is-visible {
-  animation: ajNumPop 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ajNumPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .aj-streak-badge {

@@ -22,7 +22,7 @@
   --scenic-glass-muted: rgba(248, 243, 232, 0.78);
   --scenic-glass-active-bg: rgba(252, 246, 234, 0.94);
   --scenic-glass-active-ink: #1f332c;
-  --scenic-paper: color-mix(in srgb, var(--aj-surface, #fffefa) 92%, #f4eee1);
+  --scenic-paper: color-mix(in srgb, color-mix(in srgb, var(--aj-surface, #fffefa) 88%, #f4eee1) 86%, transparent);
   --scenic-paper-border: color-mix(in srgb, var(--bk-text) 16%, transparent);
 
   position: fixed;
@@ -237,13 +237,15 @@
   outline-offset: 2px;
 }
 
-/* ── Floating Warm-Paper Recording Dock ───────────────────────────────────── */
+/* ── Floating Warm-Paper Frosted-Glass Recording HUD ─────────────────────── */
 .scenic-dock {
   position: relative;
   z-index: 10;
-  width: min(860px, calc(100vw - 32px));
-  margin: auto auto 20px;
-  padding: 18px 22px;
+  align-self: flex-start;
+  width: min(460px, calc(44vw - 24px));
+  max-height: calc(100dvh - 150px);
+  margin: auto 0 24px 24px;
+  padding: 18px 20px;
   border-radius: 22px;
   background: var(--scenic-paper);
   border: 1px solid var(--scenic-paper-border);
@@ -252,19 +254,21 @@
   color: var(--bk-text);
   box-shadow:
     0 22px 54px rgba(12, 22, 20, 0.34),
-    0 2px 0 rgba(255, 255, 255, 0.55) inset;
+    0 2px 0 rgba(255, 255, 255, 0.52) inset;
   display: grid;
-  grid-template-columns: minmax(210px, 260px) minmax(0, 1fr);
-  gap: 16px 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
   align-items: stretch;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 [data-theme="dark"] .scenic-dock {
-  --scenic-paper: rgba(31, 45, 39, 0.92);
-  --scenic-paper-border: rgba(215, 232, 220, 0.18);
+  --scenic-paper: rgba(26, 39, 34, 0.84);
+  --scenic-paper-border: rgba(215, 232, 220, 0.2);
   box-shadow:
     0 24px 56px rgba(0, 0, 0, 0.48),
-    0 1px 0 rgba(255, 255, 255, 0.08) inset;
+    0 1px 0 rgba(255, 255, 255, 0.1) inset;
 }
 
 .scenic-dock-controls {
@@ -279,10 +283,10 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 170px;
-  max-height: 230px;
-  border-left: 1px solid var(--bk-line);
-  padding-left: 20px;
+  min-height: 112px;
+  max-height: 220px;
+  border-top: 1px solid var(--bk-line);
+  padding-top: 14px;
 }
 
 .scenic-dock-header {
@@ -423,8 +427,8 @@
 
 .scenic-dock .record-live {
   flex: 1;
-  min-height: 132px;
-  max-height: 196px;
+  min-height: 96px;
+  max-height: 176px;
   overflow-y: auto;
   padding: 2px 6px 2px 0;
   color: var(--bk-text);
@@ -614,6 +618,247 @@
   animation: scenicLumiBreathe 4.2s ease-in-out infinite;
 }
 
+/* Ongoing Idle Lumi animations */
+.scenic-lumi.is-idle .scenic-lumi-rig {
+  animation: scenicLumiIdleSway 4.8s ease-in-out infinite;
+}
+
+.scenic-lumi.is-recording .scenic-lumi-rig {
+  animation: scenicLumiListenBob 2.4s ease-in-out infinite;
+}
+
+.scenic-lumi--fishing.is-recording .scenic-lumi-rig {
+  animation: scenicLumiFishingPerk 2.2s ease-in-out infinite;
+}
+
+.scenic-lumi-eyes--idle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: scenicEyeBlink 4.8s infinite;
+}
+
+.scenic-lumi-cap {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: scenicCapBob 4.2s ease-in-out infinite;
+}
+
+.scenic-lumi-cap--attentive {
+  animation: scenicCapWiggle 1.8s ease-in-out infinite;
+}
+
+.scenic-lumi-foot--left {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: scenicFootSwing 3.4s ease-in-out infinite;
+}
+
+.scenic-lumi-foot--right {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: scenicFootSwing 3.4s ease-in-out -1.7s infinite;
+}
+
+.scenic-lumi.is-recording .scenic-lumi-foot--left,
+.scenic-lumi.is-recording .scenic-lumi-foot--right {
+  animation-duration: 1.8s;
+}
+
+.scenic-fishing-rod {
+  transform-box: fill-box;
+  transform-origin: bottom right;
+  animation: scenicRodSway 4.8s ease-in-out infinite;
+}
+
+.scenic-backdrop.is-recording .scenic-fishing-rod {
+  animation-duration: 2.3s;
+}
+
+.scenic-tea-cup-motion {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: scenicTeaTilt 4.6s ease-in-out infinite;
+}
+
+.scenic-lumi.is-recording .scenic-tea-cup-motion {
+  animation: none;
+  transform: translateY(3px);
+}
+
+.scenic-campfire-lantern-rig {
+  transform-box: fill-box;
+  transform-origin: bottom right;
+  animation: scenicLanternSwing 4.6s ease-in-out infinite;
+}
+
+.scenic-lumi.is-recording .scenic-campfire-lantern-rig {
+  animation: scenicLanternLift 2.6s ease-in-out infinite;
+}
+
+.scenic-listening-waves {
+  pointer-events: none;
+}
+
+.scenic-wave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: scenicListenWave 1.9s ease-out infinite;
+}
+
+.scenic-wave--2 {
+  animation-delay: 0.55s;
+}
+
+.scenic-idle-sparkles {
+  pointer-events: none;
+}
+
+.scenic-idle-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.scenic-idle-sparkle--1 {
+  animation: scenicIdleSparkle 4.2s ease-in-out infinite;
+}
+
+.scenic-idle-sparkle--2 {
+  animation: scenicIdleSparkle 5.1s ease-in-out 1.4s infinite;
+}
+
+.scenic-idle-sparkle--3 {
+  animation: scenicIdleNote 4.8s ease-in-out 0.8s infinite;
+}
+
+@keyframes scenicLumiIdleSway {
+  0%, 100% { transform: translateY(0) rotate(-0.8deg) scale(1, 1); }
+  50% { transform: translateY(-2.5px) rotate(1deg) scale(1.018, 0.985); }
+}
+
+@keyframes scenicLumiListenBob {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-4px) scale(1.022, 0.985); }
+}
+
+@keyframes scenicLumiFishingPerk {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(-4px, -3px) rotate(-2deg); }
+}
+
+@keyframes scenicEyeBlink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+@keyframes scenicCapBob {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(-2deg) translateY(-1px); }
+}
+
+@keyframes scenicCapWiggle {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+  50% { transform: rotate(3.2deg) translateY(-2px); }
+}
+
+@keyframes scenicFootSwing {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(6deg); }
+}
+
+@keyframes scenicRodSway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-1.6deg); }
+}
+
+@keyframes scenicTeaTilt {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-2.5px) rotate(-3deg); }
+}
+
+@keyframes scenicLanternSwing {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+@keyframes scenicLanternLift {
+  0%, 100% { transform: translateY(-2px) rotate(-1.5deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+
+@keyframes scenicListenWave {
+  0% { opacity: 0.15; transform: scale(0.92); }
+  45% { opacity: 0.92; transform: scale(1.06); }
+  100% { opacity: 0.15; transform: scale(1.16); }
+}
+
+@keyframes scenicIdleSparkle {
+  0%, 100% { opacity: 0.2; transform: translateY(3px) scale(0.75); }
+  50% { opacity: 0.95; transform: translateY(-6px) scale(1.12); }
+}
+
+@keyframes scenicIdleNote {
+  0%, 100% { opacity: 0.18; transform: translate(0, 4px) rotate(-4deg); }
+  50% { opacity: 0.88; transform: translate(4px, -9px) rotate(5deg); }
+}
+
+/* Interactive non-obstructive scenic Lumi HUD chip */
+.scenic-lumi-chip {
+  position: relative;
+  z-index: 9;
+  align-self: flex-end;
+  margin: 10px 20px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scenic-lumi-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--scenic-glass-border);
+  background: var(--scenic-glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--scenic-glass-ink);
+  font-family: var(--bk-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(10, 18, 16, 0.22);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.scenic-lumi-chip-btn:hover {
+  background: var(--scenic-glass-bg-hover);
+  transform: translateY(-1px);
+}
+
+.scenic-lumi-chip-btn.is-recording {
+  border-color: rgba(255, 224, 148, 0.48);
+  color: #fff5d6;
+}
+
+.scenic-lumi-chip-burst {
+  position: absolute;
+  right: 12px;
+  top: -18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffe28a;
+  text-shadow: 0 2px 8px rgba(12, 20, 19, 0.6);
+  pointer-events: none;
+  animation: scenicIdleSparkle 0.9s ease-out forwards;
+}
+
+@media (max-width: 900px) {
+  .scenic-lumi-chip {
+    margin: 8px 12px 0;
+  }
+}
+
 .scenic-lantern-halo {
   transform-box: fill-box;
   transform-origin: center;
@@ -686,29 +931,41 @@
   }
 
   .scenic-dock {
-    width: calc(100vw - 24px);
-    margin: auto auto 12px;
-    padding: 14px 16px;
-    grid-template-columns: 1fr;
-    gap: 12px;
+    align-self: stretch;
+    width: calc(100vw - 20px);
+    max-height: 38dvh;
+    margin: auto auto 10px;
+    padding: 12px 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .scenic-dock-transcript {
-    border-left: 0;
     border-top: 1px solid var(--bk-line);
-    padding-left: 0;
-    padding-top: 12px;
-    min-height: 112px;
-    max-height: 26dvh;
+    padding-top: 10px;
+    min-height: 82px;
+    max-height: 140px;
   }
 
   .scenic-dock .record-live {
-    min-height: 92px;
-    max-height: 20dvh;
+    min-height: 68px;
+    max-height: 110px;
   }
 
   .scenic-dock .record-orbit {
-    width: 102px;
+    width: 84px;
+  }
+
+  .scenic-dock .record-label,
+  .scenic-dock .record-phase-title {
+    margin: 4px 0 2px;
+    font-size: 14.5px;
+  }
+
+  .scenic-dock .record-duration span {
+    font-size: 19px;
   }
 
   .scenic-review-sheet {

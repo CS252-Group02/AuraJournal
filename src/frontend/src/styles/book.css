@@ -113,11 +113,12 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
   }
   .book-tabs a {
     width: 30px; padding: 14px 7px; border-radius: 0 8px 8px 0; writing-mode: vertical-rl;
-    color: var(--aj-ink); font: 500 11.5px / 1 var(--bk-sans); text-decoration: none; opacity: .75;
+    color: var(--aj-ink); font: 500 11.5px / 1 var(--bk-sans); text-decoration: none; opacity: .94;
     transition: width 150ms ease-out, opacity 150ms ease-out;
   }
   .book-tabs a:hover { opacity: 1; }
   .book-tabs a.is-current { width: 36px; opacity: 1; }
+  .book-tabs a.is-current:not(.tone-wrapped) { box-shadow: inset 3px 0 color-mix(in srgb, var(--aj-ink) 42%, transparent); }
   .book-tabs a.tone-wrapped {
     position: relative; overflow: hidden; margin-top: 10px; width: 34px; opacity: .96;
     background: linear-gradient(160deg, #f6d57f 0%, #dfa642 52%, #c98628 100%);
@@ -140,13 +141,14 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
     .book-tabs a.tone-wrapped::after { animation: none; }
   }
   .book-tabs a:focus-visible { outline: 2px solid var(--aj-focus); outline-offset: 2px; opacity: 1; }
-  .book-tabs .tone-sage { background: color-mix(in srgb, var(--tone-sage) 78%, var(--aj-ink)); }
-  .book-tabs .tone-butter { background: color-mix(in srgb, var(--tone-butter) 78%, var(--aj-ink)); }
-  .book-tabs .tone-rose { background: color-mix(in srgb, var(--tone-rose) 78%, var(--aj-ink)); }
-  .book-tabs .tone-lavender { background: color-mix(in srgb, var(--tone-lavender) 78%, var(--aj-ink)); }
-  .book-tabs .tone-sky { background: color-mix(in srgb, var(--tone-sky) 78%, var(--aj-ink)); }
+  .book-tabs .tone-sage { background: color-mix(in srgb, var(--tone-sage) 70%, var(--aj-ink)); }
+  .book-tabs .tone-butter { background: color-mix(in srgb, var(--tone-butter) 70%, var(--aj-ink)); }
+  .book-tabs .tone-rose { background: color-mix(in srgb, var(--tone-rose) 70%, var(--aj-ink)); }
+  .book-tabs .tone-lavender { background: color-mix(in srgb, var(--tone-lavender) 70%, var(--aj-ink)); }
+  .book-tabs .tone-sky { background: color-mix(in srgb, var(--tone-sky) 70%, var(--aj-ink)); }
   .book-tabs .tone-paper { background: var(--book-edge); }
   :root[data-theme="dark"] .book-tabs a { opacity: .9; }
+  :root[data-theme="dark"] .book-tabs a:not(.tone-wrapped) { opacity: .96; }
   :root[data-theme="dark"] .book-tabs :is(.tone-sage, .tone-butter, .tone-rose, .tone-lavender, .tone-sky) { filter: saturate(1.5) brightness(1.15); }
   :root[data-theme="dark"] .book-tabs a.is-current { opacity: 1; filter: saturate(1.7) brightness(1.3); }
 }
