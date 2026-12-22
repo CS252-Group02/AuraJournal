@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { playPageTurn } from "../lib/pageTurnSound.js";
 import StreakFlameHero from "../features/streak/StreakFlameHero.jsx";
 
 const ASSETS = {
@@ -698,7 +699,10 @@ export default function LandingPage() {
                   type="button"
                   role="tab"
                   aria-selected={activeTab === t.key}
-                  onClick={() => setActiveTab(t.key)}
+                  onClick={() => {
+                    if (activeTab !== t.key) playPageTurn();
+                    setActiveTab(t.key);
+                  }}
                   className={`aj-tab ${t.isRecap ? "aj-tab--recap" : ""} ${activeTab === t.key ? "is-active" : ""}`}
                   style={{ background: t.bg, border: `1px solid ${t.border}` }}
                 >

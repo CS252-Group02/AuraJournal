@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from '../../lib/motion.js';
+import { playPageTurn } from '../../lib/pageTurnSound.js';
 
 export const SPREAD_QUERY = '(min-width: 1180px)';
 const DURATION = 820, EASING = 'cubic-bezier(.45, .05, .25, 1)', SCROLLERS = '.book-scroll, .book-facing';
@@ -120,6 +121,7 @@ function flip(book, host, { direction, left, right }) {
     { transform: `${view} rotateY(${forward ? -90 : 90}deg) translateZ(20px)`, offset: .5 },
     { transform: `${view} rotateY(${forward ? -180 : 180}deg)` },
   ], timing);
+  playPageTurn();
   frontShade.animate([{ opacity: 0 }, { opacity: 1, offset: .5 }, { opacity: 1 }], timing);
   backShade.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], timing);
   castShade.animate([{ opacity: 1 }, { opacity: 0, offset: .6 }, { opacity: 0 }], timing);
