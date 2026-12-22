@@ -39,12 +39,12 @@ export default function Register() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout tagline="Where every emotion finds its color.">
       <form className="login-form" onSubmit={submit} noValidate>
-        <h1 className="login-title">Create account</h1>
-        <p className="login-subtitle">Use 15–128 characters and avoid common passwords.</p>
+        <h1 className="visually-hidden">Create account</h1>
 
         <Field id="email" label="Email address" placeholder="you@example.com" type="email" autoComplete="email" value={form.email} onChange={set('email')} error={errors.email} />
+        <p className="login-hint">Use 15–128 characters and avoid common passwords.</p>
         <Field id="password" label="Password" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} error={errors.password} />
         <Field id="confirm" label="Confirm password" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} error={errors.confirm} />
 

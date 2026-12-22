@@ -26,7 +26,7 @@ function installFixture() {
   };
 }
 
-test('guest forms stay centered, support keyboard submission and handle errors safely', {
+test('guest forms stay centered in their card beside the artwork, support keyboard submission and handle errors safely', {
   skip: !binary && 'Set BROWSER_BIN', timeout: 120000,
 }, async context => {
   const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'),
@@ -63,9 +63,12 @@ test('guest forms stay centered, support keyboard submission and handle errors s
         assert.ok(await evaluate(`(() => {
           const rect = selector => document.querySelector(selector).getBoundingClientRect();
           const form = rect('form'), header = rect('header'), footer = rect('footer');
+          const card = rect('.login-card'), hero = rect('.login-hero'), art = rect('.login-art');
           return document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
             (innerHeight < 720 || document.documentElement.scrollHeight <= innerHeight) &&
-            Math.abs(form.left + form.right - document.documentElement.clientWidth) < 2 &&
+            Math.abs(form.left + form.right - card.left - card.right) < 2 &&
+            (innerWidth > 820 ? hero.right <= card.left : hero.bottom <= card.top) && hero.height >= 180 &&
+            art.width === document.documentElement.clientWidth &&
             Math.abs(form.top + form.bottom - header.bottom - footer.top) < 2 &&
             form.bottom <= footer.top && rect('.appearance-toggle').left > document.documentElement.clientWidth / 2 &&
             rect('input').height >= 44 && rect('.login-button').height >= 44;
