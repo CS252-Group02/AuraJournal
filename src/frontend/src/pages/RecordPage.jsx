@@ -16,7 +16,7 @@ import { useLumiSignal } from '../components/lumi/lumiContext.js';
 
 function RecordContent({ userId, services }) {
   const model = useRecordFlow(services);
-  useLumiSignal({ isRecording: model.phase === 'recording' || model.phase === 'connecting' });
+  useLumiSignal({ isRecording: ['connecting', 'recording', 'finalizing'].includes(model.phase) });
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const back = resolveJournalOrigin(location.state?.journalOrigin, userId)

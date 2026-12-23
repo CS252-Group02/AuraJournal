@@ -21,6 +21,9 @@ import EntryArtwork from '../features/journal/EntryArtwork.jsx';
 import { categoryLabel, hasJournalChanges } from '../features/journal/journalValidation.js';
 import { journalReturn } from '../features/journal/journalNavigation.js';
 import { useLumi } from '../components/lumi/lumiContext.js';
+import { analyzeLocalMood } from '../features/music/localMoodAnalyzer.js';
+import { fetchEntryMood, saveEntryMood } from '../features/music/musicApi.js';
+import { useMusic } from '../features/music/MusicContext.jsx';
 
 function summaryError(error) {
   if (error.status === 503) return 'The AI is resting right now. Try again in a little while.';
@@ -61,6 +64,8 @@ function Reflection({ entry, onSummarize, state }) {
 
 function SavedEntry({ entry, userId, source, top }) {
   const navigate = useNavigate(), location = useLocation();
+  const lumi = useLumi();
+  const music = useMusic();
   const [editing, setEditing] = useState(() => {
     const recovered = createJournalDraftStore({ userId, draftId: `edit:${entry.id}` }).read();
     return recovered.status === 'restored' && (recovered.attempt === 'uncertain' || hasJournalChanges(recovered.draft, recovered.base));
@@ -73,6 +78,37 @@ function SavedEntry({ entry, userId, source, top }) {
     active.current = true; setLastOpened(userId, entry.id);
     return () => { active.current = false; ++generation.current; request.current?.abort(); };
   }, [userId, entry.id]);
+  const setViewingEntryMood = music?.setViewingEntryMood;
+  const clearViewingEntryMood = music?.clearViewingEntryMood;
+  const triggerLumiMood = lumi?.triggerMood;
+  useEffect(() => {
+    if (editing || !setViewingEntryMood) return undefined;
+    const controller = new AbortController();
+    const epoch = getAuthEpoch();
+    const fallbackLevel = analyzeLocalMood(entry.content).level;
+    const isJustSaved = location.state?.createdEntryId === entry.id;
+    fetchEntryMood(entry.id, { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted || epoch !== getAuthEpoch()) return;
+        const hasServerMood = Number.isInteger(result?.mood_level);
+        if (!hasServerMood && isJustSaved) {
+          setViewingEntryMood(entry.id, fallbackLevel);
+          return;
+        }
+        const level = hasServerMood ? result.mood_level : fallbackLevel;
+        setViewingEntryMood(entry.id, level);
+        triggerLumiMood?.(level);
+      })
+      .catch(() => {
+        if (controller.signal.aborted || epoch !== getAuthEpoch()) return;
+        setViewingEntryMood(entry.id, fallbackLevel);
+        if (!isJustSaved) triggerLumiMood?.(fallbackLevel);
+      });
+    return () => {
+      controller.abort();
+      clearViewingEntryMood?.();
+    };
+  }, [entry.id, entry.content_version, entry.updated_at, editing, setViewingEntryMood, clearViewingEntryMood, triggerLumiMood]);
   useJournalNavigationGuard(() => !locked.current, busy, { enabled: !editing });
   function startEdit() {
     ++generation.current; request.current?.abort(); locked.current = false;
@@ -127,7 +163,21 @@ function SavedEntry({ entry, userId, source, top }) {
     {editing ? <SavedJournalEditor userId={userId} entry={entry} onServerChanged={source.replace} {...runs}
       aside={<>{top}{status}<h1 className="bk-h entry-edit-heading">Editing <span className="bk-soft">{presentation.title}</span></h1></>}
       onCancel={() => setEditing(false)} onSaved={(updated, cleared) => {
+        const contentChanged = updated.content !== entry.content;
         source.replace(updated); setEditing(false); setNotice(cleared ? 'Changes saved.' : 'Changes saved. The device edit draft could not be cleared; discard the retained copy when storage is available.');
+        if (contentChanged && music?.commitSavedEntryMood) {
+          const epoch = getAuthEpoch();
+          const localLevel = analyzeLocalMood(updated.content).level;
+          music.commitSavedEntryMood(updated, localLevel);
+          saveEntryMood(updated.id, { analyze: true, fallbackMoodLevel: localLevel })
+            .then(result => {
+              if (epoch !== getAuthEpoch()) return;
+              if (result && Number.isInteger(result.mood_level)) {
+                music.commitSavedEntryMood(updated, result.mood_level);
+              }
+            })
+            .catch(() => {});
+        }
       }} /> : <Spread className="entry-spread" {...runs}
       left={discuss ? <ContextDiscussion context={`entry:${entry.id}`} label={presentation.title} onBack={() => setDiscuss(false)} /> : <>
         {top}{status}

@@ -6,6 +6,9 @@ import { useJournalDraft } from './useJournalDraft.js';
 import { useJournalSave } from './useJournalSave.js';
 import { useJournalNavigationGuard } from './useJournalNavigationGuard.js';
 import { validateJournalDraft } from './journalValidation.js';
+import { analyzeLocalMood } from '../music/localMoodAnalyzer.js';
+import { saveEntryMood } from '../music/musicApi.js';
+import { useMusic } from '../music/MusicContext.jsx';
 
 const STREAK_EVENT_TIMEOUT_MS = 650;
 
@@ -13,6 +16,7 @@ export function useJournalEditor({ userId, draftId, initialValue, additionalWork
   onSaved, onDiscard, leaveMessage, canSave, persistEmpty, autoReview = false,
   discardMessage = 'Discard this unfinished journal? Your writing will be removed from this tab.' }) {
   const navigate = useNavigate(), location = useLocation();
+  const music = useMusic();
   const origin = resolveJournalOrigin(location.state?.journalOrigin, userId);
   const draft = useJournalDraft({ userId, draftId, initialValue, persistEmpty });
   const leaving = useRef(false);
@@ -62,6 +66,21 @@ export function useJournalEditor({ userId, draftId, initialValue, additionalWork
     }
 
     if (!mountedRef.current || epoch !== getAuthEpoch()) return;
+    // Update today's music and Lumi mood immediately with local estimate, then refine with Groq AI.
+    const localLevel = analyzeLocalMood(entry.content).level;
+    music?.commitSavedEntryMood?.(entry, localLevel);
+    if (music?.commitSavedEntryMood) {
+      saveEntryMood(entry.id, { analyze: true, fallbackMoodLevel: localLevel })
+        .then(result => {
+          if (epoch !== getAuthEpoch()) return;
+          if (result && Number.isInteger(result.mood_level)) {
+            music.commitSavedEntryMood(entry, result.mood_level);
+          }
+        })
+        .catch(() => {
+          // Keep the local mood already applied if backend/AI is unavailable.
+        });
+    }
     onSaved?.(entry);
     // The detail and subsequent lists read fresh server data on mount. Replace
     // the completed editor so browser Back cannot reopen a saved submission.

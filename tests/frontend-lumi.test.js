@@ -49,9 +49,9 @@ async function loadLumiModules() {
   return mod.exports;
 }
 
-test('all 12 Lumi SVG assets exist in src/frontend/public/lumi/', () => {
+test('all 17 Lumi SVG assets exist in src/frontend/public/lumi/', () => {
   const poses = Object.values(LUMI_POSES);
-  assert.equal(poses.length, 12);
+  assert.equal(poses.length, 17);
   for (const pose of poses) {
     const filePath = path.join(PUBLIC_LUMI_DIR, pose.fileName);
     assert.ok(fs.existsSync(filePath), `Missing SVG: ${pose.fileName}`);
