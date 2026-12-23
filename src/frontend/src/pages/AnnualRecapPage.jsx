@@ -8,7 +8,8 @@ import { usePreferences } from '../features/settings/usePreferences.js';
 import { api } from '../lib/api.js';
 
 import { useAuth } from '../auth/Auth.jsx';
-import { loadMemoirProgress, saveMemoirProgress } from '../features/memoir/memoirProgress.ts';
+import { ReplayBooks } from '../features/memoir/ReplayBooks.tsx';
+import { loadMemoirProgress, resetMemoirProgress, saveMemoirProgress } from '../features/memoir/memoirProgress.ts';
 
 export default function AnnualRecapPage() {
   const { user } = useAuth();
@@ -26,6 +27,15 @@ function AnnualRecapPageSession({ userId }) {
   const numericYear = Number(year);
   const reducedMotion = preferences?.motion === 'reduced';
 
+  const [choosing, setChoosing] = useState(() => {
+    const saved = loadMemoirProgress(userId, numericYear);
+    return Boolean(location.state?.fromJourney && saved &&
+      (saved.storyCompleted || saved.bookBound || saved.recapSpread > 0 || saved.mode === 'storybook'));
+  });
+  // Consume the home-page intent once. Reloading a reading session still resumes it.
+  useEffect(() => {
+    if (location.state?.fromJourney) navigate(location.pathname, { replace: true });
+  }, [location.pathname, location.state, navigate]);
   const [mode, setMode] = useState('recap');
   const [returnSpread, setReturnSpread] = useState(0);
   const [state, setState] = useState({ status: 'loading', data: null, error: null });
@@ -96,8 +106,16 @@ function AnnualRecapPageSession({ userId }) {
   }, [numericYear]);
 
   useEffect(() => {
-    if (loadMemoirProgress(userId, numericYear)?.mode === 'storybook') startStorybookLoad();
-  }, [userId, numericYear, startStorybookLoad]);
+    if (!choosing && (!memoirAbortRef.current || memoirAbortRef.current.signal.aborted) &&
+        loadMemoirProgress(userId, numericYear)?.mode === 'storybook') startStorybookLoad();
+  }, [userId, numericYear, startStorybookLoad, choosing]);
+
+  function replay(choice) {
+    resetMemoirProgress(userId, numericYear, choice);
+    setReturnSpread(choice === 'recap' ? 1 : 4);
+    setChoosing(false);
+    if (choice === 'storybook') startStorybookLoad();
+  }
 
   const handleBackToRecap = useCallback(() => {
     saveMemoirProgress(userId, numericYear, { mode: 'recap', recapSpread: 4 });
@@ -113,6 +131,10 @@ function AnnualRecapPageSession({ userId }) {
         : prev
     );
   }, []);
+
+  if (choosing) {
+    return <ReplayBooks year={numericYear} onChoose={replay} onClose={handleClose} />;
+  }
 
   if (mode === 'storybook') {
     if (memoirState.status === 'loading' || memoirState.status === 'idle') {

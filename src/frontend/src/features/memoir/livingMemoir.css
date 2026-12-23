@@ -1090,6 +1090,8 @@
 }
 
 /* Tier 1 Overview Arc Card */
+.lm-arc-overview-card[hidden] { display: none; }
+
 .lm-arc-overview-card {
   position: absolute;
   width: 170px;
@@ -1775,3 +1777,42 @@ html[data-motion="reduced"] .lm-modal-backdrop *::after,
 .lm-export::backdrop { background: rgb(28 37 65 / 60%); }
 .lm-export p { margin: 1rem 0; }
 .lm-export button { margin: .25rem; }
+
+.lm-replay { text-align: center; gap: 12px; padding: 24px 4vw; }
+.lm-replay h1 { font: 500 clamp(24px,4vw,42px) Georgia,serif; margin: 0; }
+.lm-replay p { font-size: 14px; color: var(--lm-muted); }
+.lm-replay-books { display: flex; gap: clamp(14px,4vw,52px); padding-block: 16px; }
+.lm-volume {
+  --cloth: #2b3860;
+  background: linear-gradient(90deg,#0004,#fff2 4%,#0003 6%,transparent 9%),linear-gradient(145deg,var(--cloth),#12192e);
+  border: 1px solid #12192e;
+  border-radius: 6px 14px 14px 6px;
+  box-shadow: 0 4px #fbfaf6,0 6px #1c2541,0 22px 25px -12px #12192e80;
+  color: #fbfaf6;
+  width: clamp(135px,41vw,245px);
+  aspect-ratio: .74;
+  padding: 10% 5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  cursor: pointer;
+  transition: transform .2s;
+}
+.lm-volume::before { content: ""; position: absolute; inset: 5% 6% 5% 10%; border: 1px solid #e4ba6c99; pointer-events: none; }
+.lm-volume-recap { --cloth: #397e79; }
+.lm-volume b { font: clamp(40px,7vw,80px) Georgia,serif; color: #e4ba6c; }
+.lm-volume small { letter-spacing: .12em; color: #e4ba6c; }
+.lm-volume strong { font: 500 clamp(18px,3vw,28px) Georgia,serif; }
+.lm-volume span { font-size: clamp(11px,1.6vw,14px); }
+.lm-volume:is(:hover,:focus-visible) { transform: translateY(-6px); outline: 2px solid #e4ba6c; outline-offset: 5px; }
+@media (prefers-reduced-motion: reduce) { .lm-volume { transition: none; } }
+
+.lm-offline-cover { perspective: 1200px; }
+.lm-offline-cover .lm-volume {
+  width: min(76vw, 380px); min-height: min(80vh, 480px); padding: 38px;
+  transform-origin: left center; transition: transform .44s ease-in, opacity .44s;
+}
+.lm-offline-cover strong { overflow-wrap: anywhere; max-width: 100%; }
+.lm-offline-cover .is-opening { transform: rotateY(-100deg); opacity: 0; }

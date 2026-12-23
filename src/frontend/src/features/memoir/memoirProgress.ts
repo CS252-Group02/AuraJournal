@@ -52,6 +52,10 @@ export function saveMemoirProgress(userId: UserId, year: number,
   } catch { /* Browsing still works without storage. */ }
 }
 
+export function resetMemoirProgress(userId: UserId, year: number, mode: MemoirProgressMode) {
+  saveMemoirProgress(userId, year, { ...defaults, mode, recapSpread: mode === "recap" ? 1 : 4 });
+}
+
 export function clampMemoirProgress(snapshot: MemoirProgressSnapshot | null, counts: number[]) {
   const s = snapshot ?? defaults;
   const last = counts.length - 1;

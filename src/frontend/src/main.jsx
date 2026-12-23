@@ -71,7 +71,7 @@ createRoot(document.getElementById('root')).render(
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="/record/scenic" element={<PrivatePage><ScenicRecordPage /></PrivatePage>} />
-            <Route path="/recap" element={<PrivatePage><Navigate to={`/recap/${new Date().getFullYear()}`} replace /></PrivatePage>} />
+            <Route path="/recap" element={<PrivatePage><Navigate to={`/recap/${new Date().getFullYear()}`} state={{ fromJourney: true }} replace /></PrivatePage>} />
             <Route path="/recap/:year" element={<PrivatePage><AnnualRecapPage /></PrivatePage>} />
             <Route path="/memoir" element={<PrivatePage><Navigate to={`/memoir/${new Date().getFullYear()}`} replace /></PrivatePage>} />
             <Route path="/memoir/:year" element={<PrivatePage><LivingMemoirPage /></PrivatePage>} />
