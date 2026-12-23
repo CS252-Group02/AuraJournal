@@ -21,7 +21,12 @@ function offlineReader() {
           setup(builder) {
             builder.onResolve({ filter: /^\.\/MemoirEntryArt$/ }, () => ({ path: directory + 'OfflineEntryArt.tsx' }));
             builder.onResolve({ filter: /^\.\/ExportDialog$/ }, () => ({ path: 'dialog', namespace: 'offline' }));
-            builder.onLoad({ filter: /.*/, namespace: 'offline' }, () => ({ contents: 'export const ExportDialog = () => null;' }));
+            builder.onLoad({ filter: /^dialog$/, namespace: 'offline' }, () => ({ contents: 'export const ExportDialog = () => null;' }));
+            // An exported book already has a title. Keep the online API client out of file://.
+            builder.onResolve({ filter: /^\.\/memoirApi$/ }, () => ({ path: 'titles', namespace: 'offline' }));
+            builder.onLoad({ filter: /^titles$/, namespace: 'offline' }, () => ({
+              contents: 'export const suggestMemoirBookTitles = async () => ({ titles: [] });',
+            }));
           },
         }],
       });

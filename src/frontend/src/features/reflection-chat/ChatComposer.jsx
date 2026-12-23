@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 
-export default function ChatComposer({ state, locale, onLocale, onDraft, onSend, onReload, inputRef }) {
+export default function ChatComposer({ state, locale, onLocale, onDraft, onSend, onReload, inputRef,
+  placeholder = 'Ask about your saved journals', children }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     setNow(Date.now());
@@ -26,7 +27,7 @@ export default function ChatComposer({ state, locale, onLocale, onDraft, onSend,
     <label htmlFor="chat-draft" className="visually-hidden">Your message</label>
     <div className="chat-composer-box">
       <textarea ref={inputRef} id="chat-draft" value={state.draft} maxLength={2000} rows={1} readOnly={busy}
-        aria-describedby="chat-journal-note" placeholder="Ask about your saved journals" onChange={event => onDraft(event.target.value)}
+        aria-describedby="chat-journal-note" placeholder={placeholder} onChange={event => onDraft(event.target.value)}
         onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
             event.preventDefault(); if (!disabled) onSend(locale);
@@ -41,6 +42,7 @@ export default function ChatComposer({ state, locale, onLocale, onDraft, onSend,
         <option value="en">English</option><option value="vi">Tiếng Việt</option>
       </select></label>
       {state.draft.length >= 1800 && <span>{state.draft.length}/2000</span>}
+      {children}
     </div>
     {state.error && <p className="chat-composer-error" role="alert">{state.error}</p>}
     {state.needsRefresh && <button className="aj-btn aj-btn-quiet chat-reload" type="button" disabled={state.refreshing} onClick={onReload}>Reload conversation</button>}

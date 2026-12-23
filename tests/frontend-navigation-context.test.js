@@ -11,18 +11,22 @@ const origin = (to, extra = {}) => ({ to, userId, at: now, scroll: 560, ...extra
 test('continuations accept known internal routes and reject URL normalization, redirects and auth loops', () => {
   for (const path of ['/', '/history?q=coffee&sort=oldest&filter=ai&category=study', '/dashboard?month=2026-10&date=2026-10-12',
     '/reflection?week=2026-10-12&section=pixels#pixel-memories-heading', '/journal/entry-1', '/record?draft=record%3Atake-1',
-    '/reflection-chat/chat-1', '/journal/new', '/settings']) assert.equal(internalDestination(path), path);
+    '/recap', '/recap/2026', '/memoir', '/memoir/2026', '/record/scenic?theme=campfire',
+    '/reflection-chat/chat-1?week=2026-12-14', '/reflection-chat/chat-1', '/journal/new', '/journal/new?date=2026-12-16', '/settings']) assert.equal(internalDestination(path), path);
   for (const path of ['https://evil.test', '//evil.test', '/\\evil.test', '/login', '/register?next=/record',
     '/history/../login', '/%2f%2fevil.test', '/%68istory', '/history\n', '/history?q=%FF', '/history?q=%',
-    '/unknown', 'javascript:alert(1)', null, {}, '/journal/a/b']) assert.equal(internalDestination(path), null, String(path));
+    '/memoir/9999', '/recap/foo', '/recap/2026/next', '/unknown', 'javascript:alert(1)', null, {}, '/journal/a/b']) assert.equal(internalDestination(path), null, String(path));
   assert.equal(internalDestination('/history?q=coffee&content=private&returnTo=https://evil.test'), '/history?q=coffee');
   assert.equal(internalDestination('/record?draft=other-user-text'), '/record');
+  assert.equal(internalDestination('/record/scenic?theme=private&draft=text'), '/record/scenic');
+  assert.equal(internalDestination('/reflection-chat?week=2026-02-30&message=secret'), '/reflection-chat');
+  assert.equal(internalDestination('/recap/2026?redirect=private'), '/recap/2026');
   assert.equal(internalDestination('/reflection?message=private#arbitrary'), '/reflection');
 });
 
 test('journal returns retain URL-backed browsing state and use destination-specific labels', () => {
   for (const [to, label] of [['/', 'Today'], ['/history?q=coffee&sort=oldest&start=2026-01-01&filter=ai&category=study', 'History'],
-    ['/dashboard?month=2026-10&date=2026-10-12', 'Journey'], ['/reflection?week=2026-10-12', 'Weekly recap'],
+    ['/dashboard?month=2026-10&date=2026-10-12', 'History'], ['/reflection?week=2026-10-12', 'Weekly Reflection'],
     ['/reflection?week=2026-10-12&section=pixels#pixel-memories-heading', 'Moments in Pixels'], ['/reflection-chat/chat-1', 'Reflection Chat']]) {
     const back = journalReturn({ journalOrigin: origin(to) }, userId);
     assert.equal(back.to, to); assert.equal(back.label, `Back to ${label}`); assert.equal(back.state.journalRestore.scroll, 560);
@@ -104,10 +108,10 @@ test('auth fails safely with unavailable storage, stale context and tampered des
   }
 });
 
-test('active destinations distinguish top-level links and keep saved journals in Journal', () => {
+test('active destinations distinguish top-level links and keep saved journals in History', () => {
   for (const [pathname, search, active] of [['/journal/entry-1', '', 'History'], ['/record', '', 'creation'],
-    ['/reflection', '?section=pixels', 'Reflect'], ['/reflection', '', 'Reflect'],
-    ['/reflection-chat/chat-1', '', 'Reflect']]) assert.equal(activeDestination({ pathname, search }), active);
+    ['/reflection', '?section=pixels', 'Weekly Reflection'], ['/reflection', '', 'Weekly Reflection'],
+    ['/reflection-chat/chat-1', '', 'Weekly Reflection']]) assert.equal(activeDestination({ pathname, search }), active);
 });
 
 

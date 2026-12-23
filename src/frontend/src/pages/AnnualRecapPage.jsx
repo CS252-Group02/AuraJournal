@@ -117,8 +117,8 @@ function AnnualRecapPageSession({ userId }) {
   }, [state.status, state.data, userId, numericYear]);
 
   const handleClose = useCallback(() => {
-    navigate(location.state?.from || '/');
-  }, [navigate, location.state]);
+    navigate('/');
+  }, [navigate]);
 
   const startStorybookLoad = useCallback((action = 'continue') => {
     memoirAbortRef.current?.abort();
@@ -221,10 +221,10 @@ function AnnualRecapPageSession({ userId }) {
             action={
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <button type="button" className="aj-btn aj-btn-outline" onClick={handleClose}>
-                  Back to Journey
+                  Back to Today
                 </button>
                 <button type="button" className="aj-btn aj-btn-outline" onClick={handleBackToRecap}>
-                  Back to Recap
+                  Back to Annual Recap
                 </button>
               </div>
             }
@@ -249,10 +249,10 @@ function AnnualRecapPageSession({ userId }) {
                   Try again
                 </button>
                 <button type="button" className="aj-btn aj-btn-outline" onClick={handleClose}>
-                  Back to Journey
+                  Back to Today
                 </button>
                 <button type="button" className="aj-btn aj-btn-outline" onClick={handleBackToRecap}>
-                  Back to Recap
+                  Back to Annual Recap
                 </button>
               </div>
             }
@@ -287,7 +287,7 @@ function AnnualRecapPageSession({ userId }) {
           title={`Opening your ${year} recap…`}
           action={
             <button type="button" className="aj-btn aj-btn-outline" onClick={handleClose}>
-              Back to Journey
+              Back to Today
             </button>
           }
         >
@@ -311,7 +311,7 @@ function AnnualRecapPageSession({ userId }) {
                 Try again
               </button>
               <button type="button" className="aj-btn aj-btn-outline" onClick={handleClose}>
-                Back to Journey
+                Back to Today
               </button>
             </div>
           }

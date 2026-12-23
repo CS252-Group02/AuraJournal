@@ -69,6 +69,24 @@
 .chat-journal-note { margin-top: 6px; }
 .chat-reload { justify-self: start; }
 
+.week-conversation { display: flex; flex-direction: column; gap: 12px; min-height: 360px; }
+.reflection-navigation, .week-prompts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.reflection-navigation { justify-content: space-between; }
+.reflection-navigation .bk-h, .week-welcome p { margin: 0; }
+.reflection-navigation svg, .week-discuss svg { width: 15px; height: 15px; }
+.week-welcome { flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; }
+.week-welcome .chat-avatar { width: 46px; height: 46px; margin-bottom: 6px; }
+.week-welcome .chat-avatar svg { width: 23px; height: 23px; }
+.week-welcome h3 { margin: 0; font-size: 18px; font-weight: 500; letter-spacing: -.02em; }
+.week-welcome p { font: 400 12px / 1.5 var(--bk-mono); color: var(--bk-muted); }
+.week-conversation .chat-footer { display: grid; gap: 10px; }
+.week-conversation .chat-starters { max-height: 128px; overflow: auto; }
+.week-conversation .chat-composer-actions { flex-wrap: wrap; color: var(--bk-muted); }
+.week-conversation .chat-composer textarea::placeholder, .week-conversation .chat-composer a { color: var(--bk-muted); }
+.week-conversation .chat-composer textarea { min-width: 0; }
+.week-conversation .chat-transcript { min-height: 120px; }
+.week-conversation .chat-messages { min-height: 0; }
+
 .chat-support { display: grid; gap: 8px; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--bk-line); border-radius: 10px; font-size: 12.5px; }
 .chat-support form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chat-support label { color: var(--bk-muted); }

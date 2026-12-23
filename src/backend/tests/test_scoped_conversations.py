@@ -17,10 +17,15 @@ def test_scoped_conversation_reuses_owner_context_and_never_reads_other_dates(mi
         foreign = write_journal(bob, 'Another owner harbor.', '2024-02-29')
         key = entry if kind == 'entry' else '2024-02-29' if kind == 'day' else '2024-02-26'
         body = {'context': f'{kind}:{key}', 'journal_access_acknowledged': True}
+        lookup = {'context': body['context']}
+        assert alice.get(PATH, params=lookup).json()['chats'] == []
         first = alice.post(PATH, json=body)
         assert first.status_code == 201, first.text
         assert alice.post(PATH, json=body).json()['id'] == first.json()['id']
         assert first.json()['context'] == body['context']
+        alice.post(PATH, json={'journal_access_acknowledged': True})
+        assert alice.get(PATH, params=lookup).json()['chats'] == [first.json()]
+        assert bob.get(PATH, params=lookup).json()['chats'] == []
         path = PATH + '/' + first.json()['id']
         assert bob.get(path).status_code == 404
         response = alice.post(path + '/turns', json=payload('Harbor on 2024-03-10'))

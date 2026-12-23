@@ -1,5 +1,7 @@
 import { useLayoutEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
+import { BOOK_TABS, bookTabIndex } from './bookPages.js';
+import { parseDateKey } from '../../lib/localDate.js';
 
 // Register before BrowserRouter mounts. A listener installed by a route can run
 // after the router has already handled a POP and unmounted that route's guard.
@@ -20,22 +22,27 @@ export function navigationMode(pathname) {
   };
 }
 
-export const NAVIGATION = [
-  { to: '/', label: 'Today', icon: 'main' },
-  { to: '/history', label: 'History', icon: 'history' },
-  { to: '/reflection', label: 'Reflect', icon: 'pixels' },
-];
+export const NAVIGATION = BOOK_TABS;
+
+// Only the selected week travels between the weekly page and its conversations.
+export function weekSearch(search) {
+  const week = new URLSearchParams(search).get('week');
+  return parseDateKey(week) ? `?week=${week}` : '';
+}
+
+export function sectionPath(to, location) {
+  if (to === '/reflection' && /^\/reflection(?:-chat)?(?:\/|$)/.test(location.pathname)) {
+    return to + weekSearch(location.search);
+  }
+  return to;
+}
 
 export function activeDestination(location) {
   const path = location.pathname.replace(/\/+$/, '') || '/';
   if (['/record', '/journal/new'].includes(path)) return 'creation';
-  if (path === '/history' || /^\/journal\//.test(path)) return 'History';
-  if (path === '/memories' || (path === '/reflection' && new URLSearchParams(location.search).get('section') === 'pixels')) return 'Reflect';
-  if (path === '/dashboard') return 'History';
-  if (path === '/reflection') return 'Reflect';
-  if (/^\/reflection-chat(?:\/|$)/.test(path)) return 'Reflect';
   if (path === '/settings') return 'Settings';
-  return path === '/' ? 'Today' : null;
+  const tab = BOOK_TABS[bookTabIndex(path)];
+  return tab ? (tab.name || tab.label) : null;
 }
 
 // BrowserRouter remains the router. Guard only same-tab departures through links;

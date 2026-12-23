@@ -13,7 +13,7 @@ from app.models.base import Base, CreatedAt, UpdatedAt
 if TYPE_CHECKING:
     from app.models.user import User
     from app.models.mood_record import MoodRecord
-    from app.models.journal_image import JournalImage
+    from app.models.journal_image import JournalImage, JournalPhoto
 
 
 PRIMARY_CATEGORIES = ("personal", "study", "work", "habits", "other")
@@ -50,4 +50,7 @@ class JournalEntry(CreatedAt, UpdatedAt, Base):
     )
     image: Mapped[JournalImage | None] = relationship(
         back_populates="entry", cascade="all, delete-orphan", passive_deletes=True
+    )
+    photos: Mapped[list[JournalPhoto]] = relationship(
+        order_by="JournalPhoto.position", passive_deletes="all",
     )

@@ -1,9 +1,13 @@
+import { SCENIC_THEMES } from '../features/scenic-record/scenicThemes.js';
+import { parseDateKey } from './localDate.js';
+
 // Only application routes and their browsing parameters can be continued.
 // Unknown parameters (including nested return URLs and private payloads) are dropped.
 const PARAMETERS = {
   '/': [], '/history': ['q', 'start', 'end', 'sort', 'filter', 'category', 'view', 'month', 'date'],
   '/dashboard': ['month', 'date'], '/reflection': ['week', 'section', 'discuss', 'question'],
-  '/memories': ['week'], '/record': ['draft'], '/journal/new': ['date'], '/settings': [],
+  '/memories': ['week'], '/record': ['draft'], '/record/scenic': ['theme', 'draft'],
+  '/recap': [], '/memoir': [], '/journal/new': ['date'], '/settings': [],
 };
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
 
@@ -19,13 +23,20 @@ export function internalDestination(value) {
   const day = /^\/journal\/day\/(\d{4}-\d{2}-\d{2})$/.exec(path);
   const entry = /^\/journal\/([^/]+)$/.exec(path);
   const chat = /^\/reflection-chat(?:\/([^/]+))?$/.exec(path);
-  const keys = day ? ['entry', 'discuss'] : PARAMETERS[path] || ((entry && ID.test(entry[1])) || (chat && (!chat[1] || ID.test(chat[1]))) ? ['discuss'] : null);
+  const annual = /^\/(?:recap|memoir)\/(\d{4})$/.exec(path);
+  let keys = PARAMETERS[path];
+  if (day) keys = ['entry', 'discuss'];
+  else if (chat && (!chat[1] || ID.test(chat[1]))) keys = ['week'];
+  else if (annual && Number(annual[1]) >= 1970 && Number(annual[1]) <= 2100) keys = [];
+  else if (!keys && entry && ID.test(entry[1])) keys = ['discuss'];
   if (!keys) return null;
   const params = new URLSearchParams();
   for (const [key, item] of url.searchParams) {
     if (!keys.includes(key) || params.has(key) || item.length > (key === 'q' ? 10000 : 160) || /[\u0000-\u001f\u007f]/.test(item)) continue;
     if (key === 'draft' && !/^record:[a-zA-Z0-9_-]{1,128}$/.test(item)) continue;
     if (key === 'section' && item !== 'pixels') continue;
+    if (key === 'week' && !parseDateKey(item)) continue;
+    if (key === 'theme' && !SCENIC_THEMES.some(theme => theme.id === item)) continue;
     params.set(key, item);
   }
   const query = params.toString();

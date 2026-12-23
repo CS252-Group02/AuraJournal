@@ -123,7 +123,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   });
   const [stage, setStage] = useState<MemoirStage>(initial.stage);
   const [bookTitle, setBookTitle] = useState(
-    initialTitle || recapData.recommendedTitles[0] || "A Year of New Pages"
+    initialTitle || recapData.recommendedTitles[0] || `My ${year} Journal`
   );
   const [showCover, setShowCover] = useState(false);
   const [renamingCover, setRenamingCover] = useState(false);
@@ -420,7 +420,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   const readerTopbar = onClose && (
     <div className="lm-reader-topbar">
       <button type="button" className="lm-btn-ghost" onClick={onClose}>
-        ← Back to Journey
+        ← Back to Today
       </button>
       {bookBound && (
         <button
@@ -512,7 +512,8 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
       {stage === "creation" && (
         <BookCreationSequence
           recommendedTitles={recapData.recommendedTitles}
-          initialTitle={bookTitle}
+          initialTitle={initialTitle || undefined}
+          personalizeTitles={Boolean(userId && !offline)}
           statsSummary={`${recapData.pagesWritten} pages · ${chapters.length} chapters`}
           year={recapData.year}
           pagesWritten={recapData.pagesWritten}

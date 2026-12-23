@@ -29,6 +29,7 @@ from app.services.weekly_recap import WeeklyRecapGenerator
 from app.services.weekly_reflection import GroqWeeklyReflectionGenerator
 from app.services.recap_persona import RecapPersonaGenerator
 from app.services.memoir_chapter_titles import MemoirChapterTitleGenerator
+from app.services.memoir_book_titles import MemoirBookTitleGenerator
 from app.services.reflection_chat import ReflectionChatAssistant
 from app.services import JournalSummarizer, JournalTitleGenerator
 from app.services.ai_metadata import JournalMetadataGenerator
@@ -88,6 +89,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.state.weekly_reflection_generator = GroqWeeklyReflectionGenerator()
     app.state.recap_persona_generator = RecapPersonaGenerator()
     app.state.memoir_chapter_title_generator = MemoirChapterTitleGenerator()
+    app.state.memoir_book_title_generator = MemoirBookTitleGenerator()
     app.state.journal_question_answerer = GroqJournalQuestionAnswerer()
     app.state.reflection_chat_assistant = ReflectionChatAssistant()
     app.state.deepgram_streaming_client = DeepgramStreamingClient(open_timeout=8)
@@ -99,6 +101,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     else:
         app.state.image_storage = ImageStorage(journal_image_storage_dir())
     app.state.pixel_art_enabled = pixellab_enabled()
+    app.state.pixel_worker_enabled = pixel_worker_enabled()
     app.state.preserve_existing_images_on_edit = preserve_existing_images_on_edit()
     app.state.pixel_art_concurrency = pixel_worker_concurrency()
     app.state.pixel_art_capacity = BoundedSemaphore(app.state.pixel_art_concurrency)
@@ -154,7 +157,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.include_router(recap_router)
     app.include_router(memoir_router)
     app.include_router(journal_qa_router)
+    from app.routers.journal_photos import router as journal_photos_router
     app.include_router(entries_router)
+    app.include_router(journal_photos_router)
     app.include_router(summaries_router)
     app.include_router(titles_router)
     app.include_router(auth_router)

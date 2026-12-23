@@ -25,6 +25,10 @@ export function installFixture() {
     if (path === '/api/auth/login') { localStorage.removeItem('manage-test-out'); return json({ id: user, email: `${user}@example.test` }); }
     if (path === '/api/auth/logout') { localStorage.setItem('manage-test-out','1'); return json({}); }
     f.chats ||= {};
+    if (path === '/api/reflection-chats' && method === 'GET') {
+      const context = parsed.searchParams.get('context');
+      return json({ chats: Object.values(f.chats).filter(chat => !context || chat.context === context), next_cursor: null });
+    }
     if(path === '/api/reflection-chats' && method === 'POST') {
       const body=JSON.parse(options.body), key=body.context || 'all';
       f.chats[key] ||= {id:uuid(200+Object.keys(f.chats).length),context:body.context,title:'Discussion',use_journals:true,revision:0,turns:[]};

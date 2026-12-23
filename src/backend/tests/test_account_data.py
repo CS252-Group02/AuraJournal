@@ -10,6 +10,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.auth import COOKIE_NAME
+from app.auth import utcnow
 from app.models import (
     AuthSession, JournalEntry, JournalImage, LoginAttempt, MoodRecord, PixelArtJob, User,
     WeeklyReflection,
@@ -84,8 +85,7 @@ def seed_account_data(app, client, owner):
         session.add(WeeklyReflection(user_id=owner, period_start=DAY, summary="A walk",
                                      questions=["Where did you go?", "What did you notice?"]))
         session.add(LoginAttempt(email=session.get(User, owner).email, ip="192.0.2.1"))
-        job = session.scalar(select(PixelArtJob).where(PixelArtJob.entry_id == entry_id))
-        job.status, job.error_code = "pending", None
+        session.add(PixelArtJob(entry_id=entry_id, source_version=1, status="pending", available_at=utcnow()))
         session.commit()
     return entry_id, image_id, key
 

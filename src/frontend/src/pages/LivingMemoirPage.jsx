@@ -92,6 +92,7 @@ function LivingMemoirPageSession({ userId }) {
       reducedMotion={reducedMotion}
       onPersistTitle={(title) => persistMemoirTitle(year, title)}
       onGenerateChapterTitles={handleGenerateChapterTitles}
+      onClose={() => navigate('/')}
       onBackToRecap={() => {
         saveMemoirProgress(userId, year, { mode: 'recap', recapSpread: 4 });
         navigate(`/recap/${year}`);

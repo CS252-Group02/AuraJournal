@@ -1,15 +1,14 @@
-import ContextDiscussion from '../features/reflection-chat/ContextDiscussion.jsx';
-import { Link } from 'react-router-dom';
+import WeekConversation from '../features/reflection-chat/WeekConversation.jsx';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { journalReturn } from '../features/journal/journalNavigation.js';
 import NewJournalButton from '../features/journal/NewJournalButton.jsx';
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../auth/Auth.jsx';
 import Spread from '../components/layout/Spread.jsx';
 import { Skeleton, StatePanel } from '../components/ui/StatePanel.jsx';
 import { useJournalEntries } from '../features/journal/useJournalEntries.js';
 import WeekPixels from '../features/pixelMemories/PixelMemories.jsx';
-import { ReflectionQuestions, ReflectionSummary, useSavedReflection } from '../features/reflection/SavedReflection.jsx';
+import { ReflectionSummary, useSavedReflection } from '../features/reflection/SavedReflection.jsx';
 import { addDays, entriesByDay, parseDateKey, startOfWeek, toDateKey, weekLabel } from '../features/reflection/week.js';
 import { useLocalDay } from '../lib/useLocalDay.js';
 import { useLumiSignal } from '../components/lumi/lumiContext.js';
@@ -43,6 +42,8 @@ export default function ReflectionPage() {
   function move(days) {
     const next = addDays(start, days);
     const nextParams = new URLSearchParams(params);
+    nextParams.delete('question');
+    nextParams.delete('discuss');
     if (toDateKey(next) === toDateKey(thisWeek)) nextParams.delete('week');
     else nextParams.set('week', toDateKey(next));
     setParams(nextParams);
@@ -77,25 +78,24 @@ export default function ReflectionPage() {
 
 function WeekSpread({ weekKey, start, isCurrentWeek, move, content }) {
   const reflection = useSavedReflection(weekKey);
-  const [params,setParams] = useSearchParams();
-  const discussing=params.get('discuss')==='1';
-  const question=params.has('question') ? reflection.data?.questions?.[Number(params.get('question'))] || '' : '';
-  function discussion(value,index) { const next=new URLSearchParams(params);next.delete('question');if(value)next.set('discuss','1');else next.delete('discuss');if(index!==undefined)next.set('question',String(index));setParams(next); }
+  const { user } = useAuth();
+  const location = useLocation();
+  const back = journalReturn(location.state, user.id);
+  const [params] = useSearchParams();
+  const questions = reflection.data?.questions ?? [];
+  const question = params.get('discuss') === '1' && params.has('question')
+    ? questions[Number(params.get('question'))] : undefined;
   return (
-    <Spread className="reflection-page" leftRun={['Weekly review', weekLabel(start)]} rightRun={['Questions for you']}
+    <Spread className="reflection-page" leftRun={['Weekly Reflection', weekLabel(start)]}
       left={<>
+        {back.to.startsWith('/journal/day/') && <Link className="aj-back" to={back.to} state={back.state}>← {back.label}</Link>}
         <header className="aj-title reflection-title">
-          <h1 className="visually-hidden">Weekly recap</h1>
+          <h1 className="visually-hidden">Weekly Reflection</h1>
           <WeekPicker start={start} isCurrentWeek={isCurrentWeek} onMove={move} />
         </header>
         <ReflectionSummary model={reflection} />
         {content}
       </>}
-      right={discussing ? <ContextDiscussion key={`${weekKey}:${params.get('question')}`} context={`week:${weekKey}`} label={weekLabel(start)} question={question} onBack={() => discussion(false)} /> : <div className="bk-fill reflection-right">
-        <nav className="book-actions reflection-navigation" aria-label="Saved conversations"><Link to="/reflection-chat" className="aj-btn aj-btn-quiet">Conversations</Link></nav>
-        <ReflectionQuestions model={reflection} onDiscuss={index => discussion(true,index)} />
-        {!reflection.loading && !reflection.data?.questions?.length && <p className="bk-empty reflection-questions-empty">No reflection yet.</p>}
-        <div className="book-actions reflection-discussion-actions"><button type="button" className="aj-btn aj-btn-outline" onClick={() => discussion(true)}>Discuss week</button></div>
-      </div>} />
+      right={<WeekConversation weekKey={weekKey} label={weekLabel(start)} questions={questions} initialQuestion={question} />} />
   );
 }

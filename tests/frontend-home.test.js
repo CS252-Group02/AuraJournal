@@ -91,6 +91,7 @@ test('Home welcomes the real account, links to existing routes, and lists todayâ
     assert.ok(html.includes(`href="${route}"`), route);
   }
   assert.match(html, /Earlier today/);
+  assert.match(html, /This week<\/dt><dd class="big">1 <small>page<\/small>/);
   assert.doesNotMatch(html, /href="\/journal\/second"/);
   assert.match(html, /journal@example.test/);
   assert.match(html, /class="account-trigger"[^>]*aria-label="Your account"/);

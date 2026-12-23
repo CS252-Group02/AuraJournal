@@ -1,13 +1,66 @@
 import asyncio
 from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
+from unittest.mock import Mock
 
+import pytest
 from sqlalchemy.orm import Session
 
 from app.models import JournalEntry, MemoirTitle, User
 from app.schemas.memoir import MemoirResponse
 from app.services.memoir import _build_chapters, _build_recap
+from app.services._groq import AIServiceUnavailableError
 from test_api import app, request  # noqa: F401 - shared authenticated fixture
+
+
+@pytest.mark.parametrize(("text", "generated"), [
+    ("I planted mint on the balcony.", ["Mint on the Balcony", "Morning Watering", "Green at the Window"]),
+    ("Mình trồng bạc hà ngoài ban công.", ["Bạc Hà Ngoài Ban Công", "Tưới Cây Buổi Sáng", "Màu Xanh Bên Cửa"]),
+])
+def test_book_title_suggestions_sample_only_owned_moments_in_selected_year(app, text, generated):
+    generator = Mock(generate=Mock(return_value={"titles": generated}))
+    app.state.memoir_book_title_generator = generator
+    path = "/api/memoir/2026/title-suggestions"
+    empty = asyncio.run(request(app, "POST", path, json={}))
+    assert empty.json()["titles"][0] == "My 2026 Journal"
+    generator.generate.assert_not_called()
+
+    with Session(app.state.engine) as session:
+        other = User(email="private-book-moment@example.test", password_hash="!disabled")
+        session.add(other)
+        session.flush()
+        session.add_all([
+            JournalEntry(user_id=other.id, content="Another writer's secret", journal_date=date(2026, 1, 1)),
+            JournalEntry(user_id=app.user_id, content="Different year", journal_date=date(2025, 12, 31)),
+            *(JournalEntry(user_id=app.user_id, category="personal", content=f"{text} {i} " + "z" * 240,
+                           journal_date=date(2026, i, 1)) for i in range(1, 11)),
+        ])
+        session.commit()
+
+    recap = asyncio.run(request(app, "GET", "/api/memoir/2026")).json()["recap"]
+    assert recap["recommendedTitles"][0] == text.rstrip(".")
+    generator.generate.assert_not_called()
+    result = asyncio.run(request(app, "POST", path, json={}))
+    assert result.status_code == 200 and result.json()["titles"] == generated
+    moments, = generator.generate.call_args.args
+    assert len(moments) == 6
+    assert [moments[0]["date"], moments[-1]["date"]] == ["2026-01-01", "2026-10-01"]
+    assert all(moment["excerpt"].startswith(text) and len(moment["excerpt"]) <= 180 for moment in moments)
+
+
+def test_book_title_suggestions_fall_back_for_invalid_output_and_provider_failure(app):
+    entry = asyncio.run(request(app, "POST", "/api/entries", json={
+        "journal_date": "2026-06-12", "content": "A library walk with my friend.",
+    }))
+    assert entry.status_code == 201
+    path = "/api/memoir/2026/title-suggestions"
+    generator = Mock(generate=Mock(return_value={"titles": ["A Year of Work", "Library Walk", "Another Page"]}))
+    app.state.memoir_book_title_generator = generator
+    invalid = asyncio.run(request(app, "POST", path, json={}))
+    assert invalid.json()["titles"][0] == "A library walk with my friend"
+    generator.generate.side_effect = AIServiceUnavailableError("private provider message")
+    unavailable = asyncio.run(request(app, "POST", path, json={}))
+    assert unavailable.status_code == 200 and unavailable.json() == invalid.json()
 
 
 def test_memoir_builder_handles_empty_and_very_few_entries_without_samples():

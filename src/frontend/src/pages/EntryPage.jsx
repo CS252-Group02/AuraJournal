@@ -18,6 +18,7 @@ import { journalChanged } from '../features/journal/journalChanges.js';
 import SavedJournalEditor from '../features/journal/SavedJournalEditor.jsx';
 import ContextDiscussion from '../features/reflection-chat/ContextDiscussion.jsx';
 import EntryArtwork from '../features/journal/EntryArtwork.jsx';
+import JournalPhotos from '../features/journal/JournalPhotos.jsx';
 import { categoryLabel, hasJournalChanges } from '../features/journal/journalValidation.js';
 import { journalReturn } from '../features/journal/journalNavigation.js';
 import { useLumi } from '../components/lumi/lumiContext.js';
@@ -154,7 +155,13 @@ function SavedEntry({ entry, userId, source, top }) {
   }
   const [params, setParams] = useSearchParams();
   const discuss = params.get('discuss') === '1';
-  function setDiscuss(value) {const next = new URLSearchParams(params);if(value)next.set('discuss','1');else next.delete('discuss');setParams(next);}
+  function setDiscuss(value) {
+    const next = new URLSearchParams(params);
+    if (value) next.set('discuss', '1');
+    else next.delete('discuss');
+    // Carry the return destination without replaying the post-save celebration.
+    setParams(next, { state: { journalOrigin: location.state?.journalOrigin } });
+  }
   const presentation = journalPresentation(entry);
   const dateLabel = journalDateLabel(entry, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const status = (notice || failure) && <p className={failure ? 'aj-error' : 'bk-toast aj-notice'} role={failure ? 'alert' : 'status'}>{failure || notice}</p>;
@@ -201,6 +208,7 @@ function SavedEntry({ entry, userId, source, top }) {
         <h2 className="bk-h entry-paper-title">{presentation.title}</h2>
         {entry.category && <p className="entry-tags"><span className="bk-cat">{categoryLabel(entry.category)}</span></p>}
         <div className="entry-text bk-prose bk-ruled">{entry.content}</div>
+        <JournalPhotos entryId={entry.id} photos={entry.photos} reload={source.reload} />
         <EntryArtwork entryId={entry.id} title={presentation.title} />
         <Reflection entry={entry} onSummarize={summarize} state={summary} />
         <div className="book-actions entry-reflection-actions"><button className="aj-btn aj-btn-outline" onClick={() => setDiscuss(true)}>Discuss</button></div>

@@ -236,6 +236,21 @@ provider smoke before and after restarting FastAPI. A fictional journal seeded
 at revision `0012` survived migration `0013` and that restart. This workstation
 has no Compose provider, so the full Caddy and Compose rehearsal remains pending.
 
+## Personal photos release
+
+Apply Alembic revision `0021` and grant the runtime role access to
+`journal_photos` before routing traffic to the updated API. The staging Compose
+smoke test applies the runtime-role script after migration. For Render/Neon, use
+the existing migration owner connection and apply `scripts/neon-runtime-role.sql`
+as the database admin with the same role variables as the current deployment.
+Keep the database connection strings in the deployment environment.
+
+From a test account, open a saved journal, add a photo, reload the page, and
+download the saved photo. Verify that History uses it as the thumbnail. When
+artwork generation is disabled, the entry should display existing artwork and
+should omit the Generate pixel art action. On a rollback, retain the photo table
+and its contents. Downgrading past `0021` drops stored photos.
+
 ## Troubleshooting
 
 | Symptom | Check |

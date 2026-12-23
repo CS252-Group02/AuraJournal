@@ -103,7 +103,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
   const navigate = async (path, ready) => {
     const navigation = await browser.call('Page.navigate', { url: origin + path });
     if (navigation.errorText) throw new Error(`Navigation failed: ${navigation.errorText}`);
-    await browser.waitFor(`location.pathname === ${JSON.stringify(path)} && document.querySelector(${JSON.stringify(ready)})`);
+    await browser.waitFor(`location.pathname + location.search === ${JSON.stringify(path)} && document.querySelector(${JSON.stringify(ready)})`);
   };
   const key = async (value, modifiers = 0) => {
     const codes = { Enter: 13, Escape: 27, Tab: 9, ' ': 32 };
@@ -135,7 +135,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
   catch (error) { throw new Error(`${error.message}; runtime errors: ${JSON.stringify(errors)}`); }
 
   await context.test('all content pages share email, Settings, and the same account controls', async () => {
-    for (const [path, ready] of [['/', '.home-page'], ['/dashboard', '.calendar'], ['/history', '.history-grid'],
+    for (const [path, ready] of [['/', '.home-page'], ['/history?view=calendar', '.calendar'], ['/history', '.history-grid'],
       ['/journal/11111111-1111-4111-8111-111111111111', '.entry-paper'], ['/reflection', '.reflection-page']]) {
       await navigate(path, ready);
       assert.equal(await theme(), 'light');
@@ -150,7 +150,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
       await key('Escape');
       assert.equal(await evaluate("document.activeElement.className"), 'account-trigger');
       assert.equal(await evaluate("document.querySelector('.account-panel')"), null);
-      const name = path === '/' ? 'main' : path.startsWith('/journal/') ? 'entry' : path.slice(1);
+      const name = path === '/' ? 'main' : path.startsWith('/journal/') ? 'entry' : path.includes('view=calendar') ? 'calendar' : path.slice(1);
       await browser.screenshot(`${screenshots}/${name}-light.png`);
     }
   });
@@ -259,22 +259,35 @@ test('account menu, appearance, and existing guards work in a real browser', {
   });
 
   await context.test('dark surfaces, text, data cells, focus, stacking, and mobile placement remain readable', async () => {
-    await navigate('/dashboard', '.dashboard-activity dt');
+    await navigate('/history?view=calendar', '.calendar-legend li');
     const contrast = await evaluate(`(() => {
-      function rgb(s){return s.match(/[\\d.]+/g).slice(0,3).map(Number)}
+      // Canvas resolves both rgb() and color(srgb ...) from CSS color-mix().
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      function rgb(color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+      }
       function luminance(c){return rgb(c).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)}
       function ratio(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
-      const page=getComputedStyle(document.querySelector('.book-left'));
+      const page=getComputedStyle(document.querySelector('.book-right'));
       const cell=getComputedStyle(document.querySelector('.calendar-day'));
-      const muted=getComputedStyle(document.querySelector('.dashboard-activity dt'));
+      const muted=getComputedStyle(document.querySelector('.calendar-legend li'));
       const heading=getComputedStyle(document.querySelector('.calendar-heading h2'));
-      return {text:ratio(page.color,page.backgroundColor),muted:ratio(muted.color,page.backgroundColor),data:ratio(cell.color,page.backgroundColor),heading:ratio(heading.color,page.backgroundColor)};
+      const tabs = [...document.querySelectorAll('.book-tabs a:not(.book-tab-recap)')];
+      const tabRatios = Object.fromEntries(tabs.map(tab => {
+        const style = getComputedStyle(tab);
+        return [tab.textContent, ratio(style.color, style.backgroundColor)];
+      }));
+      return {text:ratio(page.color,page.backgroundColor),muted:ratio(muted.color,page.backgroundColor),data:ratio(cell.color,page.backgroundColor),heading:ratio(heading.color,page.backgroundColor),...tabRatios};
     })()`);
     for (const [name, ratio] of Object.entries(contrast)) assert.ok(ratio >= 4.5, `${name}: ${ratio}`);
     await openMenu();
     assert.ok(await evaluate(`(() => {const panel=document.querySelector('.account-panel'),r=panel.getBoundingClientRect();return document.elementFromPoint(r.x+10,r.y+10)===panel})()`));
     assert.equal(await evaluate("getComputedStyle(document.activeElement).outlineStyle"), 'solid');
-    await browser.screenshot(`${screenshots}/dashboard-dark-menu.png`);
+    await browser.screenshot(`${screenshots}/calendar-dark-menu.png`);
     await key('Escape');
     for (const [name, path, ready] of [['main', '/', '.home-page'], ['history', '/history', '.history-grid'],
       ['entry', '/journal/11111111-1111-4111-8111-111111111111', '.entry-paper'], ['reflection', '/reflection', '.reflection-page'],
@@ -283,7 +296,7 @@ test('account menu, appearance, and existing guards work in a real browser', {
       await browser.screenshot(`${screenshots}/${name}-dark.png`);
       if (name === 'record') assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
     }
-    await navigate('/dashboard', '.calendar');
+    await navigate('/history?view=calendar', '.calendar');
     await browser.call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await openMenu();
     assert.ok(await evaluate(`(() => {const r=document.querySelector('.account-panel').getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight})()`));

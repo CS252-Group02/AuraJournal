@@ -364,9 +364,67 @@ test(
       await browser.call('Input.insertText', { text: value });
     };
 
-    await context.test('LandingPage preserves StreakLumiMascot', async () => {
-      await navigate('/welcome', '.aj-landing');
-      assert.ok(await evaluate("Boolean(document.querySelector('#journey svg.aj-lumi-svg'))"));
+    await context.test('Lumi tutorial follows both creation paths and responds to filters and week changes', async () => {
+      const tour = '.lumi-tutorial';
+      const next = tour + ' .lumi-btn-primary';
+      const start = async () => {
+        await click('.lumi-mascot-btn');
+        await click('.lumi-start-tour');
+        await wait("document.querySelector('.home-start[data-lumi-highlight]')");
+      };
+      await navigate('/', '.lumi-mascot-btn');
+      await start();
+      await click('.home-start a[href="/journal/new"]');
+      await wait("document.querySelector('#journal-content[data-lumi-highlight]')");
+      await fill('#journal-content', 'An afternoon walk');
+      await wait("document.querySelector('.journal-editor-actions [data-lumi-highlight]')");
+      await evaluate("document.querySelector('#journal-content').select()");
+      await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Backspace', windowsVirtualKeyCode: 8 });
+      await wait("document.querySelector('#journal-content[data-lumi-highlight]')");
+      await click(next);
+      await wait("document.querySelector('.history-filter-panel summary[data-lumi-highlight]')");
+      await click('.history-filter-panel summary');
+      await wait("document.querySelector('.history-categories[data-lumi-highlight]')");
+      await click(next);
+      await wait("document.querySelector('.week-picker[data-lumi-highlight]')");
+      await click('[aria-label="Previous week"]');
+      await wait("document.querySelector('.lumi-tutorial h2').textContent.includes('turned back')");
+      await click(next);
+      await wait("!document.querySelector('.lumi-tutorial, [data-lumi-highlight]')");
+      await browser.call('Emulation.setDeviceMetricsOverride', {
+        width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
+      });
+      try {
+        await start();
+        await wait(`(() => {
+          const link = document.querySelector('.home-start a[href="/record"]');
+          const r = link.getBoundingClientRect();
+          return link.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        })()`);
+        await click('.home-start a[href="/record"]');
+        await wait("document.querySelector('.record-trigger[data-lumi-highlight]')");
+        await wait(`(() => {
+          const card = document.querySelector('.lumi-tutorial').getBoundingClientRect();
+          const mic = document.querySelector('.record-trigger').getBoundingClientRect();
+          return card.left >= 0 && card.right <= innerWidth && card.bottom <= innerHeight &&
+            mic.top >= 0 && mic.bottom <= innerHeight && (card.bottom < mic.top || card.top > mic.bottom);
+        })()`);
+        await evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))");
+        await wait("!document.querySelector('.lumi-tutorial, [data-lumi-highlight]')");
+        assert.equal(await evaluate('__streakLumi.postedEntries.length'), 0);
+      } finally {
+        await browser.call('Emulation.setDeviceMetricsOverride', {
+          width: 1440, height: 960, deviceScaleFactor: 1, mobile: false,
+        });
+      }
+    });
+
+    await context.test('landing page shows the streak and changes milestones on selection', async () => {
+      await navigate('/welcome', '#journey .aj-tier-btn');
+      const before = await evaluate("document.querySelector('.aj-milestones-title').textContent");
+      await click('#journey .aj-tier-btn[aria-pressed="false"]');
+      await wait(`document.querySelector('.aj-milestones-title').textContent !== ${JSON.stringify(before)}`);
+      assert.ok(await evaluate("Boolean(document.querySelector('#journey .aj-lp-streak-preview svg.aj-flame-svg'))"));
     });
 
     await context.test('Today-page streak replay opens Duolingo flame without Lumi and handles blocked AudioContext', async () => {

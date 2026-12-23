@@ -4,6 +4,7 @@ import Sidebar from './Sidebar.jsx';
 import FloatingRecordButton from './FloatingRecordButton.jsx';
 import NavigationIcon from './NavigationIcon.jsx';
 import Book from './Book.jsx';
+import LumiTutorial from '../lumi/LumiTutorial.jsx';
 import LumiCompanionWidget from '../lumi/LumiCompanionWidget.jsx';
 import { LumiContext } from '../lumi/lumiContext.js';
 import StreakCelebrationModal from '../../features/streak/StreakCelebrationModal.jsx';
@@ -28,6 +29,7 @@ export default function AppShell() {
   const [open, setOpen] = useState(false);
   const [preferences] = usePreferences();
   const [lumiSignal, setLumiSignalState] = useState({});
+  const [tourOpen, setTourOpen] = useState(false);
   const [lumiMood, setLumiMood] = useState(null);
   const [streakModal, setStreakModal] = useState(null);
   const [scenicIndex, setScenicIndex] = useState(0);
@@ -135,7 +137,19 @@ export default function AppShell() {
   const menu = drawerMode ? <button className="shell-mobile-toggle" type="button" onClick={openSidebar}
     aria-label="Open navigation" aria-expanded={open} aria-controls="app-navigation-drawer"><NavigationIcon name="menu" /></button> : null;
   const year = new Date().getFullYear();
-  const companion = <LumiCompanionWidget
+  function visitTourPage(path) {
+    if (location.pathname !== path) {
+      if (!confirmNavigation()) return;
+      navigate(path);
+    }
+    setTourOpen(true);
+  }
+  function closeTour() {
+    setTourOpen(false);
+    requestAnimationFrame(() => document.querySelector('.lumi-mascot-btn')?.focus({ preventScroll: true }));
+  }
+  const companion = tourOpen ? null : <LumiCompanionWidget
+    onStartTutorial={() => visitTourPage('/')}
     currentPath={location.pathname}
     turnKey={pageKey}
     turnDirection={computedTurnDir}
@@ -174,10 +188,12 @@ export default function AppShell() {
       </dialog>}
       <MusicWidget />
       <div className="shell-content" id="app-content" tabIndex={-1}>
-        <Book path={location.pathname} turnKey={pageKey} active={activeDestination(location)} menu={menu} spread={spread}
+        <Book location={location} path={location.pathname} turnKey={pageKey} active={activeDestination(location)} menu={menu} spread={spread}
           onNavigate={navigateBook} confirmNavigation={confirmNavigation} companion={companion}
           action={mode.floatingRecord ? <FloatingRecordButton /> : null}>{page}</Book>
       </div>
+      {tourOpen && !open && !streakModal && <LumiTutorial key={location.pathname}
+        location={location} visit={visitTourPage} onClose={closeTour} />}
       <StreakCelebrationModal
         open={Boolean(streakModal?.event)}
         previousStreak={streakModal?.event?.previous_streak ?? 0}

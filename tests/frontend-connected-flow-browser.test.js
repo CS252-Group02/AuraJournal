@@ -7,6 +7,75 @@ import { createServer } from 'vite';
 import { launchBrowser } from './helpers/browser.js';
 import { installFixture } from './helpers/journal-management-fixture.js';
 const binary=process.env.BROWSER_BIN || ['/usr/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
+
+test('saved entry retries only the failed photo and queues art only after a click', { skip: !binary, timeout: 90000 }, async t => {
+  const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'),
+    logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+  await server.listen(); t.after(() => server.close());
+  const browser = await launchBrowser(binary); t.after(() => browser.close());
+  const id = '11111111-1111-4111-8111-000000000001';
+  await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `(${installFixture.toString()})();
+    const originalFetch = fetch;
+    const counters = window.photoTest = { uploads: [], art: 0 };
+    const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
+    window.fetch = async (url, options = {}) => {
+      const path = new URL(url, location.origin).pathname;
+      const photo = /^\\/api\\/entries\\/([^/]+)\\/photos\\/([^/]+)(?:\\/(content|thumbnail))?$/.exec(path);
+      if (photo) {
+        if (photo[3]) {
+          const canvas = document.createElement('canvas');
+          const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'));
+          return new Response(image);
+        }
+        counters.uploads.push(photo[2]);
+        if (counters.uploads.length === 2) return json({ detail: 'Try this photo again.' }, 422);
+        const entry = __manage.rows().find(item => item.id === photo[1]);
+        const metadata = { id: photo[2], revision: crypto.randomUUID() };
+        __manage.externalEdit(entry.id, { photos: [...(entry.photos || []), metadata] });
+        return json(metadata, 201);
+      }
+      if (path.endsWith('/pixel-art/request')) {
+        counters.art++;
+        return json({}, 202);
+      }
+      if (path.endsWith('/pixel-art/status')) return json({
+        entry_id: path.split('/')[3], requestable: counters.art === 0, image: null,
+        generation: { status: counters.art ? 'pending' : 'not_requested' },
+      });
+      return originalFetch(url, options);
+    };` });
+  const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+  const go = path => browser.call('Page.navigate', { url: origin + path });
+  await go(`/journal/${id}`);
+  await browser.waitFor(`document.body.innerText.includes('Generate pixel art')`);
+  assert.equal(await browser.evaluate('photoTest.art'), 0);
+  await browser.evaluate(`(() => {
+    const canvas = document.createElement('canvas');
+    canvas.toBlob(blob => {
+      const input = document.querySelector('.journal-photos input[type="file"]');
+      const transfer = new DataTransfer();
+      for (const name of ['one.png', 'two.png']) transfer.items.add(new File([blob], name, {type:'image/png'}));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  })()`);
+  await browser.waitFor(`document.querySelectorAll('img[alt="Photo preview"]').length === 2`);
+  await browser.evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === 'Save photos').click()`);
+  await browser.waitFor(`document.body.innerText.includes('Retry photos') && document.querySelector('img[alt="Journal photo 1"]')`);
+  await browser.evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === 'Retry photos').click()`);
+  await browser.waitFor(`document.querySelector('img[alt="Journal photo 2"]')`);
+  const uploaded = await browser.evaluate('photoTest.uploads');
+  assert.equal(uploaded.length, 3);
+  assert.equal(uploaded[1], uploaded[2]);
+  assert.notEqual(uploaded[0], uploaded[2]);
+  assert.equal(await browser.evaluate('photoTest.art'), 0);
+  await browser.evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === 'Generate pixel art').click()`);
+  await browser.waitFor(`photoTest.art === 1 && !document.body.innerText.includes('Generate pixel art')`);
+  await go('/history');
+  await browser.waitFor(`document.querySelector('.journal-photo-thumbnail')`);
+  await browser.evaluate(`document.querySelector('.journal-photo-thumbnail').scrollIntoView({ block: 'center' })`);
+  await browser.waitFor(`document.querySelector('.journal-photo-thumbnail img')`);
+});
 test('connected entry, day, calendar and weekly views', {skip:!binary,timeout:90000},async t=>{
  const server=await createServer({root:resolve('src/frontend'),configFile:resolve('src/frontend/vite.config.js'),logLevel:'error',server:{host:'127.0.0.1',port:0}});
  await server.listen();t.after(()=>server.close());const browser=await launchBrowser(binary);t.after(()=>browser.close());
@@ -18,7 +87,7 @@ test('connected entry, day, calendar and weekly views', {skip:!binary,timeout:90
  const go=async path=>{await browser.call('Page.navigate',{url:origin+path});};
  await go('/journal/11111111-1111-4111-8111-000000000001');await wait("document.querySelector('.entry-paper')");
  await evaluate("[...document.querySelectorAll('a')].find(a=>a.textContent==='View day'&&!a.closest('.book-turn-host')).click()");
- await wait("location.pathname==='/journal/day/2026-10-02' && document.querySelector('.entry-text')");
+ await wait("location.pathname==='/journal/day/2026-10-02' && document.querySelector('.day-spread .day-entry') && document.querySelector('.day-spread .entry-text')");
  assert.match(await evaluate('document.body.innerText'),/Quiet morning/);
  await new Promise(r=>setTimeout(r,1000));
  await evaluate("[...document.querySelectorAll('a')].find(a=>a.textContent==='View week').click()");
@@ -43,6 +112,52 @@ test('connected entry, day, calendar and weekly views', {skip:!binary,timeout:90
  await go('/dashboard?date=2026-12-01');await wait("location.pathname==='/journal/day/2026-12-01'");
  await go('/journal/new?date=2026-12-01');await wait("document.querySelector('#journal-date')");assert.equal(await evaluate("document.querySelector('#journal-date').value"),'2026-12-01');
  assert.deepEqual(errors,[]);
+});
+
+test('weekly conversation drafts, sends and resumes messages only for the selected week', { skip: !binary, timeout: 60000 }, async t => {
+  const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'),
+    logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+  await server.listen(); t.after(() => server.close());
+  const browser = await launchBrowser(binary); t.after(() => browser.close());
+  const { evaluate, waitFor } = browser;
+  await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `(${installFixture.toString()})();
+    const originalFetch = fetch;
+    window.fetch = (url, options) => new URL(url, location.origin).pathname.startsWith('/api/weekly-reflections/')
+      ? Promise.resolve(Response.json({ period_start: '2026-11-30', period_end: '2026-12-06',
+          summary: 'A walk with friends.', questions: ['What stood out during the walk?', 'What would you like to revisit?'],
+          source_dates: ['2026-12-01'] }))
+      : originalFetch(url, options);` });
+  const go = async path => {
+    await browser.call('Page.navigate', { url: `http://127.0.0.1:${server.httpServer.address().port}${path}` });
+    await waitFor(`location.pathname + location.search === ${JSON.stringify(path)} && document.querySelector('.week-conversation #chat-draft')`);
+  };
+  await browser.call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+  await go('/reflection?week=2026-11-30');
+  const clickWeek = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  assert.equal(await evaluate('document.querySelectorAll(".saved-reflection-questions").length'), 0);
+  assert.equal(await evaluate('document.querySelector(".week-conversation .chat-composer").getBoundingClientRect().bottom < innerHeight'), true);
+  assert.equal(await evaluate('Object.keys(__manage.chats).length'), 0);
+  await clickWeek('.week-discuss');
+  assert.equal(await evaluate('document.activeElement.id'), 'chat-draft');
+  assert.match(await evaluate('document.querySelector("#chat-draft").value'), /this week/);
+  assert.equal(await evaluate('Object.keys(__manage.chats).length'), 0);
+  await clickWeek('.week-conversation .chat-send');
+  await waitFor('document.querySelector(".week-conversation .chat-message-reply")');
+  assert.equal(await evaluate('Object.values(__manage.chats)[0].context'), 'week:2026-11-30');
+  assert.equal(await evaluate('location.pathname + location.search'), '/reflection?week=2026-11-30');
+  await clickWeek('[aria-label="Previous week"]');
+  await waitFor('location.search === "?week=2026-11-23" && document.querySelector(".week-welcome")');
+  assert.equal(await evaluate('document.querySelectorAll(".chat-turn").length'), 0);
+  await clickWeek('[aria-label="Next week"]');
+  await waitFor('document.querySelector(".week-conversation .chat-message-reply")');
+  assert.equal(await evaluate('Object.keys(__manage.chats).length'), 1);
+  await waitFor('document.querySelector(".week-prompts [aria-expanded]")');
+  await clickWeek('.week-prompts [aria-expanded]');
+  await clickWeek('.week-conversation .chat-starter');
+  assert.equal(await evaluate('document.querySelector("#chat-draft").value'), 'What stood out during the walk?');
+  assert.equal(await evaluate('__manage.requests.filter(r => r.path.endsWith("/turns")).length'), 1);
+  await go('/reflection?week=2026-11-30&discuss=1&question=1');
+  await waitFor('document.querySelector("#chat-draft").value === "What would you like to revisit?"');
 });
 
 test('connected layouts keep long journals and controls usable across sizes and themes', { skip: !binary, timeout: 180000 }, async t => {
@@ -98,7 +213,7 @@ test('connected layouts keep long journals and controls usable across sizes and 
   for (const [path, selector, name] of [
     ['/journal/day/2026-12-01', '.day-entry', 'day'],
     ['/journal/11111111-1111-4111-8111-000000000003', '.entry-paper', 'entry'],
-    ['/reflection?week=2026-11-30', '.saved-reflection-questions', 'week'],
+    ['/reflection?week=2026-11-30', '.week-conversation #chat-draft', 'week'],
     ['/journal/day/2026-12-01?discuss=1', '#chat-draft', 'discussion'],
     ['/journal/11111111-1111-4111-8111-000000000003?discuss=1', '#chat-draft', 'entry-discussion'],
     ['/reflection?week=2026-11-30&discuss=1', '#chat-draft', 'week-discussion'],

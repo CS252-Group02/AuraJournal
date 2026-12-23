@@ -1,6 +1,6 @@
 /* AuraJournal — Grounded Lumi Companion (Perch, Page-Flip Effort, Cozy Sleep & Scenic Prompt) */
 
-.lumi-companion {
+.lumi-companion, .lumi-tutorial {
   --lumi-paper: var(--aj-elevated, var(--bk-paper, #fffefa));
   --lumi-line: var(--bk-line, #dfe5dd);
   --lumi-text: var(--bk-text, #283d36);
@@ -9,7 +9,9 @@
   --lumi-btn-ink: var(--bk-btn-ink, #f8f7f1);
   --lumi-accent: var(--aj-accent, #527d65);
   --lumi-soft: var(--aj-soft, #e3ece4);
+}
 
+.lumi-companion {
   position: fixed;
   left: 0;
   top: 0;
@@ -878,3 +880,59 @@ html[data-motion="reduced"] .lumi-sleep-z {
 html[data-motion="reduced"] .lumi-sleep-z {
   opacity: 0.72;
 }
+
+.lumi-start-tour { margin-right: auto; }
+@media (max-height: 540px) {
+  .lumi-paper-card { max-height: 60dvh; overflow-y: auto; }
+}
+[data-lumi-highlight] {
+  outline: 2px solid var(--aj-accent, #527d65);
+  outline-offset: 4px;
+  border-radius: 12px;
+  scroll-margin-block: 16px;
+}
+.lumi-tutorial {
+  position: fixed;
+  z-index: 32;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: min(352px, 100vw - 24px);
+  max-height: 48dvh;
+  overflow: auto;
+  padding: 14px 18px 16px;
+  border-radius: 18px;
+  background: var(--lumi-paper);
+  color: var(--lumi-text);
+  border: 1px solid color-mix(in srgb, var(--lumi-accent) 32%, var(--lumi-line));
+  box-shadow: 0 14px 38px -12px color-mix(in srgb, var(--lumi-text) 36%, transparent);
+}
+.lumi-tutorial.is-above {
+  top: max(16px, env(safe-area-inset-top));
+  bottom: auto;
+}
+.lumi-tutorial header, .lumi-tutorial footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.lumi-tutorial small {
+  color: var(--lumi-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.lumi-tutorial h2 {
+  margin: 3px 0 0;
+  font: 600 19px/1.15 Georgia, serif;
+}
+.lumi-tutorial p {
+  margin: 10px 0 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lumi-tutorial footer {
+  border-top: 1px dashed var(--lumi-line);
+  padding-top: 12px;
+}
+.lumi-tutorial button { min-height: 36px; }
+.lumi-tutorial .lumi-icon-close { align-self: flex-start; margin-left: auto; min-width: 30px; }
+.lumi-tutorial .lumi-btn-primary { margin-left: auto; }
+.lumi-tutorial .lumi-btn-primary:hover { opacity: .88; }

@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
 import Spread from '../../components/layout/Spread.jsx';
-import AutomaticArtDisclosure from '../pixelMemories/AutomaticArtDisclosure.jsx';
 import { JOURNAL_CATEGORIES, journalLength, MAX_JOURNAL_LENGTH } from './journalValidation.js';
 
 export default function JournalEditor({ value, onChange, onSubmit, onDiscard, status = 'idle', errors = {},
-  message = '', storageStatus = 'empty', recovery, onAcknowledgeUncertain, saveDisabled = false, discardLabel = 'Discard draft', submitLabel = 'Save journal', readOnly = false, uncertainFeedback, showArtDisclosure = true,
+  message = '', storageStatus = 'empty', recovery, onAcknowledgeUncertain, saveDisabled = false, discardLabel = 'Discard draft', submitLabel = 'Save journal', readOnly = false, uncertainFeedback,
   automaticTitle = false, automaticCategory = false, progressMessage = 'Saving…', reviewReady = false, reviewNotice = '',
   aside = null, after = null, leftRun, rightRun, className = '' }) {
   const busy = status === 'saving' || status === 'checking' || status === 'preparing';
@@ -42,7 +41,6 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
     <div className="journal-editor-notes">
       {recovery === 'restored' && <p className="journal-editor-note" role="status">Your unfinished journal was restored.</p>}
       {recovery === 'expired' && <p className="journal-editor-note" role="status">The previous device draft expired after 24 hours.</p>}
-      {showArtDisclosure && <AutomaticArtDisclosure id="journal-art-disclosure" />}
     </div>
     {after}
   </>;
@@ -58,7 +56,7 @@ export default function JournalEditor({ value, onChange, onSubmit, onDiscard, st
     <textarea id="journal-content" className="bk-ruled journal-editor-text" value={value.content} onChange={event => onChange('content', event.target.value)}
       rows={14} readOnly={locked || readOnly} required placeholder="Start here…"
       aria-invalid={Boolean(errors.content) || count > MAX_JOURNAL_LENGTH}
-      aria-describedby={`journal-content-count${showArtDisclosure ? ' journal-art-disclosure' : ''}${errors.content ? ' journal-content-error' : ''}`} />
+      aria-describedby={`journal-content-count${errors.content ? ' journal-content-error' : ''}`} />
     {errors.content && <p id="journal-content-error" className="aj-error" role="alert">{errors.content}</p>}
     {storageStatus === 'unavailable' && <p className="aj-error" role="alert">Browser storage is unavailable or the stored draft could not be read. Copy your writing before leaving; recovery cannot be guaranteed.</p>}
     {uncertainFeedback || (status === 'uncertain' && <div className="journal-save-uncertain" role="alert">

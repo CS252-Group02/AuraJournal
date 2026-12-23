@@ -28,7 +28,6 @@
 .pixel-memory-failure p { margin: 8px 0 0; }
 .pixel-memories :is(.pixel-memory-failure, .pixel-memory-status) button { min-height: 44px; padding: 6px 2px; background: transparent; color: var(--aj-accent-strong); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .pixel-memories :is(a, button, input, summary, ol):focus-visible { outline: 2px solid var(--aj-focus); outline-offset: 2px; }
-.automatic-art-disclosure { margin: 12px 0; max-width: 80ch; font-size: .78rem; line-height: 1.65; color: var(--aj-muted); }
 @media (max-width: 1199px) {
   .pixel-memories .pixel-memory-days { grid-template-columns: repeat(7, minmax(220px, 1fr)); }
 }

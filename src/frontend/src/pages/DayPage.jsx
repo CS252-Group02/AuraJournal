@@ -23,7 +23,7 @@ function Day({ date }) {
   function discuss(value) { const next = new URLSearchParams(params); if(value) next.set('discuss','1');else next.delete('discuss');setParams(next, { state: location.state }); }
   if (!day) return <Spread left={<h1>Invalid date</h1>} right={<Link to="/history">History</Link>} />;
   const label = day.toLocaleDateString(undefined, {year:'numeric',month:'long',day:'numeric'});
-  return <Spread className="day-spread" leftRun={['Day review', label]} rightRun={[discussing ? 'Discussion' : 'Your pages']}
+  return <Spread className="day-spread" leftRun={['Day review', label]} rightRun={discussing ? ['Discussion'] : undefined}
     left={<>
       <Link to={back.to} state={back.state} className="aj-back">{back.label}</Link>
       <header className="day-heading"><h1 className="bk-h">{label}</h1>

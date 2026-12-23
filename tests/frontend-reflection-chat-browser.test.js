@@ -120,7 +120,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     assert.equal(await evaluate("document.querySelector('.chat-journal-access button')"), null);
     await button('Load older messages'); await waitReply('Earlier archive message');
     assert.equal(await evaluate("document.querySelector('.chat-messages').innerText.indexOf('Earlier archive message') < document.querySelector('.chat-messages').innerText.indexOf('Latest archive message')"), true);
-    await click('a[aria-label="Reflection Chat"]'); await browser.waitFor("document.querySelector('.chat-empty')");
+    await click('.chat-history .chat-new'); await browser.waitFor("document.querySelector('.chat-empty')");
   });
   await context.test('the start screen schedules creation only when the first draft is sent', async () => {
     const created = "__chat.calls.filter(c=>c.method==='POST' && c.path==='/api/reflection-chats').length";
@@ -343,6 +343,7 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await click('.chat-more-toggle'); await button('Delete chat'); await button('Delete conversation'); await browser.waitFor("location.pathname==='/reflection-chat' && document.querySelector('.chat-empty')");
   });
   await context.test('session expiry discards pending replies and a new account has no inherited draft', async () => {
+    await browser.call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await browser.waitFor("document.querySelector('#chat-draft')");
     await evaluate(`__chat.turnScript=[${JSON.stringify({ ...contextual.cases[0].turns[1], message: 'Private old account message' })}];__chat.hold=true;__chat.release=null;__chat.outcome='reflection'`);
     await draft('Private old account message'); await button('Send'); await browser.waitFor('__chat.release');
@@ -353,7 +354,8 @@ test('Reflection Chat browser acceptance with fictional local fixtures', { skip:
     await evaluate("for (const [id,value] of [['email','other@example.test'],['password','fictional-password']]) { const el=document.getElementById(id);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true})); }");
     await button('Log in'); await browser.waitFor("location.pathname==='/'");
     // Use a same-document route change through the real React Router link.
-    await click('a[href="/reflection-chat"]');
+    await click('.book-tabs a[href="/reflection"]');
+    await click('.reflection-navigation a');
     await browser.waitFor("document.querySelector('.chat-empty')");
     await browser.waitFor("document.querySelector('#chat-draft')");
     assert.equal(await evaluate("document.querySelector('#chat-draft').value"), '');

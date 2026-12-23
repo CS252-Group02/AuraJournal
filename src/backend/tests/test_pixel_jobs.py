@@ -45,32 +45,28 @@ def due(app, entry, **changes):
         session.commit()
 
 
-def test_create_commits_outbox_without_waiting_or_calling_providers(pixel_app):
+def test_only_explicit_request_queues_artwork(pixel_app):
     app = pixel_app
-    app.state.moment_extractor.extract.side_effect = AssertionError("Must not call during save")
-    app.state.pixellab_client.generate.side_effect = AssertionError("Must not call during save")
-    entry = create(app)
-    job = job_for(app, entry)
-    assert (job.status, job.source_version, job.attempts, job.submitted_at) == ("pending", 1, 0, None)
-    assert status(app, entry)["generation"]["status"] == "pending"
+    saved = call(app, "POST", "/api/entries", json={"content": "A quiet morning."})
+    assert saved.status_code == 201
+    entry = saved.json()
+    assert job_for(app, entry) is None
+    assert status(app, entry)["requestable"]
+    app.state.pixel_worker_enabled = False
+    assert call(app, "POST", path(entry) + "/request", json={}).status_code == 503
+    assert job_for(app, entry) is None
+    app.state.pixel_worker_enabled = True
+    assert call(app, "POST", path(entry) + "/request", json={}).status_code == 202
+    first_job = job_for(app, entry)
+    assert first_job.status == "pending"
+    assert call(app, "POST", path(entry) + "/request", json={}).status_code == 202
+    assert job_for(app, entry).id == first_job.id
+    changed = call(app, "PATCH", f"/api/entries/{entry['id']}", json={"content": "New text"})
+    assert changed.status_code == 200
+    assert job_for(app, entry).status == "cancelled"
+    assert status(app, entry)["requestable"]
     app.state.moment_extractor.extract.assert_not_called()
     app.state.pixellab_client.generate.assert_not_called()
-
-
-def test_job_insert_failure_rolls_back_journal_in_same_transaction(pixel_app):
-    app = pixel_app
-    def fail(connection, cursor, statement, *args):
-        if statement.startswith("INSERT INTO pixel_art_jobs"):
-            raise OperationalError("private", {}, Exception("secret"))
-    event.listen(app.state.engine, "before_cursor_execute", fail)
-    try:
-        response = call(app, "POST", "/api/entries", json={"content": "Must roll back"})
-        assert response.status_code == 503 and "secret" not in response.text
-    finally:
-        event.remove(app.state.engine, "before_cursor_execute", fail)
-    with Session(app.state.engine) as session:
-        assert session.scalar(select(func.count()).select_from(JournalEntry)) == 0
-        assert session.scalar(select(func.count()).select_from(PixelArtJob)) == 0
 
 
 def test_processing_is_durable_visible_and_save_is_independent(pixel_app):
@@ -394,7 +390,8 @@ def test_edit_delete_during_provider_call_cannot_attach_stale_image(pixel_app, o
         old = session.get(PixelArtJob, original_job)
         assert old is None if operation == "DELETE" else old.status == "cancelled"
     if operation == "PATCH":
-        assert job_for(app, entry).source_version == 2
+        assert job_for(app, entry).status == "cancelled"
+        assert call(app, "POST", path(entry) + "/request", json={}).status_code == 202
         # The replacement journal needs evidence from its own current text.
         app.state.moment_extractor.extract.return_value = SignificantMoment(
             kind="symbolic", moment="A new beginning", evidence="New content",
@@ -622,7 +619,7 @@ def test_content_change_during_extraction_fences_image_submission(pixel_app):
         return moment
     app.state.moment_extractor.extract.side_effect = extract
     assert run_pixel_job_once(app.state)
-    assert job_for(app, entry).source_version == 2
+    assert job_for(app, entry).status == "cancelled"
     app.state.pixellab_client.generate.assert_not_called()
 
 

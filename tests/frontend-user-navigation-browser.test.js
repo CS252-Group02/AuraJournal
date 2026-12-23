@@ -38,6 +38,8 @@ function installFixture(chatFixture) {
     if (localStorage.getItem('navigation-out')) return json({}, 401);
     if (path === '/api/auth/me') return json(user());
     if (account() !== 'writer-a') return path === '/api/entries' ? json([]) : json({}, 404);
+    if (path === '/api/recap/annual') return json({ year: date.getFullYear(), totalPages: rows.length, months: [],
+      writerPersona: { title: 'Reader', description: 'Fictional reader' } });
     if (path === '/api/entries/pixel-art/memories') {
       const asOf = parsed.searchParams.get('as_of');
       return json({ as_of: asOf, days: rows.filter(row => row.journal_date <= asOf).slice(0, 7).map(row => ({
@@ -115,7 +117,7 @@ test('user navigation preserves browsing, recording and authentication continuit
   const backLabel = () => evaluate('document.querySelector(".entry-page .aj-back").textContent');
   await viewport(1440);
 
-  await context.test('direct journal links use Journal fallback; Today links survive detail refresh', async () => {
+  await context.test('direct journal links use History fallback; Today links survive detail refresh', async () => {
     await navigate('/journal/44444444-4444-4444-8444-000000000001', '.entry-text'); assert.match(await backLabel(), /Back to History/);
     await navigate('/', '.home-recent .journal-card'); await click('.home-recent .journal-card'); await wait('document.querySelector(".entry-text")');
     assert.match(await backLabel(), /Back to Today/);
@@ -123,7 +125,7 @@ test('user navigation preserves browsing, recording and authentication continuit
     await click('.entry-page .aj-back'); await wait('document.querySelector(".home-page")');
   });
 
-  await context.test('filtered Journal restores results and scroll with explicit return and browser Back/Forward', async () => {
+  await context.test('filtered History restores results and scroll with explicit return and browser Back/Forward', async () => {
     const path = '/history?q=coffee&sort=oldest&filter=ai';
     await navigate(path, '.history-grid .journal-card'); await evaluate('document.querySelector(".book-right .book-scroll").scrollTo(0,600)');
     await click('.history-grid .journal-card'); await wait('document.querySelector(".entry-text")');
@@ -136,24 +138,36 @@ test('user navigation preserves browsing, recording and authentication continuit
     assert.equal(await evaluate('location.pathname+location.search'), path); await wait('document.querySelector(".book-right .book-scroll").scrollTop >= 590');
   });
 
-  await context.test('calendar single-entry links retain the clicked date and month', async () => {
-    const date = await key(3), month = date.slice(0, 7), path = `/dashboard?month=${month}&date=${date}`;
-    await navigate(`/dashboard?month=${month}`, '.calendar-day[tabindex="0"]');
-    await click(`a.calendar-day[data-date="${date}"]`); await wait('document.querySelector(".entry-text")');
-    assert.match(await backLabel(), /Back to Journey/); await click('.entry-page .aj-back'); await wait('document.querySelector(".dashboard-day-entries")');
-    assert.equal(await evaluate('location.pathname+location.search'), path);
+  await context.test('calendar opens Day review, then returns to the selected date after reading an entry', async () => {
+    const date = await key(3), month = date.slice(0, 7);
+    await navigate(`/history?view=calendar&month=${month}`, '.calendar-day[tabindex="0"]');
+    await click(`a.calendar-day[data-date="${date}"]`);
+    await wait('document.querySelector(".day-preview-heading a")');
+    assert.equal(await evaluate('location.pathname'), `/journal/day/${date}`);
+    await click('.day-preview-heading a'); await wait('document.querySelector(".entry-paper")');
+    assert.match(await backLabel(), /Back to Day review/);
+    await click('.entry-page .aj-back'); await click('.day-spread .aj-back');
+    await wait(`document.querySelector('.calendar-day[data-date="${date}"].is-selected')`);
+    assert.equal(await evaluate('location.pathname'), '/history');
+    assert.deepEqual(await evaluate('Object.fromEntries(new URLSearchParams(location.search))'), { view: 'calendar', month, date });
   });
 
-  await context.test('previous Moments in Pixels week and Weekly recap source context remain distinct', async () => {
+  await context.test('previous Moments in Pixels week and Weekly Reflection source context remain distinct', async () => {
     await navigate('/reflection', '.reflection-page'); await click('[aria-label="Previous week"]');
-    await wait('document.querySelector(".week-picker-label")?.textContent!=="This week"&&document.querySelector(".pixel-memory-caption")'); const week = await evaluate('new URLSearchParams(location.search).get("week")');
+    // The URL can change while the previous render's captions are still clickable.
+    await wait('new URLSearchParams(location.search).has("week")');
+    const week = await evaluate('new URLSearchParams(location.search).get("week")');
+    await wait(`document.querySelector(".pixel-memory-day")?.dataset.memoryDate === ${JSON.stringify(week)}
+      && document.querySelector(".week-picker-label")?.textContent !== "This week"
+      && document.querySelector(".pixel-memory-caption")`);
     await click('.pixel-memory-caption'); await wait('document.querySelector(".entry-text")'); assert.match(await backLabel(), /Back to Moments in Pixels/);
     await click('.entry-page .aj-back'); await wait('document.querySelector(".pixel-memory-caption")');
     assert.equal(await evaluate('new URLSearchParams(location.search).get("week")'), week);
-    assert.equal(await evaluate('document.querySelector(".book-tabs a[aria-current=page]").getAttribute("aria-label")'), 'Weekly recap');
+    assert.equal(await evaluate('document.querySelector(".book-tabs a[aria-current=page]").getAttribute("aria-label")'), 'Weekly Reflection');
     await navigate(`/reflection?week=${week}`, '.saved-reflection-sources a'); await click('.saved-reflection-sources a');
-    await wait('document.querySelector(".history-grid .journal-card")'); await click('.history-grid .journal-card'); await wait('document.querySelector(".entry-text")');
-    assert.match(await backLabel(), /Back to Weekly recap/); await click('.entry-page .aj-back'); await wait('document.querySelector(".reflection-page")');
+    await wait('document.querySelector(".day-preview-heading a")');
+    assert.match(await evaluate('document.querySelector(".day-spread .aj-back").textContent'), /Back to Weekly Reflection/);
+    await click('.day-spread .aj-back'); await wait('document.querySelector(".reflection-page")');
     assert.equal(await evaluate('new URLSearchParams(location.search).get("week")'), week);
     await navigate(`/memories?week=${week}`, '.pixel-memory-caption'); assert.equal(await evaluate('new URLSearchParams(location.search).get("week")'), week);
   });
@@ -212,17 +226,58 @@ test('user navigation preserves browsing, recording and authentication continuit
     await click('.entry-page .aj-back'); await wait('document.querySelector(".chat-sources a")'); assert.equal(await evaluate('location.pathname'), '/reflection-chat/chat-1');
   });
 
-  await context.test('desktop book tabs replace the sidebar and show flat navigation destinations', async () => {
+  await context.test('desktop book tabs expose the same sections as the landing preview', async () => {
     await navigate('/reflection-chat/chat-1', '.chat-sources a');
     assert.equal(await evaluate('document.querySelectorAll(".app-sidebar, .sidebar-pin, .shell-mobile-toggle").length'), 0);
     assert.equal(await evaluate('getComputedStyle(document.querySelector(".shell-content")).paddingLeft'), '0px');
     assert.ok(await evaluate('document.querySelector(".chat-conversation").getBoundingClientRect().left >= document.querySelector(".book-left").getBoundingClientRect().right'));
-    assert.equal(await evaluate('document.querySelector(".book-tabs a[aria-current=page]").getAttribute("aria-label")'), 'Reflection Chat');
-    assert.equal(await evaluate('document.querySelector("a[aria-label=Reflect], a[aria-label=\\"Moments in Pixels\\"]")'), null);
     assert.equal(await evaluate('document.querySelector(".journal-create--floating")'), null);
-    for (const label of ['Today', 'History', 'Journey', 'Weekly recap', 'Reflection Chat', 'Settings']) {
-      assert.ok(await evaluate(`document.querySelector('.book-tabs [aria-label=${JSON.stringify(label)}]').getBoundingClientRect().height >= 44`), label);
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(".book-tabs a")].map(a => [a.innerText, a.getAttribute("aria-label"), a.getAttribute("aria-current")])'), [
+      ['Today', 'Today', null], ['History', 'History', null], ['Reflect', 'Weekly Reflection', 'page'], ['Recap', 'Annual Recap', null],
+    ]);
+    for (const [width, height] of [[1280, 600], [1440, 900], [1920, 1080]]) {
+      await viewport(width, height);
+      assert.ok(await evaluate(`[...document.querySelectorAll('.book-tabs a')].every(a => {
+        const r = a.getBoundingClientRect();
+        return r.height >= 44 && r.bottom <= innerHeight && r.right <= innerWidth && a.scrollHeight <= a.clientHeight + 1;
+      })`), `tabs fit ${width}x${height}`);
     }
+    await viewport(1440);
+  });
+
+  await context.test('Discuss and Back preserve the exact source including History filters and chat citations', async () => {
+    for (const [path, selector] of [['/', '.home-recent .journal-card'], ['/history?q=coffee&sort=oldest', '.history-grid .journal-card'],
+      ['/reflection-chat/chat-1', '.chat-sources a']]) {
+      await navigate(path, selector); await click(selector); await wait('document.querySelector(".entry-paper")');
+      const label = await backLabel();
+      await click('.entry-reflection-actions button'); await click('.context-discussion-header button');
+      await wait('document.querySelector(".entry-page .aj-back")');
+      assert.equal(await backLabel(), label);
+      await click('.entry-page .aj-back'); await wait(`document.querySelector(${JSON.stringify(selector)})`);
+      assert.equal(await evaluate('location.pathname+location.search'), path);
+    }
+  });
+
+  await context.test('day, weekly reflection and conversations keep the chosen week through refresh and citation returns', async () => {
+    const day = await key(10);
+    await navigate('/journal/day/' + day, '.day-entry');
+    await click('.day-actions a[href*="reflection"]'); await wait('document.querySelector(".week-picker")');
+    const week = await evaluate('location.pathname+location.search');
+    assert.equal(await evaluate('document.querySelector(".reflection-page .aj-back").getAttribute("href")'), '/journal/day/' + day);
+    await click('.reflection-navigation a'); await click('.chat-history-list a');
+    await wait('document.querySelector(".chat-sources a")'); await reload('.chat-sources a');
+    await click('.chat-sources a'); await click('.entry-page .aj-back'); await wait('document.querySelector(".chat-sources a")');
+    assert.equal(await evaluate('document.querySelector(".chat-page .aj-back").getAttribute("href")'), week);
+    await click('.book-tabs [aria-current="page"]'); await wait('document.querySelector(".week-picker")');
+    assert.equal(await evaluate('location.pathname+location.search'), week);
+  });
+
+  await context.test('Annual Recap returns to the destination printed on its close button', async () => {
+    await navigate('/history', '.history-grid .journal-card'); await click('.book-tab-recap');
+    await wait('document.body.innerText.includes("Open book")');
+    await evaluate('[...document.querySelectorAll("button")].find(b => b.textContent.trim()==="Back to Today").click()');
+    await wait('document.querySelector(".home-page")');
+    assert.equal(await evaluate('location.pathname'), '/');
   });
 
   await context.test('mobile drawer locks scroll, traps focus, closes on Escape and restores its opener', async () => {
@@ -236,7 +291,7 @@ test('user navigation preserves browsing, recording and authentication continuit
     await wait('!document.querySelector(".shell-navigation-dialog").open');
     assert.equal(await evaluate('document.activeElement.className'), 'shell-mobile-toggle');
     assert.equal(await evaluate('document.body.style.overflow'), '');
-    await click('.shell-mobile-toggle'); await click('.sidebar-link[aria-label="Journey"]'); await wait('document.querySelector(".dashboard-page")');
+    await click('.shell-mobile-toggle'); await click('.sidebar-link[aria-label="Weekly Reflection"]'); await wait('document.querySelector(".reflection-page")');
     assert.equal(await evaluate('document.querySelector(".shell-navigation-dialog").open'), false);
   });
 
@@ -276,7 +331,17 @@ test('user navigation preserves browsing, recording and authentication continuit
     await evaluate('localStorage.setItem("navigation-account","writer-a");localStorage.setItem("navigation-out","1");sessionStorage.removeItem("aurajournal:navigation-account")');
     await navigate('/dashboard?month=2026-10&date=2026-10-12', '.login-button');
     await click('a[href="/register"]'); await wait('document.querySelector("#confirm")'); await click('a[href="/login"]'); await wait('document.querySelector(".login-button")');
-    await login(); await wait('document.querySelector(".dashboard-day-entries")'); assert.equal(await evaluate('location.search'), '?month=2026-10&date=2026-10-12');
+    await login(); await wait('document.querySelector(".day-spread")');
+    assert.equal(await evaluate('location.pathname'), '/journal/day/2026-10-12');
+  });
+
+  await context.test('signed-out links resume the requested annual or scenic screen after login', async () => {
+    for (const path of ['/recap/2026', '/memoir/2026', '/record/scenic?theme=campfire']) {
+      await evaluate('localStorage.setItem("navigation-out","1")');
+      await navigate(path, '.login-button'); await login();
+      await wait(`location.pathname+location.search===${JSON.stringify(path)}`);
+    }
+    await navigate('/', '.home-page');
   });
 
   await context.test('tampered return metadata cannot redirect to an external site or an authentication loop', async () => {
@@ -343,10 +408,7 @@ test('user navigation preserves browsing, recording and authentication continuit
 
     for (const [expectedPath, readySelector] of [
       ['/history', '.history-grid .journal-card'],
-      ['/dashboard', '.calendar'],
       ['/reflection', '.week-picker'],
-      ['/reflection-chat', '.chat-page'],
-      ['/settings', '.settings-section'],
     ]) {
       await dispatchWheel('.book-left .book-run', 80);
       await wait(`location.pathname === ${JSON.stringify(expectedPath)} && document.querySelector(${JSON.stringify(readySelector)})`);
@@ -355,15 +417,15 @@ test('user navigation preserves browsing, recording and authentication continuit
 
     // End of book does not wrap; wheel outside .book is ignored.
     await dispatchWheel('.book-left .book-run', 80);
-    assert.equal(await evaluate('location.pathname'), '/settings');
+    assert.equal(await evaluate('location.pathname'), '/reflection');
     assert.equal(await dispatchWheel('.app-shell', -80), false);
-    assert.equal(await evaluate('location.pathname'), '/settings');
+    assert.equal(await evaluate('location.pathname'), '/reflection');
 
     // Rapid burst turns at most one section.
     await dispatchWheel('.book-left .book-run', -80);
     await dispatchWheel('.book-left .book-run', -80);
     await dispatchWheel('.book-left .book-run', -80);
-    await wait('location.pathname === "/reflection-chat"');
+    await wait('location.pathname === "/history"');
     await waitTurnGap();
 
     // Overflowing Journal entries never turn a page, even at top or bottom scroll boundaries.
