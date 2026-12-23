@@ -7,6 +7,75 @@ import { createServer } from 'vite';
 import { launchBrowser } from './helpers/browser.js';
 import { installFixture } from './helpers/journal-management-fixture.js';
 const binary=process.env.BROWSER_BIN || ['/usr/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
+
+test('saved entry retries only the failed photo and queues art only after a click', { skip: !binary, timeout: 90000 }, async t => {
+  const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'),
+    logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+  await server.listen(); t.after(() => server.close());
+  const browser = await launchBrowser(binary); t.after(() => browser.close());
+  const id = '11111111-1111-4111-8111-000000000001';
+  await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `(${installFixture.toString()})();
+    const originalFetch = fetch;
+    const counters = window.photoTest = { uploads: [], art: 0 };
+    const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
+    window.fetch = async (url, options = {}) => {
+      const path = new URL(url, location.origin).pathname;
+      const photo = /^\\/api\\/entries\\/([^/]+)\\/photos\\/([^/]+)(?:\\/(content|thumbnail))?$/.exec(path);
+      if (photo) {
+        if (photo[3]) {
+          const canvas = document.createElement('canvas');
+          const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'));
+          return new Response(image);
+        }
+        counters.uploads.push(photo[2]);
+        if (counters.uploads.length === 2) return json({ detail: 'Try this photo again.' }, 422);
+        const entry = __manage.rows().find(item => item.id === photo[1]);
+        const metadata = { id: photo[2], revision: crypto.randomUUID() };
+        __manage.externalEdit(entry.id, { photos: [...(entry.photos || []), metadata] });
+        return json(metadata, 201);
+      }
+      if (path.endsWith('/pixel-art/request')) {
+        counters.art++;
+        return json({}, 202);
+      }
+      if (path.endsWith('/pixel-art/status')) return json({
+        entry_id: path.split('/')[3], requestable: counters.art === 0, image: null,
+        generation: { status: counters.art ? 'pending' : 'not_requested' },
+      });
+      return originalFetch(url, options);
+    };` });
+  const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+  const go = path => browser.call('Page.navigate', { url: origin + path });
+  await go(`/journal/${id}`);
+  await browser.waitFor(`document.body.innerText.includes('Generate pixel art')`);
+  assert.equal(await browser.evaluate('photoTest.art'), 0);
+  await browser.evaluate(`(() => {
+    const canvas = document.createElement('canvas');
+    canvas.toBlob(blob => {
+      const input = document.querySelector('.journal-photos input[type="file"]');
+      const transfer = new DataTransfer();
+      for (const name of ['one.png', 'two.png']) transfer.items.add(new File([blob], name, {type:'image/png'}));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  })()`);
+  await browser.waitFor(`document.querySelectorAll('img[alt="Photo preview"]').length === 2`);
+  await browser.evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === 'Save photos').click()`);
+  await browser.waitFor(`document.body.innerText.includes('Retry photos') && document.querySelector('img[alt="Journal photo 1"]')`);
+  await browser.evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === 'Retry photos').click()`);
+  await browser.waitFor(`document.querySelector('img[alt="Journal photo 2"]')`);
+  const uploaded = await browser.evaluate('photoTest.uploads');
+  assert.equal(uploaded.length, 3);
+  assert.equal(uploaded[1], uploaded[2]);
+  assert.notEqual(uploaded[0], uploaded[2]);
+  assert.equal(await browser.evaluate('photoTest.art'), 0);
+  await browser.evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === 'Generate pixel art').click()`);
+  await browser.waitFor(`photoTest.art === 1 && !document.body.innerText.includes('Generate pixel art')`);
+  await go('/history');
+  await browser.waitFor(`document.querySelector('.journal-photo-thumbnail')`);
+  await browser.evaluate(`document.querySelector('.journal-photo-thumbnail').scrollIntoView({ block: 'center' })`);
+  await browser.waitFor(`document.querySelector('.journal-photo-thumbnail img')`);
+});
 test('connected entry, day, calendar and weekly views', {skip:!binary,timeout:90000},async t=>{
  const server=await createServer({root:resolve('src/frontend'),configFile:resolve('src/frontend/vite.config.js'),logLevel:'error',server:{host:'127.0.0.1',port:0}});
  await server.listen();t.after(()=>server.close());const browser=await launchBrowser(binary);t.after(()=>browser.close());

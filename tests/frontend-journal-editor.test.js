@@ -133,8 +133,7 @@ test('journal creation uses product labels and keeps privacy available without t
   const { Editor } = await components;
   const html = render(Editor, { value: draft(), onChange() {}, automaticTitle: true, automaticCategory: true });
   assert.doesNotMatch(html, /Groq|PixelLab|Deepgram|journal-title-hint|journal-category-hint|left blank|Choose automatically/);
-  assert.match(html, /AI artwork/);
-  assert.match(html, /href="\/privacy"/);
+  assert.doesNotMatch(html, /AI artwork|journal-art-disclosure/);
   assert.match(html, /<label for="journal-category">Category<\/label>/);
   assert.match(html, /<label class="visually-hidden" for="journal-title">Title<\/label>/);
   for (const [, references] of html.matchAll(/aria-describedby="([^"]+)"/g)) {

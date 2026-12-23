@@ -34,7 +34,7 @@ export default function SavedJournalEditor(props) {
     <JournalEditor aside={<>{props.aside}{conflictNotice}</>} leftRun={props.leftRun} rightRun={props.rightRun} value={draft.draft} onChange={edit.change} onSubmit={edit.save} onDiscard={edit.cancel}
       status={status} errors={errors} message={message} storageStatus={draft.storageStatus} recovery={draft.recovery}
       submitLabel="Save changes" discardLabel="Cancel" readOnly={unknown || busy}
-      saveDisabled={!dirty || conflict || unknown || busy} showArtDisclosure={draft.draft.content.trim() !== draft.baseline?.content}
+      saveDisabled={!dirty || conflict || unknown || busy}
       uncertainFeedback={unknown ? <div className="journal-save-uncertain" role="alert">
         <p>The update result is unconfirmed. Your edit draft is kept. Check this journal’s saved version before trying another update.</p>
         <button className="aj-btn aj-btn-outline" type="button" disabled={busy} onClick={() => edit.reconcile()}>Check saved changes</button>

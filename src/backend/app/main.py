@@ -99,6 +99,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     else:
         app.state.image_storage = ImageStorage(journal_image_storage_dir())
     app.state.pixel_art_enabled = pixellab_enabled()
+    app.state.pixel_worker_enabled = pixel_worker_enabled()
     app.state.preserve_existing_images_on_edit = preserve_existing_images_on_edit()
     app.state.pixel_art_concurrency = pixel_worker_concurrency()
     app.state.pixel_art_capacity = BoundedSemaphore(app.state.pixel_art_concurrency)
@@ -154,7 +155,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.include_router(recap_router)
     app.include_router(memoir_router)
     app.include_router(journal_qa_router)
+    from app.routers.journal_photos import router as journal_photos_router
     app.include_router(entries_router)
+    app.include_router(journal_photos_router)
     app.include_router(summaries_router)
     app.include_router(titles_router)
     app.include_router(auth_router)

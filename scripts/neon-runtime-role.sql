@@ -25,7 +25,7 @@ DO $$
 DECLARE item text;
 BEGIN
   FOREACH item IN ARRAY ARRAY['users','journal_entries','mood_records','journal_images',
-                              'journal_image_blobs','auth_sessions','login_attempts',
+                              'journal_image_blobs','journal_photos','auth_sessions','login_attempts',
                               'rate_limit_buckets','weekly_reflections','pixel_art_jobs',
                               'reflection_chats','reflection_chat_messages',
                               'reflection_chat_sources','memoir_titles',

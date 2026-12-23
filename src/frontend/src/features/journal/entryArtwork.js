@@ -41,7 +41,7 @@ export function createEntryArtworkLoader({ onChange, request = api, createImageL
       if (status === 'ready') {
         await image.load(result.image.content_url);
       } else {
-        onChange({ status, generation: result.generation });
+        onChange({ status, generation: result.generation, requestable: result.requestable === true });
         if (['pending', 'processing'].includes(status)) {
           const remaining = expires - now();
           if (remaining <= 0) onChange({ status, generation: result.generation, windowExpired: true });

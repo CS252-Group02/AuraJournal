@@ -18,6 +18,7 @@ import { journalChanged } from '../features/journal/journalChanges.js';
 import SavedJournalEditor from '../features/journal/SavedJournalEditor.jsx';
 import ContextDiscussion from '../features/reflection-chat/ContextDiscussion.jsx';
 import EntryArtwork from '../features/journal/EntryArtwork.jsx';
+import JournalPhotos from '../features/journal/JournalPhotos.jsx';
 import { categoryLabel, hasJournalChanges } from '../features/journal/journalValidation.js';
 import { journalReturn } from '../features/journal/journalNavigation.js';
 import { useLumi } from '../components/lumi/lumiContext.js';
@@ -201,6 +202,7 @@ function SavedEntry({ entry, userId, source, top }) {
         <h2 className="bk-h entry-paper-title">{presentation.title}</h2>
         {entry.category && <p className="entry-tags"><span className="bk-cat">{categoryLabel(entry.category)}</span></p>}
         <div className="entry-text bk-prose bk-ruled">{entry.content}</div>
+        <JournalPhotos entryId={entry.id} photos={entry.photos} reload={source.reload} />
         <EntryArtwork entryId={entry.id} title={presentation.title} />
         <Reflection entry={entry} onSummarize={summarize} state={summary} />
         <div className="book-actions entry-reflection-actions"><button className="aj-btn aj-btn-outline" onClick={() => setDiscuss(true)}>Discuss</button></div>

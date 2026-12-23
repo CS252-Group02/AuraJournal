@@ -42,6 +42,7 @@ class PixelArtStatusResponse(BaseModel):
     journal_date: date
     image: PixelArtMetadata | None
     generation: PixelGenerationStatus
+    requestable: bool = False
 
 
 class PixelMemoryEntry(BaseModel):

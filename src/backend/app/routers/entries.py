@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_session
 from app.auth import current_user
@@ -12,7 +12,7 @@ from app.schemas.entries import CategoryFilter, EntryCreate, EntryResponse, Entr
 from app.services.journal_export import export_journal
 from app.services.journal_history import category_counts, entries_in_range, search_entries
 from app.services.journal_images import has_owned_image_reference
-from app.services.pixel_jobs import invalidate_pixel_jobs, schedule_pixel_art
+from app.services.pixel_jobs import invalidate_pixel_jobs
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
 
@@ -26,7 +26,6 @@ def create_entry(payload: EntryCreate, request: Request, session: Session = Depe
     entry = JournalEntry(content=content, user_id=user.id, **metadata)
     session.add(entry)
     session.flush()
-    schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
     session.commit()
     session.refresh(entry)
     return entry
@@ -43,6 +42,7 @@ def list_entries(q: str | None = Query(default=None, max_length=5000),
     if sort is None and q is None and start is None and end is None and category is None:
         query = (
             select(JournalEntry)
+            .options(selectinload(JournalEntry.photos))
             .where(JournalEntry.user_id == user.id)
             .order_by(JournalEntry.created_at.desc(), JournalEntry.id.desc())
         )
@@ -52,7 +52,7 @@ def list_entries(q: str | None = Query(default=None, max_length=5000),
         return list(session.scalars(query))
     try:
         return search_entries(session, user.id, q or "", start, end, sort or "newest", limit, offset,
-                              category=category)
+                              category=category, with_photos=True)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
 
@@ -61,8 +61,8 @@ def list_entries(q: str | None = Query(default=None, max_length=5000),
 def entries_by_date(date: JournalDate, category: CategoryFilter | None = None,
                     session: Session = Depends(get_session), user: User = Depends(current_user)):
     if category is not None:
-        return search_entries(session, user.id, start=date, end=date, category=category)
-    return entries_in_range(session, user.id, date, date)
+        return search_entries(session, user.id, start=date, end=date, category=category, with_photos=True)
+    return entries_in_range(session, user.id, date, date, with_photos=True)
 
 
 @router.get("/category-counts", response_model=dict[str, int])
@@ -116,13 +116,12 @@ def update_entry(entry_id: UUID, payload: EntryUpdate, request: Request,
             preserve_image = entry.image is not None and getattr(
                 request.app.state, "preserve_existing_images_on_edit", False
             )
+            invalidate_pixel_jobs(session, entry.id)
             if not preserve_image:
-                invalidate_pixel_jobs(session, entry.id)
                 if entry.image is not None:
                     if has_owned_image_reference(entry.image):
                         old_image_key = entry.image.image_url
                     session.delete(entry.image)
-                schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
     for field in ("journal_date", "title", "category"):
         if field in updates:
             setattr(entry, field, updates[field])

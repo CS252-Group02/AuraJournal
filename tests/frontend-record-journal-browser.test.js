@@ -142,7 +142,7 @@ test('recording uses shared journal ownership, recovery and saving in Chromium',
     assert.equal(await evaluate("document.querySelector('#record-draft,.record-save')"), null);
     assert.ok(await evaluate("document.querySelector('audio')?.src.startsWith('blob:')"));
     assert.match(await evaluate("document.querySelector('.record-original').textContent"), /Original live journal/);
-    assert.match(await evaluate("document.querySelector('#journal-art-disclosure').textContent"), /AI artwork/);
+    assert.equal(await evaluate("document.querySelector('#journal-art-disclosure')"), null);
     assert.equal(await evaluate('__record.writes.filter(row=>!row.draft.title && !row.draft.category).length'), 1);
     await fill('My edited recording.'); await evaluate('dispatchEvent(new Event("resize"))');
     assert.equal(await evaluate("document.querySelector('#journal-content').value"), 'My edited recording.');

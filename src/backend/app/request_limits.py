@@ -1,6 +1,6 @@
 """Bound JSON bodies before parsing, including bodies without Content-Length."""
 from starlette.responses import JSONResponse
-from app.upload_policy import is_audio_upload
+from app.upload_policy import is_audio_upload, is_photo_upload
 
 
 class RequestSizeLimit:
@@ -10,7 +10,7 @@ class RequestSizeLimit:
     async def __call__(self, scope, receive, send):
         # The authenticated upload handler bounds its own stream before provider
         # access. Do not prebuffer audio or relax limits on any other route.
-        if scope["type"] != "http" or is_audio_upload(scope):
+        if scope["type"] != "http" or is_audio_upload(scope) or is_photo_upload(scope):
             return await self.app(scope, receive, send)
         chunks, size = [], 0
         while True:

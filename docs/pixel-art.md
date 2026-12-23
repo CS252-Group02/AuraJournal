@@ -1,11 +1,9 @@
-# Automatic private Pixel Art
+# Private pixel art on request
 
-Journal creation and content edits schedule Pixel Art on the backend. Saving a
-journal never waits for Groq or PixelLab. The application commits the journal and
-its durable PostgreSQL job in one transaction; if the database cannot persist the
-job, that transaction rolls back instead of leaving an unscheduled saved journal.
-Provider outages, disabled generation, missing credentials and exhausted credits
-never cause an otherwise valid journal save to fail.
+Choose **Generate pixel art** on a saved journal to queue a job for its current
+text. Journal saves and edits do not schedule artwork. The UI shows the action
+when the provider and worker are available. Existing jobs and saved art remain
+readable. Photo uploads use separate storage and are not sent to AI providers.
 
 ## Generation architecture
 
@@ -33,7 +31,7 @@ stored; refreshing the gallery does not regenerate them.
 
 `pixel_art_jobs` is an outbox, with one unique `(entry_id, source_version)` row.
 `journal_entries.content_version` increases only when trimmed content changes.
-Journal CRUD schedules/invalidate jobs inside the journal transaction. No migration,
+An explicit request schedules the job. Journal edits invalidate jobs for changed text. No migration,
 startup routine, gallery read or deprecated generation POST backfills old journals.
 
 Application lifespan starts a bounded set of managed polling threads. Each pass
@@ -364,27 +362,10 @@ worker fixed-message warnings, pending age, expired leases, terminal job counts,
 provider budgets and cleanup exit status. DB/storage outages need operational
 repair; this design does not provide an operations UI or provider-side result lookup.
 
-**Disclosure/consent requirement before enabling automatic generation:** the
-application must clearly explain before journal submission that saving or changing
-journal text automatically sends the full journal to Groq and a minimized scene
-to PixelLab, that artwork can be symbolic/inaccurate, and that provider processing,
-retention and charges may apply. Obtain informed opt-in where required by the
-product's privacy policy and applicable obligations. This PR supplies an operational
-flag, not per-account consent storage/UI; keep generation disabled for users who
-have not received the disclosure/required consent. The frontend now displays the
-external-artwork disclosure before written journal saves, recorded-journal saves,
-and content edits, explaining Groq/PixelLab transmission, symbolic/inaccurate art,
-provider processing/retention and possible charges. It does not add a cosmetic
-consent checkbox or change provider configuration.
-
-**Remaining production blocker where per-user opt-in is required:** PR1 has no
-per-account consent persistence or backend enforcement. Frontend disclosure alone
-cannot enforce consent for direct API clients or other users. Add the required
-backend consent policy/enforcement before enabling automatic generation for those
-accounts; this frontend PR does not claim to solve that missing enforcement.
-Credentials remain backend-only. Structural/evidence validation does not prove
-semantic factuality or removal of all identifying details by the model. Provider
-retention, backups and deletion are separate privacy/deployment responsibilities.
+**Provider disclosure:** Before requesting pixel art, users see that the journal
+text is used for AI artwork, with a link to Privacy. The worker sends journal
+text to Groq and the resulting scene description to PixelLab. Keep the provider
+credentials and worker configuration on the server.
 
 ## Verification
 

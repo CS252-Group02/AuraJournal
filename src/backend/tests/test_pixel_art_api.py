@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.models import JournalEntry, JournalImage, User
 from app.services.image_lifecycle import GenerationConflict, generation_locks, reconcile_images
 from app.services.image_storage import ImageStorage
-from app.services.pixel_jobs import run_pixel_job_once
+from app.services.pixel_jobs import run_pixel_job_once, schedule_pixel_art
 from app.services.pixel_art import SignificantMoment
 from test_api import app, application_for, request  # noqa: F401
 from test_pixellab import png
@@ -33,6 +33,7 @@ def test_database_owner_deletion_leaves_file_for_safe_reconciliation(pixel_app):
 @pytest.fixture
 def pixel_app(app, tmp_path):
     app.state.pixel_art_enabled = True
+    app.state.pixel_worker_enabled = True
     app.state.image_storage = ImageStorage(tmp_path)
     app.state.moment_extractor = SimpleNamespace(extract=Mock(return_value=SignificantMoment(
         kind="grounded", moment="Finished homework", evidence="homework",
@@ -49,7 +50,11 @@ def call(app, method, path, **kwargs):
 def create(app, content="I finished homework. Tomorrow I might visit a friend."):
     response = call(app, "POST", "/api/entries", json={"content": content})
     assert response.status_code == 201
-    return response.json()
+    entry = response.json()
+    with Session(app.state.engine) as session:
+        schedule_pixel_art(session, session.get(JournalEntry, UUID(entry["id"])), enabled=app.state.pixel_art_enabled)
+        session.commit()
+    return entry
 
 
 def path(entry):
