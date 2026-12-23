@@ -176,19 +176,19 @@ test('SCENIC_THEMES defines fishing, rainy-forest, and campfire with exact metad
   const fishing = getScenicTheme('fishing');
   assert.equal(fishing.name, 'Lakeside Fishing Pier');
   assert.equal(fishing.shortLabel, 'Fishing Pier');
-  assert.equal(fishing.musicLabel, 'Lake Breeze & Kalimba');
+  assert.equal(fishing.musicLabel, 'Sunset Vibes');
   assert.equal(fishing.prompt, 'Want to sit on the wooden pier and fish with me while you record?');
 
   const rainy = getScenicTheme('rainy-forest');
   assert.equal(rainy.name, 'Rainy Forest Porch');
   assert.equal(rainy.shortLabel, 'Rainy Forest');
-  assert.equal(rainy.musicLabel, 'Forest Rain & Rhodes');
+  assert.equal(rainy.musicLabel, 'Lofi Study Rainy Night');
   assert.equal(rainy.prompt, 'How about recording on a quiet rainy forest porch with warm tea?');
 
   const campfire = getScenicTheme('campfire');
   assert.equal(campfire.name, 'Starry Meadow Campfire');
   assert.equal(campfire.shortLabel, 'Starry Campfire');
-  assert.equal(campfire.musicLabel, 'Night Crackle & Chimes');
+  assert.equal(campfire.musicLabel, 'Forest Trail');
   assert.equal(campfire.prompt, 'Want to sit under the stars by a warm campfire while you talk?');
 
   // Unknown/missing IDs safely resolve to the default theme.
@@ -248,7 +248,16 @@ test('createScenicAudioController safely starts, switches, ducks, mutes, and dis
 
 test('createScenicAudioController ramps master gain via linearRampToValueAtTime when ducking and cleans up AudioContext', () => {
   const { FakeAudioContext, createdContexts } = createFakeAudioContextClass();
-  const controller = createScenicAudioController({ AudioContext: FakeAudioContext, volume: 0.5 });
+  const tracks = [];
+  class FakeAudio {
+    constructor(src) { this.src = src; tracks.push(this); }
+    async play() { this.paused = false; }
+    pause() { this.paused = true; }
+    removeAttribute(name) { delete this[name]; }
+    load() {}
+  }
+  FakeAudioContext.prototype.createMediaElementSource = () => ({ connect() {}, disconnect() {} });
+  const controller = createScenicAudioController({ AudioContext: FakeAudioContext, Audio: FakeAudio, volume: 0.5 });
 
   controller.start('fishing');
   assert.equal(createdContexts.length, 1);
@@ -265,15 +274,16 @@ test('createScenicAudioController ramps master gain via linearRampToValueAtTime 
   assert.ok(Math.abs(unduckRamp.value - 0.5) < 1e-6, `expected restored gain 0.5, got ${unduckRamp.value}`);
 
   controller.switchTheme('rainy-forest');
+  assert.ok(tracks[0].paused);
+  assert.match(tracks[1].src, /rainy-night-568166\.mp3$/);
   controller.switchTheme('campfire');
   assert.equal(controller.getState().themeId, 'campfire');
+  assert.ok(tracks[1].paused && !tracks[2].paused);
+  assert.ok(tracks.every(track => track.loop));
 
   controller.dispose();
   assert.equal(ctx.closed, true);
-  const activeStoppable = ctx.nodes.filter(
-    (node) => (node.kind === 'oscillator' || node.kind === 'bufferSource') && node.started && !node.stopped,
-  );
-  assert.equal(activeStoppable.length, 0, 'all started oscillators and buffer sources must be stopped on dispose');
+  assert.ok(tracks.every(track => track.paused && !track.src));
 });
 
 test('ScenicBackdrop SSR renders fishing pier, rod, bobber, Lumi, rainy-forest, and campfire scenes cleanly', async () => {
@@ -985,7 +995,7 @@ test('ScenicRecordPage autoplays on mount, unlocks on blocked gesture, guards to
     assert.equal(unblocked.audioStub.createdContexts.length, 1);
     const toggle = unblocked.query('.scenic-music-toggle');
     assert.equal(toggle.props['aria-pressed'], true);
-    assert.match(unblocked.textOf(toggle), /^Pause · Lake Breeze & Kalimba$/);
+    assert.match(unblocked.textOf(toggle), /^Pause · Sunset Vibes$/);
   } finally {
     unblocked.unmount();
   }
@@ -1007,13 +1017,13 @@ test('ScenicRecordPage autoplays on mount, unlocks on blocked gesture, guards to
     await blocked.dispatchGestureOn(null, 'pointerdown');
     toggle = blocked.query('.scenic-music-toggle');
     assert.equal(toggle.props['aria-pressed'], true);
-    assert.match(blocked.textOf(toggle), /^Pause · Forest Rain & Rhodes$/);
+    assert.match(blocked.textOf(toggle), /^Pause · Lofi Study Rainy Night$/);
 
     // Explicit Pause prevents subsequent pointerdown/keydown gestures from re-unlocking.
     await blocked.clickElement(toggle);
     toggle = blocked.query('.scenic-music-toggle');
     assert.equal(toggle.props['aria-pressed'], false);
-    assert.match(blocked.textOf(toggle), /^Play · Forest Rain & Rhodes$/);
+    assert.match(blocked.textOf(toggle), /^Play · Lofi Study Rainy Night$/);
 
     await blocked.dispatchGestureOn(null, 'pointerdown');
     await blocked.dispatchGestureOn(null, 'keydown');
