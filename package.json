@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:frontend": "node --test tests/frontend-entry-artwork.test.js tests/frontend-creation-flow.test.js tests/frontend-api.test.js tests/frontend-record.test.js tests/frontend-record-flow.test.js tests/frontend-record-animation.test.js tests/frontend-journal.test.js tests/frontend-recap.test.js tests/frontend-calendar.test.js tests/frontend-home.test.js tests/frontend-navigation.test.js tests/frontend-navigation-context.test.js tests/frontend-dashboard.test.js tests/frontend-pixel-memories.test.js tests/frontend-theme.test.js tests/frontend-qa.test.js tests/frontend-settings.test.js tests/frontend-reflection-chat.test.js tests/frontend-journal-editor.test.js tests/frontend-record-journal.test.js tests/frontend-journal-management.test.js tests/frontend-lumi.test.js tests/frontend-streak-recap.test.js tests/frontend-scenic-record.test.js tests/frontend-landing.test.js",
+    "test:frontend": "node --test tests/frontend-entry-artwork.test.js tests/frontend-creation-flow.test.js tests/frontend-api.test.js tests/frontend-record.test.js tests/frontend-record-flow.test.js tests/frontend-record-animation.test.js tests/frontend-journal.test.js tests/frontend-recap.test.js tests/frontend-calendar.test.js tests/frontend-home.test.js tests/frontend-navigation.test.js tests/frontend-navigation-context.test.js tests/frontend-dashboard.test.js tests/frontend-pixel-memories.test.js tests/frontend-theme.test.js tests/frontend-qa.test.js tests/frontend-settings.test.js tests/frontend-reflection-chat.test.js tests/frontend-journal-editor.test.js tests/frontend-record-journal.test.js tests/frontend-journal-management.test.js tests/frontend-lumi.test.js tests/frontend-streak-recap.test.js tests/frontend-scenic-record.test.js tests/frontend-landing.test.js tests/frontend-memoir.test.js",
     "test:frontend:browser": "node --test --test-concurrency=1 tests/frontend-landing-browser.test.js tests/frontend-connected-flow-browser.test.js tests/frontend-auth-browser.test.js tests/frontend-creation-flow-browser.test.js tests/frontend-user-navigation-browser.test.js tests/frontend-account-browser.test.js tests/frontend-pixel-memories-browser.test.js tests/frontend-ai-contract-browser.test.js tests/frontend-reflection-chat-browser.test.js tests/frontend-journal-editor-browser.test.js tests/frontend-record-journal-browser.test.js tests/frontend-journal-management-browser.test.js tests/frontend-dashboard-browser.test.js tests/frontend-settings-data-browser.test.js tests/frontend-policies-browser.test.js tests/frontend-streak-lumi-browser.test.js",
     "start": "node scripts/start.js",
     "dev": "vite src/frontend --config src/frontend/vite.config.js",
     "build": "vite build src/frontend --config src/frontend/vite.config.js",
+    "typecheck": "tsc -p src/frontend/src/features/memoir/tsconfig.json",
     "seed:demo": ".venv/bin/python scripts/seed-demo-year.py --reset"
   },
   "dependencies": {
@@ -17,8 +18,11 @@
     "react-router-dom": "^7.18.5"
   },
   "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.4.1",
     "concurrently": "^9.2.1",
+    "typescript": "^7.1.2",
     "vite": "^6.3.5"
   }
 }

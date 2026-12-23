@@ -15,6 +15,7 @@ import DayPage from './pages/DayPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import LandingPage from './pages/LandingPage.jsx';
 import AnnualRecapPage from './pages/AnnualRecapPage.jsx';
+import LivingMemoirPage from './pages/LivingMemoirPage.jsx';
 import ScenicRecordPage from './pages/ScenicRecordPage.jsx';
 import { CookieNoticePage, PrivacyPolicyPage, TermsOfServicePage } from './features/privacy/PolicyPages.jsx';
 import AppShell from './components/layout/AppShell.jsx';
@@ -72,6 +73,8 @@ createRoot(document.getElementById('root')).render(
             <Route path="/record/scenic" element={<PrivatePage><ScenicRecordPage /></PrivatePage>} />
             <Route path="/recap" element={<PrivatePage><Navigate to={`/recap/${new Date().getFullYear()}`} replace /></PrivatePage>} />
             <Route path="/recap/:year" element={<PrivatePage><AnnualRecapPage /></PrivatePage>} />
+            <Route path="/memoir" element={<PrivatePage><Navigate to={`/memoir/${new Date().getFullYear()}`} replace /></PrivatePage>} />
+            <Route path="/memoir/:year" element={<PrivatePage><LivingMemoirPage /></PrivatePage>} />
             <Route path="/login" element={<GuestPage><LoginPage /></GuestPage>} />
             <Route path="/register" element={<GuestPage><RegisterPage /></GuestPage>} />
           </Route>
