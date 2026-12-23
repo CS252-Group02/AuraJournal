@@ -88,6 +88,53 @@
   perspective: 1800px;
 }
 
+.aj-recap__flip-overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: min(980px, 100%);
+  transform: translateX(-50%);
+  perspective: 1800px;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.aj-recap__flip-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 50%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #e6ddce 0%, var(--aj-paper) 22%, var(--aj-paper-warm) 100%);
+  box-shadow: -14px 0 36px rgba(44, 38, 32, 0.22);
+}
+
+.aj-recap__flip-leaf--next {
+  animation: aj-recap-flip-next 560ms cubic-bezier(0.42, 0, 0.22, 1) forwards;
+}
+
+.aj-recap__flip-leaf--prev {
+  left: 0;
+  transform-origin: right center;
+  background: linear-gradient(270deg, #e6ddce 0%, var(--aj-paper) 22%, var(--aj-paper-warm) 100%);
+  box-shadow: 14px 0 36px rgba(44, 38, 32, 0.22);
+  animation: aj-recap-flip-prev 560ms cubic-bezier(0.42, 0, 0.22, 1) forwards;
+}
+
+@keyframes aj-recap-flip-next {
+  0% { opacity: 0.96; transform: rotateY(0deg); }
+  50% { opacity: 1; transform: rotateY(-92deg); }
+  100% { opacity: 0; transform: rotateY(-178deg); }
+}
+
+@keyframes aj-recap-flip-prev {
+  0% { opacity: 0.96; transform: rotateY(0deg); }
+  50% { opacity: 1; transform: rotateY(92deg); }
+  100% { opacity: 0; transform: rotateY(178deg); }
+}
+
 /* ---------- Closed Hardcover (Spread 0) ---------- */
 .aj-recap__cover-wrap {
   display: flex;
@@ -869,82 +916,10 @@
 .aj-recap__portrait-desc {
   font-family: "Newsreader", Georgia, serif;
   font-size: 15.5px;
-  line-height: 1.62;
+  line-height: 1.55;
   color: #3d4941;
-  margin: 0 0 14px;
-}
-
-.aj-recap__portrait-chip {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--aj-ink-soft);
-  background: var(--aj-paper-warm);
-  border: 1px solid rgba(44, 38, 32, 0.12);
-  border-radius: 999px;
-  padding: 5px 12px;
-}
-
-.aj-recap__portrait-ai {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px dashed rgba(44, 38, 32, 0.14);
-}
-
-.aj-recap__portrait-ai-optin {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 7px;
-}
-
-.aj-recap__btn-ai {
-  appearance: none;
-  border: 1px solid var(--aj-cover);
-  background: var(--aj-cover);
-  color: #fcf7eb;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 8px 15px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background 160ms ease, transform 160ms ease;
-}
-
-.aj-recap__btn-ai:hover:not(:disabled) {
-  background: #364d3e;
-  transform: translateY(-1px);
-}
-
-.aj-recap__btn-ai:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
-
-.aj-recap__portrait-privacy {
   margin: 0;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--aj-ink-faint);
-}
-
-.aj-recap__portrait-ai-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.aj-recap__portrait-ai-badge {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--aj-accent);
-}
-
-.aj-recap__btn-ghost--sm {
-  font-size: 11.5px;
-  padding: 6px 12px;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Spread 4: Gold-Foil Scratch-Off Reveal & Storybook Invite ---------- */
@@ -1139,11 +1114,21 @@
 
 /* ---------- Bottom Navigation Controls ---------- */
 .aj-recap__nav {
+  width: min(520px, 100%);
+  box-sizing: border-box;
   margin-top: 22px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: center;
+  gap: 12px;
 }
+
+.aj-recap__progress {
+  flex: 1;
+  max-width: 400px;
+}
+
+.aj-recap__progress .lm-story-seg-fill { transition: width 100ms linear; }
 
 .aj-recap__nav-btn {
   appearance: none;
@@ -1170,29 +1155,12 @@
   cursor: default;
 }
 
-.aj-recap__dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.aj-recap__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  border: 0;
-  padding: 0;
-  background: rgba(44, 38, 32, 0.2);
-  cursor: pointer;
-  transition: width 220ms ease, background 220ms ease;
-}
-
-.aj-recap__dot--active {
-  width: 24px;
-  background: var(--aj-accent);
-}
-
 /* ---------- Keyframes ---------- */
+@keyframes aj-recap-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
 @keyframes aj-cover-float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
@@ -1304,6 +1272,7 @@
 /* ---------- Reduced Motion ---------- */
 .aj-recap--reduced-motion .aj-recap__cover,
 .aj-recap--reduced-motion .aj-recap__book,
+.aj-recap--reduced-motion .aj-recap__flip-overlay,
 .aj-recap--reduced-motion .aj-recap__ink-path,
 .aj-recap--reduced-motion .aj-recap__bar,
 .aj-recap--reduced-motion .aj-recap__lumi-host,
@@ -1326,6 +1295,7 @@
 @media (prefers-reduced-motion: reduce) {
   .aj-recap__cover,
   .aj-recap__book,
+  .aj-recap__flip-overlay,
   .aj-recap__ink-path,
   .aj-recap__bar,
   .aj-recap__lumi-host,
@@ -1347,6 +1317,7 @@
 
 html[data-motion="reduced"] .aj-recap__cover,
 html[data-motion="reduced"] .aj-recap__book,
+html[data-motion="reduced"] .aj-recap__flip-overlay,
 html[data-motion="reduced"] .aj-recap__ink-path,
 html[data-motion="reduced"] .aj-recap__bar,
 html[data-motion="reduced"] .aj-recap__lumi-host,

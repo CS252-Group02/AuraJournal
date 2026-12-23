@@ -3,6 +3,7 @@ services:
     name: aurajournal
     runtime: docker
     plan: free
+    autoDeploy: true
     region: singapore
     dockerfilePath: ./deploy/render/Dockerfile
     dockerContext: .
@@ -27,6 +28,8 @@ services:
       - key: PRESERVE_EXISTING_IMAGES_ON_EDIT
         value: "true"
       - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
         sync: false
       - key: GROQ_API_KEY
         sync: false

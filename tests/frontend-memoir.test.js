@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { clampMemoirProgress, saveMemoirProgress, loadMemoirProgress } from '../src/frontend/src/features/memoir/memoirProgress.ts';
+import { clampMemoirProgress, restartMemoirJourney, saveMemoirProgress, loadMemoirProgress } from '../src/frontend/src/features/memoir/memoirProgress.ts';
 import { buildMemoirHtmlDocument } from '../src/frontend/src/features/memoir/exportMemoirHtml.ts';
 import { clampCamera, getZoomTier, MAX_ZOOM } from '../src/frontend/src/features/memoir/useMapCamera.ts';
 
@@ -83,6 +83,48 @@ test('memoir removes duplicate recap, applies R2 creation fix, and saves title b
   assert.match(creation, /reducedMotion/);
 });
 
+test('storybook speed, recap autoplay, and cover actions match the journey flow', async () => {
+  const app = await source('LivingMemoirApp.tsx');
+  const map = await source('MapZoomCanvas.tsx');
+  const css = await source('livingMemoir.css');
+  const prompt = await source('StorybookPrompt.tsx');
+  const recap = await readFile(new URL('../src/frontend/src/features/recap/AnnualRecapBook.jsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../src/frontend/src/pages/AnnualRecapPage.jsx', import.meta.url), 'utf8');
+
+  assert.match(app, /const \[walkSpeed, setWalkSpeed\] = useState\(1\)/);
+  assert.match(app, /min="0\.5"[\s\S]*max="3"[\s\S]*step="0\.1"/);
+  assert.match(map, /BASE_WALK_RATE = 0\.063/);
+  assert.match(map, /dt \* BASE_WALK_RATE \* walkSpeed/);
+  assert.match(app, /playPageTurn\(\)/);
+  assert.match(recap, /playPageTurn\(\)/);
+  assert.match(css, /\.lm-storybook-prompt-actions \.lm-btn-primary/);
+  assert.match(css, /color: #fffaf0/);
+
+  assert.match(recap, /hasStorybook[\s\S]*Continue Your Storybook/);
+  assert.match(recap, /Name Your Storybook/);
+  assert.doesNotMatch(page, /ReplayBooks|StorybookActions|storybookVisited/);
+  assert.match(page, /<StorybookPrompt/);
+  assert.match(page, /restartMemoirJourney\(userId, numericYear\)/);
+  assert.match(page, /saved\?\.mode === 'recap'/);
+  assert.match(page, /autoPlay=\{recapAutoPlay\}/);
+  assert.match(page, /onFinishRecap=\{\(\) => startStorybookLoad\(hasStorybook \? \(storyCompleted \? 'review' : 'continue'\) : 'name'\)\}/);
+  assert.match(recap, /RECAP_AUTOPLAY_INTERVAL_MS = 10000/);
+  assert.match(recap, /className="lm-story-segments aj-recap__progress"/);
+  assert.match(recap, /onProgressChange\?\.\(spread, elapsed\)/);
+  assert.match(recap, /length: totalSpreads \+ 1/);
+  assert.doesNotMatch(recap, /aj-recap__play-btn|aj-recap__dots/);
+  assert.doesNotMatch(prompt, /Read Annual Recap from Cover|lm-storybook-prompt-recap/);
+  assert.match(prompt, /Continue Annual Recap/);
+  assert.match(page, /fromJourneyAtEntryRef\.current && Boolean\(progressAtEntryRef\.current\)/);
+  assert.match(page, /deleteMemoirTitle\(numericYear\)/);
+  assert.match(app, /Jump to Lumi/);
+  assert.match(app, /className="lm-storybook-cover"/);
+  assert.match(app, /lm-storybook-cover-rename-button/);
+  assert.doesNotMatch(app, /lm-cover-view|Continue Storybook →|Review Storybook →/);
+  assert.match(app, /className="lm-bm-tab"/);
+  assert.match(app, /setRenamingCover\(true\)/);
+});
+
 test('memoir API is user-year scoped and uses the application API helper', async () => {
   const api = await source('memoirApi.ts');
   const routes = await readFile(new URL('../src/frontend/src/main.jsx', import.meta.url), 'utf8');
@@ -149,16 +191,42 @@ test('memoir progress is scoped, survives mode changes, and clamps stale indices
   });
   saveMemoirProgress('a', 2026, { bookBound: true, stage: 'chapter', activeChapterIdx: 8,
     viewingChapterIdx: 9, unlockedChapterIdx: -1, revealedCountByChapter: [99, 0], walkProgress: 2 });
-  saveMemoirProgress('a', 2026, { mode: 'recap', recapSpread: 4 });
+  saveMemoirProgress('a', 2026, { mode: 'recap', recapSpread: 4, recapElapsedMs: 8750 });
   assert.equal(loadMemoirProgress('b', 2026), null);
   assert.equal(loadMemoirProgress('a', 2025), null);
   const saved = loadMemoirProgress('a', 2026);
   assert.equal(saved.recapSpread, 4);
+  assert.equal(saved.recapElapsedMs, 8750);
   assert.deepEqual(clampMemoirProgress(saved, [3, 2]), {
     stage: 'chapter', bookBound: true, activeChapterIdx: 1, viewingChapterIdx: 1,
     unlockedChapterIdx: 1, revealedCountByChapter: [3, 1], walkProgress: 1, storyCompleted: false,
   });
   assert.equal(clampMemoirProgress(saved, []).stage, 'toc');
+  restartMemoirJourney('a', 2026);
+  const restarted = loadMemoirProgress('a', 2026);
+  assert.equal(restarted.mode, 'recap');
+  assert.equal(restarted.recapSpread, 0);
+  assert.equal(restarted.recapElapsedMs, 0);
+  assert.equal(restarted.bookBound, false);
+  assert.equal(restarted.stage, 'creation');
+  assert.equal(restarted.activeChapterIdx, 0);
+  assert.equal(restarted.viewingChapterIdx, 0);
+  assert.equal(restarted.unlockedChapterIdx, 0);
+  assert.deepEqual(restarted.revealedCountByChapter, []);
+  assert.equal(restarted.walkProgress, 0);
+  assert.equal(restarted.storyCompleted, false);
+  assert.deepEqual(clampMemoirProgress(restarted, [3, 2]), {
+    stage: 'creation', bookBound: false, activeChapterIdx: 0, viewingChapterIdx: 0,
+    unlockedChapterIdx: 0, revealedCountByChapter: [1, 0], walkProgress: 0, storyCompleted: false,
+  });
+  saveMemoirProgress('b', 2026, { mode: 'recap', recapSpread: 3 });
+  restartMemoirJourney('b', 2026);
+  const firstBookRestart = loadMemoirProgress('b', 2026);
+  assert.equal(firstBookRestart.mode, 'recap');
+  assert.equal(firstBookRestart.recapElapsedMs, 0);
+  assert.equal(firstBookRestart.bookBound, false);
+  assert.equal(firstBookRestart.stage, 'creation');
+  assert.equal(firstBookRestart.recapSpread, 0);
   store.set([...store.keys()][0], '{bad');
   assert.equal(loadMemoirProgress('a', 2026), null);
 });

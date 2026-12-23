@@ -16,3 +16,7 @@ export async function persistMemoirTitle(year: number, title: string): Promise<v
     body: { title },
   });
 }
+
+export async function deleteMemoirTitle(year: number): Promise<void> {
+  await request(`/api/memoir/${encodeURIComponent(year)}/title`, { method: "DELETE" });
+}

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -41,3 +41,19 @@ def save_memoir_title(
         title.title = payload.title
     session.commit()
     return {"title": title.title}
+
+
+@router.delete("/{year}/title", status_code=204)
+def delete_memoir_title(
+    year: int = Path(ge=1970, le=2100),
+    session: Session = Depends(get_session),
+    user: User = Depends(current_user),
+):
+    title = session.scalar(select(MemoirTitle).where(
+        MemoirTitle.user_id == user.id,
+        MemoirTitle.year == year,
+    ))
+    if title is not None:
+        session.delete(title)
+        session.commit()
+    return Response(status_code=204)

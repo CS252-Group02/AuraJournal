@@ -9,6 +9,7 @@ from app.models import AnnualRecapPersona, JournalEntry, JournalImage
 from app.models.journal_entry import PRIMARY_CATEGORIES
 from app.schemas.recap import AnnualRecapIllustration, AnnualRecapResponse, StreakEvent
 from app.services.journal_images import has_owned_image_reference
+from app.services.recap_persona import writer_persona_cache_signature
 
 
 def _format_short_date(day: date) -> str:
@@ -37,7 +38,7 @@ def category_distribution(entries):
     all_bases = {key: bases.get(key, 0) for key in (*PRIMARY_CATEGORIES, "uncategorized")}
     signature = "|".join(f"{key}:{all_bases[key]}" for key in all_bases)
     dominant = max(keys, key=lambda key: (counts[key], -keys.index(key))) if total else None
-    title, description = ("The Blank Page", "Your writing rhythm will appear after your first page.") if not total else (f"The {CATEGORY_META[dominant][0]} Writer", f"Your year found its rhythm in {CATEGORY_META[dominant][0].lower()} pages.")
+    title, description = ("The Blank Page", "Your writing rhythm will appear after your first page.") if not total else (f"The {CATEGORY_META[dominant][0]} Writer", "Lumi is shaping your writer portrait.")
     return categories, all_bases, signature, dominant, title, description
 
 
@@ -242,9 +243,10 @@ def build_annual_recap(
         year, total_pages, active_days, total_words, longest_streak, peak_hour, peak_hour_label
     )
     categories, _, signature, dominant, persona_title, persona_description = category_distribution(entries)
+    cache_signature = writer_persona_cache_signature(signature)
     cached_persona = session.scalar(select(AnnualRecapPersona).where(AnnualRecapPersona.user_id == user_id, AnnualRecapPersona.year == year))
     writer_persona = dict(title=persona_title, description=persona_description, dominantCategory=dominant, source="fallback", cached=False)
-    if cached_persona and cached_persona.source == "groq" and cached_persona.distribution_signature == signature:
+    if cached_persona and cached_persona.source == "groq" and cached_persona.distribution_signature == cache_signature:
         writer_persona.update(title=cached_persona.title, description=cached_persona.description, source="groq", cached=True)
     rhythm_counts = Counter()
     for entry in entries:

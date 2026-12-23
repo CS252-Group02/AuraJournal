@@ -3,9 +3,9 @@ import LumiMascot from "../../components/lumi/LumiMascot.jsx";
 import { apiPng } from "../../lib/api.js";
 import { playPageTurn } from "../../lib/pageTurnSound.js";
 import { LumiRecapSvg } from "../memoir/LumiRecapSvg";
-import { personalizeWriterPersona } from "./recapApi.js";
 
 const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const RECAP_AUTOPLAY_INTERVAL_MS = 10000;
 const MONTH_NAMES = [
   "January",
   "February",
@@ -32,33 +32,27 @@ const PRIMARY_CATEGORY_DEFAULTS = [
 const CATEGORY_FALLBACK_PERSONAS = {
   personal: {
     title: "The Quiet Observer",
-    description:
-      "You use your pages as a steady mirror for everyday feelings, small details, and honest self-reflection.",
+    description: "Your pages suggest someone who makes room to reflect, notice everyday details, and return to what matters.",
   },
   study: {
     title: "The Curious Scholar",
-    description:
-      "Your notebook reads like a workshop of ideas—capturing questions, notes, and things learned along the way.",
+    description: "Your pages suggest a curious person who follows questions, gathers ideas, and likes to understand how things fit together.",
   },
   work: {
     title: "The Steadfast Builder",
-    description:
-      "You return to your pages to sort priorities, steady your focus, and carry long-term craft forward.",
+    description: "Your pages suggest a practical person who keeps track of responsibilities and returns to goals over time.",
   },
   habits: {
     title: "The Rhythm Keeper",
-    description:
-      "Small daily anchors guide your writing—turning routines and check-ins into lasting momentum.",
+    description: "Your pages suggest someone who notices routines and values the small steps that make a steady rhythm.",
   },
   other: {
     title: "The Open Chronicler",
-    description:
-      "You keep room for surprises on the page, jotting down whatever mood or moment arrives unannounced.",
+    description: "Your pages suggest an open-minded person whose interests can move freely from one subject to another.",
   },
   uncategorized: {
     title: "The Unbound Diarist",
-    description:
-      "You write freely without waiting for labels, letting each page take shape on its own terms.",
+    description: "Your pages suggest a person who gives each entry room to take its own shape.",
   },
 };
 
@@ -97,8 +91,7 @@ const DEFAULT_RECAP_DATA = {
   ],
   writerPersona: {
     title: "The Quiet Observer",
-    description:
-      "You use your pages as a steady mirror for everyday feelings, small details, and honest self-reflection.",
+    description: "Your pages suggest someone who makes room to reflect, notice everyday details, and return to what matters.",
     dominantCategory: "personal",
     source: "fallback",
     cached: false,
@@ -334,39 +327,49 @@ function ScratchFoil({ revealed, onReveal, reducedMotion }) {
  * @param {Object} [props.data] - Annual recap payload matching GET /api/recap/annual?year=YYYY
  * @param {boolean} [props.reducedMotion=false]
  * @param {number} [props.initialSpread=0]
+ * @param {boolean} [props.autoPlay=false]
  * @param {() => void} [props.onClose]
- * @param {() => void} [props.onStartStorybook]
+ * @param {() => void} [props.onFinishRecap]
+ * @param {boolean} [props.hasStorybook=false]
+ * @param {boolean} [props.storyCompleted=false]
  * @param {() => void} [props.onOpenMemoir]
- * @param {(persona: Object) => void} [props.onPersonaUpdated]
+ * @param {(spread: number, elapsedMs: number) => void} [props.onProgressChange]
  */
 export default function AnnualRecapBook({
   data,
   reducedMotion = false,
   initialSpread = 0,
+  initialElapsedMs = 0,
+  autoPlay = false,
   onSpreadChange,
+  onProgressChange,
+  onOpenBook,
   onClose,
+  onFinishRecap,
+  hasStorybook = false,
+  storyCompleted = false,
   onStartStorybook,
   onOpenMemoir,
-  onPersonaUpdated,
 }) {
   const recap = useMemo(() => ({ ...DEFAULT_RECAP_DATA, ...(data || {}) }), [data]);
   const isReduced = usePrefersReducedMotion(reducedMotion);
   const startStorybook = onStartStorybook || onOpenMemoir;
+  const finishRecap = onFinishRecap || startStorybook;
 
   // 0 = closed cover, 1..4 = open spreads
   const startingSpread = clampSpread(initialSpread);
+  const totalSpreads = 4;
   const [spread, setSpread] = useState(startingSpread);
+  const [elapsedMs, setElapsedMs] = useState(() => Math.max(0, Math.min(RECAP_AUTOPLAY_INTERVAL_MS, initialElapsedMs)));
+  const elapsedRef = useRef(elapsedMs);
   const [displayPages, setDisplayPages] = useState(isReduced ? recap.totalPages : 0);
   const [hoveredMonthIdx, setHoveredMonthIdx] = useState(null);
   const [hoveredCategoryId, setHoveredCategoryId] = useState(null);
   const [sealRevealed, setSealRevealed] = useState(false);
   const [isFlipping, setIsFlipping] = useState(false);
-  const [personaOverride, setPersonaOverride] = useState(null);
-  const [personaLoading, setPersonaLoading] = useState(false);
+  const [flipDir, setFlipDir] = useState(null);
   const prevSpreadRef = useRef(startingSpread);
-  const personaAbortRef = useRef(null);
 
-  const totalSpreads = 4;
   const isEmptyYear = Number(recap.totalPages) === 0;
 
   // Sync spread when initialSpread prop changes
@@ -374,31 +377,54 @@ export default function AnnualRecapBook({
     const next = clampSpread(initialSpread);
     prevSpreadRef.current = next;
     setSpread(next);
-  }, [initialSpread]);
+    const elapsed = Math.max(0, Math.min(RECAP_AUTOPLAY_INTERVAL_MS, initialElapsedMs));
+    elapsedRef.current = elapsed;
+    setElapsedMs(elapsed);
+  }, [initialSpread, initialElapsedMs]);
 
-  // Reset AI override when recap year or backend writerPersona changes
+  // Flip the book leaf and Lumi together when the spread changes.
   useEffect(() => {
-    personaAbortRef.current?.abort();
-    setPersonaOverride(null);
-    setPersonaLoading(false);
-  }, [recap.year, recap.writerPersona]);
-
-  useEffect(() => () => personaAbortRef.current?.abort(), []);
-
-  // Trigger 3D page-flip hop for Lumi on spread transitions
-  useEffect(() => {
-    if (prevSpreadRef.current === spread) return;
+    const previousSpread = prevSpreadRef.current;
+    if (previousSpread === spread) return;
     prevSpreadRef.current = spread;
+    elapsedRef.current = 0;
+    setElapsedMs(0);
     playPageTurn();
-    onSpreadChange?.(spread);
+    onSpreadChange?.(spread, 0);
     if (isReduced) {
       setIsFlipping(false);
+      setFlipDir(null);
       return;
     }
+    setFlipDir(spread > previousSpread ? "next" : "prev");
     setIsFlipping(true);
-    const timer = setTimeout(() => setIsFlipping(false), 540);
+    const timer = setTimeout(() => {
+      setIsFlipping(false);
+      setFlipDir(null);
+    }, 560);
     return () => clearTimeout(timer);
-  }, [spread, isReduced]);
+  }, [spread, isReduced, onSpreadChange]);
+
+  useEffect(() => {
+    if (!autoPlay || isReduced || spread >= totalSpreads) return;
+    const startedAt = Date.now() - elapsedRef.current;
+    const timer = window.setInterval(() => {
+      const elapsed = Math.min(RECAP_AUTOPLAY_INTERVAL_MS, Date.now() - startedAt);
+      elapsedRef.current = elapsed;
+      setElapsedMs(elapsed);
+      onProgressChange?.(spread, elapsed);
+      if (elapsed >= RECAP_AUTOPLAY_INTERVAL_MS) {
+        window.clearInterval(timer);
+        setSpread((current) => Math.min(totalSpreads, current + 1));
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [autoPlay, isReduced, spread, onProgressChange]);
+
+  const advanceSpread = () => {
+    if (spread === 0) onOpenBook?.();
+    setSpread((current) => Math.min(totalSpreads, current + 1));
+  };
 
   // Keyboard arrow / spacebar navigation (preserving interactive & editable element behaviour)
   useEffect(() => {
@@ -408,13 +434,13 @@ export default function AnnualRecapBook({
         if (isInteractiveTarget(e.target)) return;
         if (spread < totalSpreads) {
           e.preventDefault();
-          setSpread((s) => Math.min(totalSpreads, s + 1));
+          advanceSpread();
         }
       } else if (e.key === "ArrowRight") {
         if (isEditableTarget(e.target)) return;
         if (spread < totalSpreads) {
           e.preventDefault();
-          setSpread((s) => Math.min(totalSpreads, s + 1));
+          advanceSpread();
         }
       } else if (e.key === "ArrowLeft") {
         if (isEditableTarget(e.target)) return;
@@ -428,7 +454,7 @@ export default function AnnualRecapBook({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [spread, onClose]);
+  }, [spread, onClose, onOpenBook]);
 
   // Animated count-up when Spread 1 opens
   useEffect(() => {
@@ -513,42 +539,8 @@ export default function AnnualRecapBook({
     () => buildFallbackPersona(recap.year, recap.totalPages, categories),
     [recap.year, recap.totalPages, categories]
   );
-  const activePersona = personaOverride || data?.writerPersona || (data ? fallbackPersona : recap.writerPersona);
-  const dominantCategoryMeta = useMemo(() => {
-    if (isEmptyYear) return null;
-    if (activePersona?.dominantCategory) {
-      return categories.find((c) => c.id === activePersona.dominantCategory) || null;
-    }
-    return categories.reduce(
-      (best, item) => (!best || item.count > best.count ? item : best),
-      null
-    );
-  }, [activePersona?.dominantCategory, categories, isEmptyYear]);
-
-  const handlePersonalizePersona = async (forceRefresh = false) => {
-    if (personaLoading || isEmptyYear) return;
-    personaAbortRef.current?.abort();
-    const controller = new AbortController();
-    personaAbortRef.current = controller;
-    setPersonaLoading(true);
-    try {
-      const nextPersona = await personalizeWriterPersona(recap.year, {
-        aiConsent: true,
-        forceRefresh,
-        signal: controller.signal,
-      });
-      if (!controller.signal.aborted && nextPersona && nextPersona.title && nextPersona.description) {
-        setPersonaOverride(nextPersona);
-        onPersonaUpdated?.(nextPersona);
-      }
-    } catch {
-      // Silently preserve deterministic fallback without blocking user progress
-    } finally {
-      if (!controller.signal.aborted) {
-        setPersonaLoading(false);
-      }
-    }
-  };
+  const activePersona = data?.writerPersona || (data ? fallbackPersona : recap.writerPersona);
+  const portraitPersona = activePersona?.source === "groq" ? activePersona : fallbackPersona;
 
   const leftStackPx = spread === 0 ? 0 : 4 + spread * 3;
   const rightStackPx = spread === 0 ? 0 : 4 + (totalSpreads - spread) * 3;
@@ -593,7 +585,10 @@ export default function AnnualRecapBook({
               <button
                 type="button"
                 className="aj-recap__cover"
-                onClick={() => setSpread(1)}
+                onClick={() => {
+                  setSpread(1);
+                  onOpenBook?.();
+                }}
                 aria-label={`Open ${recap.year} annual recap book`}
               >
                 <span className="aj-recap__cover-kicker">Annual Edition</span>
@@ -843,11 +838,11 @@ export default function AnnualRecapBook({
                       </svg>
                       <div>
                         <h2 className="aj-recap__section-title">Your {recap.year} themes</h2>
-                        <p className="aj-recap__themes-sub">
-                          {isEmptyYear
-                            ? "Your journal categories will gather here once you write."
-                            : "Hover or focus a theme to inspect your distribution."}
-                        </p>
+                        {isEmptyYear && (
+                          <p className="aj-recap__themes-sub">
+                            Your journal categories will gather here once you write.
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -911,52 +906,15 @@ export default function AnnualRecapBook({
                   <div className="aj-recap__portrait-wrap">
                     <div className="aj-recap__portrait-card">
                       <div className="aj-recap__portrait-head">
-                        <span className="aj-recap__portrait-kicker">{recap.year} WRITER PORTRAIT</span>
+                        <span className="aj-recap__portrait-kicker">{recap.year} · A PORTRAIT OF YOU</span>
                         <div className="aj-recap__portrait-lumi" aria-hidden="true">
                           <LumiRecapSvg variant="lantern" size={72} reducedMotion={isReduced} ariaLabel="Lantern Lumi" />
                         </div>
                       </div>
-                      <h3 className="aj-recap__portrait-title">{activePersona.title}</h3>
-                      <p className="aj-recap__portrait-desc">{activePersona.description}</p>
-                      <div className="aj-recap__portrait-chip">
-                        {dominantCategoryMeta
-                          ? `Led by ${dominantCategoryMeta.name} (${dominantCategoryMeta.percent}%)`
-                          : `Awaiting your ${recap.year} entries`}
-                      </div>
-
-                      {!isEmptyYear && (
-                        <div className="aj-recap__portrait-ai">
-                          {activePersona.source === "groq" ? (
-                            <div className="aj-recap__portrait-ai-row">
-                              <span className="aj-recap__portrait-ai-badge">
-                                Crafted from your category rhythm
-                              </span>
-                              <button
-                                type="button"
-                                className="aj-recap__btn-ghost aj-recap__btn-ghost--sm"
-                                disabled={personaLoading}
-                                onClick={() => handlePersonalizePersona(true)}
-                              >
-                                {personaLoading ? "Refreshing…" : "Refresh"}
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="aj-recap__portrait-ai-optin">
-                              <button
-                                type="button"
-                                className="aj-recap__btn-ai"
-                                disabled={personaLoading}
-                                onClick={() => handlePersonalizePersona(false)}
-                              >
-                                {personaLoading ? "Crafting portrait…" : "Personalize with Lumi AI"}
-                              </button>
-                              <p className="aj-recap__portrait-privacy">
-                                Sends only aggregate category % — never journal text
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      <h3 className="aj-recap__portrait-title">{portraitPersona.title}</h3>
+                      <p className="aj-recap__portrait-desc" aria-live="polite">
+                        {portraitPersona.description}
+                      </p>
                     </div>
                   </div>
                   <div className="aj-recap__page-footer">
@@ -1004,15 +962,24 @@ export default function AnnualRecapBook({
                       <div className="aj-recap__invite-body">
                         <p className="aj-recap__invite-quote">
                           “I gathered your {recap.totalPages}{" "}
-                          {recap.totalPages === 1 ? "page" : "pages"} from {recap.year} into a living trail. Ready to name your book?”
+                          {recap.totalPages === 1 ? "page" : "pages"} from {recap.year} into a living trail.{" "}
+                          {hasStorybook
+                            ? storyCompleted
+                              ? "Ready to revisit your book?"
+                              : "Ready to continue your book?"
+                            : "Ready to name your book?"}”
                         </p>
-                        {startStorybook && (
+                        {finishRecap && (
                           <button
                             type="button"
                             className="aj-recap__invite-cta"
-                            onClick={startStorybook}
+                            onClick={finishRecap}
                           >
-                            Name Your Storybook →
+                            {hasStorybook
+                              ? storyCompleted
+                                ? "Review Your Storybook →"
+                                : "Continue Your Storybook →"
+                              : "Name Your Storybook →"}
                           </button>
                         )}
                       </div>
@@ -1081,6 +1048,11 @@ export default function AnnualRecapBook({
             )}
           </section>
         )}
+        {flipDir && (
+          <div className="aj-recap__flip-overlay" aria-hidden="true">
+            <div className={`aj-recap__flip-leaf aj-recap__flip-leaf--${flipDir}`} />
+          </div>
+        )}
       </main>
 
       <nav className="aj-recap__nav" aria-label="Recap page navigation">
@@ -1096,24 +1068,43 @@ export default function AnnualRecapBook({
           </svg>
         </button>
 
-        <div className="aj-recap__dots">
-          {[0, 1, 2, 3, 4].map((idx) => (
-            <button
-              key={idx}
-              type="button"
-              className={`aj-recap__dot ${spread === idx ? "aj-recap__dot--active" : ""}`}
-              onClick={() => setSpread(idx)}
-              aria-label={idx === 0 ? "Book cover" : `Spread ${idx}`}
-              aria-current={spread === idx ? "page" : undefined}
-            />
-          ))}
+        <div
+          className="lm-story-segments aj-recap__progress"
+          role="progressbar"
+          aria-label="Annual Recap progress"
+          aria-valuemin={0}
+          aria-valuemax={(totalSpreads + 1) * RECAP_AUTOPLAY_INTERVAL_MS}
+          aria-valuenow={spread === totalSpreads
+            ? (totalSpreads + 1) * RECAP_AUTOPLAY_INTERVAL_MS
+            : spread * RECAP_AUTOPLAY_INTERVAL_MS + elapsedMs}
+          aria-valuetext={spread === 0
+            ? `Cover · ${Math.floor(elapsedMs / 1000)} seconds`
+            : `Spread ${spread} of ${totalSpreads} · ${Math.floor(elapsedMs / 1000)} seconds`}
+        >
+          {Array.from({ length: totalSpreads + 1 }, (_, idx) => {
+            const complete = idx < spread || spread === totalSpreads;
+            const current = idx === spread && spread < totalSpreads;
+            const fillWidth = complete
+              ? "100%"
+              : current
+                ? `${Math.round((elapsedMs / RECAP_AUTOPLAY_INTERVAL_MS) * 100)}%`
+                : "0%";
+            return (
+              <div key={idx} className="lm-story-seg">
+                <div
+                  className="lm-story-seg-fill"
+                  style={{ width: fillWidth }}
+                />
+              </div>
+            );
+          })}
         </div>
 
         <button
           type="button"
           className="aj-recap__nav-btn"
           disabled={spread === totalSpreads}
-          onClick={() => setSpread((s) => Math.min(totalSpreads, s + 1))}
+          onClick={advanceSpread}
           aria-label="Next spread"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">

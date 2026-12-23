@@ -575,7 +575,7 @@ test('AnnualRecapBook Slide 2 renders Night Material dome, Day Rhythm, Cozy Tea 
   assert.doesNotMatch(emptySlide2Html, /aj-recap__rhythm-tile is-primary/);
 });
 
-test('AnnualRecapBook Slide 3 renders real categories donut, Lumi Portrait, and opt-in AI consent without sample categories', async () => {
+test('AnnualRecapBook Slide 3 renders real categories and the automatic Lumi portrait without sample categories', async () => {
   const AnnualRecapBook = await loadComponent(
     '../src/frontend/src/features/recap/AnnualRecapBook.jsx',
     { mockLumi: true }
@@ -614,8 +614,9 @@ test('AnnualRecapBook Slide 3 renders real categories donut, Lumi Portrait, and 
   }
   assert.doesNotMatch(slide3FallbackHtml, /Quiet Reflections|Craft &amp; Building|People &amp; Rhythm|study_work/);
   assert.match(slide3FallbackHtml, /The Quiet Observer/);
-  assert.match(slide3FallbackHtml, /Personalize with Lumi AI/);
-  assert.match(slide3FallbackHtml, /Sends only aggregate category % — never journal text/);
+  assert.match(slide3FallbackHtml, /Your pages suggest someone who makes room to reflect/);
+  assert.match(slide3FallbackHtml, /A PORTRAIT OF YOU/);
+  assert.doesNotMatch(slide3FallbackHtml, /Personalize with Lumi AI|Sends only aggregate|hover or focus|Led by personal/);
 
   const slide3GroqHtml = renderToStaticMarkup(
     React.createElement(AnnualRecapBook, {
@@ -645,8 +646,8 @@ test('AnnualRecapBook Slide 3 renders real categories donut, Lumi Portrait, and 
 
   assert.doesNotMatch(slide3GroqHtml, /Uncategorized/);
   assert.match(slide3GroqHtml, /The Midnight Archivist/);
-  assert.match(slide3GroqHtml, /Crafted from your category rhythm/);
-  assert.match(slide3GroqHtml, /Refresh/);
+  assert.match(slide3GroqHtml, /You weave quiet observation with steady inquiry/);
+  assert.doesNotMatch(slide3GroqHtml, /Crafted from your category rhythm|Refresh/);
 
   const emptySlide3Html = renderToStaticMarkup(
     React.createElement(AnnualRecapBook, {
@@ -664,7 +665,7 @@ test('AnnualRecapBook Slide 3 renders real categories donut, Lumi Portrait, and 
   assert.doesNotMatch(emptySlide3Html, /The Quiet Observer/);
 });
 
-test('AnnualRecapBook Slide 4 renders 12-ray sunburst, Lumi Storybook Invitation, and Name Your Storybook CTA', async () => {
+test('AnnualRecapBook final CTA names, continues, or reviews the Storybook', async () => {
   const AnnualRecapBook = await loadComponent(
     '../src/frontend/src/features/recap/AnnualRecapBook.jsx',
     { mockLumi: true }
@@ -674,7 +675,7 @@ test('AnnualRecapBook Slide 4 renders 12-ray sunburst, Lumi Storybook Invitation
     React.createElement(AnnualRecapBook, {
       initialSpread: 4,
       reducedMotion: true,
-      onStartStorybook: () => {},
+      onFinishRecap: () => {},
       data: {
         year: 2026,
         totalPages: 88,
@@ -688,6 +689,29 @@ test('AnnualRecapBook Slide 4 renders 12-ray sunburst, Lumi Storybook Invitation
   assert.match(slide4Html, /aj-recap__invite-card/);
   assert.match(slide4Html, /88 pages from 2026/);
   assert.match(slide4Html, /Name Your Storybook →/);
+
+  const returningHtml = renderToStaticMarkup(
+    React.createElement(AnnualRecapBook, {
+      initialSpread: 4,
+      reducedMotion: true,
+      hasStorybook: true,
+      onFinishRecap: () => {},
+      data: { year: 2026, totalPages: 88 },
+    })
+  );
+  assert.match(returningHtml, /Continue Your Storybook →/);
+
+  const completedHtml = renderToStaticMarkup(
+    React.createElement(AnnualRecapBook, {
+      initialSpread: 4,
+      reducedMotion: true,
+      hasStorybook: true,
+      storyCompleted: true,
+      onFinishRecap: () => {},
+      data: { year: 2026, totalPages: 88 },
+    })
+  );
+  assert.match(completedHtml, /Review Your Storybook →/);
 });
 
 test('AnnualRecapBook.css respects reduced motion and AnnualRecapPage unifies recap and storybook flow', async () => {
@@ -711,7 +735,10 @@ test('AnnualRecapBook.css respects reduced motion and AnnualRecapPage unifies re
   assert.match(pageSource, /LivingMemoirApp/);
   assert.match(pageSource, /initialStage="creation"/);
   assert.match(pageSource, /onBackToRecap=\{handleBackToRecap\}/);
-  assert.match(pageSource, /onPersonaUpdated=\{handlePersonaUpdated\}/);
+  assert.doesNotMatch(pageSource, /ReplayBooks|StorybookActions|storybookVisited/);
+  assert.match(pageSource, /<StorybookPrompt/);
+  assert.match(pageSource, /onFinishRecap=\{\(\) => startStorybookLoad\(hasStorybook \? \(storyCompleted \? 'review' : 'continue'\) : 'name'\)\}/);
+  assert.match(pageSource, /personalizeWriterPersona\(numericYear\)/);
   assert.match(pageSource, /setReturnSpread\(4\)/);
   assert.match(pageSource, /Gathering your \$\{year\} storybook/);
   assert.match(pageSource, /Couldn't open your storybook/);
