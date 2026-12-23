@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { LumiRecapSvg } from "./LumiRecapSvg";
 import { MemoirEntryArt } from "./MemoirEntryArt";
 import { MAP_HEIGHT, MAP_WIDTH, useMapCamera } from "./useMapCamera";
@@ -173,6 +174,8 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
     setLumiPos(positionLumiAtProgress(walkProgressRef.current, liveArc));
   }, [liveArc, positionLumiAtProgress]);
 
+  const visibleCount = chapter.arcs.length === 1 && isActiveChapter && !storyCompleted && !isReduced &&
+    (initialWalkProgress ?? initialWalkT) < 1 ? 0 : revealedArcCount;
   const isWalkingNow =
     !storyCompleted &&
     isActiveChapter &&
@@ -188,6 +191,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
     if (walkProgressRef.current >= lastArcT) return;
 
     let rafId = 0;
+    let cancelled = false;
     let lastTs = performance.now();
 
     const step = (now: number) => {
@@ -195,25 +199,30 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
       lastTs = now;
 
       if (walkProgressRef.current < lastArcT) {
+        const previous = walkProgressRef.current;
         walkProgressRef.current = Math.min(lastArcT, walkProgressRef.current + dt * 0.042);
         positionLumiAtProgress(walkProgressRef.current, liveArc);
 
-        if (
-          Math.abs(walkProgressRef.current - lastEmittedProgressRef.current) >= 0.004 ||
-          walkProgressRef.current >= lastArcT
-        ) {
-          lastEmittedProgressRef.current = walkProgressRef.current;
-          onWalkProgress?.(walkProgressRef.current);
+        const progress = walkProgressRef.current;
+        const arrived = chapter.arcs.some(arc => previous < arc.pathT && progress >= arc.pathT);
+        if (arrived || progress - lastEmittedProgressRef.current >= 0.004) {
+          lastEmittedProgressRef.current = progress;
+          // Commit the card before the browser paints the waypoint frame.
+          if (arrived) flushSync(() => onWalkProgress?.(progress));
+          else onWalkProgress?.(progress);
         }
 
-        if (walkProgressRef.current < lastArcT) {
+        if (!cancelled && walkProgressRef.current < lastArcT) {
           rafId = requestAnimationFrame(step);
         }
       }
     };
 
     rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
   }, [chapter.arcs, isWalkingNow, liveArc, onWalkProgress, positionLumiAtProgress]);
 
   useEffect(() => {
@@ -421,7 +430,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
           <path ref={trailPathRef} d={chapter.pathD} className="lm-trail-base" stroke={pal3} />
 
           {chapter.arcs.map((arc, idx) => {
-            const isRev = idx < revealedArcCount;
+            const isRev = idx < visibleCount;
             return (
               <g key={`wp-${arc.id}`} transform={`translate(${arc.x}, ${arc.y})`}>
                 <circle
@@ -439,7 +448,8 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
           })}
         </svg>
 
-        {chapter.arcs.slice(0, revealedArcCount).map((arc) => {
+        {chapter.arcs.map((arc, index) => {
+          const revealed = index < visibleCount;
           const clusteredCount = arc.sideStories.filter((story) => story.clustered).length;
           const visibleStories = arc.sideStories.filter(
             (story) => !story.clustered || showClustersExpanded || expandedClusters[arc.id]
@@ -448,10 +458,11 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
 
           return (
             <React.Fragment key={arc.id}>
-              {/* Tier 1 Overview Card with bespoke SceneArtSvg */}
+              {/* Mount the authenticated artwork ahead of time. Reveal the same decoded image. */}
               <button
                 type="button"
                 data-interactive="true"
+                hidden={!revealed}
                 className={`lm-arc-overview-card ${showNeighborhood ? "is-faded" : ""}`}
                 style={{
                   left: arc.cardX,
@@ -473,6 +484,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
                 </span>
               </button>
 
+              {revealed && <>
               {/* Tier 1 Firefly Activity Hints */}
               {Array.from({ length: hintLightsCount }, (_, h) => {
                 const ang = (h / hintLightsCount) * Math.PI * 2 - 0.5;
@@ -559,6 +571,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
                     <span>+{clusteredCount} quiet notes</span>
                   </button>
                 )}
+              </>}
             </React.Fragment>
           );
         })}
@@ -570,7 +583,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
             data-interactive="true"
             className={`lm-map-lumi lm-lumi-walker map-pin-anchor ${isWalkingNow ? "is-walking" : ""}`}
             style={{ left: lumiPos.x, top: lumiPos.y }}
-            disabled={!isActiveChapter}
+            disabled={!isActiveChapter || storyCompleted}
             aria-label={isActiveChapter ? "Help Lumi reveal the next arc" : "Lumi is waiting in the active chapter"}
             onClick={onAdvanceLumi}
           >

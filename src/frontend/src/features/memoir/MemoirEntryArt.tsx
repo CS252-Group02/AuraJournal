@@ -2,6 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { createMemoryImageLoader } from "../pixelMemories/pixelMemoriesApi.js";
 import { SceneArtSvg } from "./sceneArt";
 
+// Hidden future cards should be decoded before the crossing frame too.
+function decodeArtwork(image: HTMLImageElement | null) {
+  if (image?.decode) void image.decode().catch(() => {
+    // The existing onError handler handles broken or revoked images.
+  });
+}
+
 export interface MemoirEntryArtProps {
   imageUrl?: string | null;
   sceneType: string;
@@ -29,7 +36,7 @@ export function MemoirEntryArt({imageUrl, sceneType, alt, className}: MemoirEntr
   }, [imageUrl]);
 
   return photo && photo.path === imageUrl
-    ? <img src={photo.url} alt={alt} className={`lm-entry-photo ${className ?? ""}`}
+    ? <img ref={decodeArtwork} src={photo.url} alt={alt} className={`lm-entry-photo ${className ?? ""}`}
         onError={() => loaderRef.current?.unavailable(photo.url)} />
     : <SceneArtSvg sceneType={sceneType} />;
 }
