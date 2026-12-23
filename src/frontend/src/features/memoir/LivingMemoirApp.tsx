@@ -1,3 +1,4 @@
+import { measureTrail } from "./trailTiming";
 import { clampMemoirProgress, loadMemoirProgress, saveMemoirProgress } from "./memoirProgress";
 import { ExportDialog } from "./ExportDialog";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import "./livingMemoir.css";
 export type MemoirStage = "creation" | "toc" | "chapter";
 
 export interface LivingMemoirAppProps {
+  offline?: boolean;
   userId?: string | null;
   recapData: RecapData;
   chapters: MemoirChapter[];
@@ -42,15 +44,17 @@ function isDomReducedMotion(): boolean {
  *      IG/FB Segmented Story Bar, Semantic Zoom MapZoomCanvas, 3-Layer PeekingLumi & StoryModal
  */
 export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
+  offline = false,
   userId,
   recapData,
-  chapters,
+  chapters: sourceChapters,
   initialTitle,
   initialStage = "creation",
   reducedMotion = false,
   onPersistTitle,
   onBackToRecap,
 }) => {
+  const chapters = React.useMemo(() => sourceChapters.map(measureTrail), [sourceChapters]);
   const effectiveInitialStage: MemoirStage =
     initialStage === "chapter" && chapters.length === 0 ? "toc" : initialStage;
 
@@ -65,6 +69,19 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
       state.bookBound = effectiveInitialStage !== "creation";
     }
     if (!saved?.walkProgress) state.walkProgress = startAt(chapters[state.activeChapterIdx]);
+    // Older snapshots used equal time per arc. Reconcile with actual path distances.
+    const current = chapters[state.activeChapterIdx];
+    if (current && current.arcs.length > 1 && !state.storyCompleted) {
+      state.revealedCountByChapter[state.activeChapterIdx] = current.arcs.filter(
+        arc => arc.pathT <= state.walkProgress
+      ).length;
+    }
+    if (offline) {
+      state.unlockedChapterIdx = Math.max(0, chapters.length - 1);
+      state.revealedCountByChapter = chapters.map(ch => ch.arcs.length);
+      state.storyCompleted = true;
+      state.walkProgress = 1;
+    }
     return state;
   });
   const [stage, setStage] = useState<MemoirStage>(initial.stage);
@@ -305,7 +322,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
     return () => window.clearTimeout(timer);
   }, [isStoryPlaying, activeChapter, activeChapterIdx, revealedCountByChapter, walkProgress, handleAdvanceLumi]);
 
-  const exportButton = <button type="button" className="lm-btn-primary"
+  const exportButton = offline ? null : <button type="button" className="lm-btn-primary"
     onClick={() => setShowExportPrompt(true)}>Export HTML</button>;
   const storyStatusLabel = storyCompleted ? "Story complete" : !isViewingActiveChapter
     ? `Paused · Lumi is on Ch. ${activeChapter?.roman ?? "I"}`
@@ -443,7 +460,6 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                   {stage === "toc" && (
                     <div className="lm-toc-spread">
                       <div className="lm-text-center">
-                        {storyCompleted && exportButton}
                         <span className="lm-page-kicker">TABLE OF CONTENTS · READ-ONLY</span>
                         <h2 className="lm-section-heading">{bookTitle}</h2>
                         {chapters.length > 0 && (
@@ -521,7 +537,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                             className="lm-btn-primary"
                             onClick={() => navigateTo("chapter", activeChapterIdx, "next")}
                           >
-                            Continue Chapter {activeChapter?.roman ?? "I"} with Lumi →
+                            {offline ? "Read from Chapter I →" : `Continue Chapter ${activeChapter?.roman ?? "I"} with Lumi →`}
                           </button>
                         ) : (
                           <button
@@ -529,7 +545,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                             className="lm-btn-ghost"
                             onClick={() => onBackToRecap?.()}
                           >
-                            Return to recap
+                            {offline ? "Return to cover" : "Return to recap"}
                           </button>
                         )}
                       </div>
@@ -566,7 +582,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                   className="lm-bm-tab"
                   onClick={() => onBackToRecap?.()}
                 >
-                  <span>Recap</span>
+                  <span>{offline ? "Cover" : "Recap"}</span>
                 </button>
                 <button
                   type="button"
