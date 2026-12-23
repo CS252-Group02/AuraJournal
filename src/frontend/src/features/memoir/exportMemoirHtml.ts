@@ -16,33 +16,29 @@ export function escapeHtml(value: string) {
 type DocumentOptions = Pick<ExportMemoirHtmlOptions, "bookTitle" | "recapData" | "chapters"> &
   { imageDataUrls: Record<string, string> };
 
-export function buildMemoirHtmlDocument({bookTitle, recapData: r, chapters, imageDataUrls}: DocumentOptions) {
-  const e = escapeHtml;
-  const image = (path?: string | null) => {
-    const url = path && imageDataUrls[path];
-    return url && /^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(url) ? `<img alt="" src="${url}">` : "";
-  };
+export function buildMemoirHtmlDocument(
+  {bookTitle, recapData, chapters, imageDataUrls}: DocumentOptions,
+  reader: {js: string; css: string}
+) {
+  const photos: string[] = [];
+  const photoIds = new Map<string, string>();
+  for (const [key, url] of Object.entries(imageDataUrls)) {
+    if (!/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(url)) continue;
+    photoIds.set(key, String(photos.length));
+    photos.push(url);
+  }
+  // Keep private endpoints out of the file. User data is text, never executable JS.
+  const data = JSON.stringify({bookTitle, recapData, chapters, photos}, (key, value) =>
+    key === "imageUrl" ? photoIds.get(value) ?? null : value);
+  const nonce = crypto.randomUUID().replaceAll("-", "");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
-<title>${e(bookTitle)}</title><style>
-body{background:#fbfaf6;color:#1c2541;margin:auto;max-width:46rem;padding:4vw;font:18px/1.65 Georgia,serif;overflow-wrap:anywhere}
-header{padding:8%;background:#1c2541;color:#fbfaf6;border-top:5px solid #e4ba6c}
-h1{line-height:1.15;font-size:clamp(2rem,6vw,4rem)} h2,a{color:#2b3860}
-article,section{margin:3rem 0;border-top:1px solid #e4ba6c} img{max-width:100%;max-height:26rem}p{white-space:pre-wrap}
-@media print{header,section{break-after:page}header{background:white;color:#1c2541}h2,h3,h4{break-after:avoid}img{break-inside:avoid}}
-</style></head><body><header>${e(String(r.year))} · ${e(String(r.pagesWritten))} pages · ${chapters.length} chapters
-<h1>${e(bookTitle)}</h1><p>${e(r.subtitle)}</p><strong>${e(r.persona.archetype)}</strong>
-<p>${e(r.persona.comment)} · ${e(r.persona.signatureTrait)}</p></header>
-<nav><h2>Contents</h2><ol>${chapters.map((ch,i) =>
-    `<li><a href="#ch-${i}">${e(ch.title)}</a></li>`).join("")}</ol></nav>
-${chapters.map((ch,i) => `<section id="ch-${i}"><h2>${e(ch.title)}</h2>
-<p>${e(ch.dateRange)} · ${ch.tags.map(e).join(" · ")}</p>
-${ch.arcs.map(arc => `<article><h3>${e(arc.title)}</h3>${e(arc.dateRange)}<p>${e(arc.caption)}</p>
-${arc.sideStories.some(s => s.imageUrl === arc.imageUrl) ? "" : image(arc.imageUrl)}
-${arc.sideStories.map(s => `<h4>${e(s.title)}</h4><p>${e(s.date)} · ${e(s.mood)}</p>
-${image(s.imageUrl)}${s.fullText.map(p => `<p>${e(p)}</p>`).join("")}`).join("")}</article>`).join("")}
-</section>`).join("")}</body></html>`;
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>${escapeHtml(bookTitle)}</title><style>
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}body,button{font-family:Georgia,serif}
+${reader.css}</style></head><body><div id="root"></div>
+<div hidden id="memoir-data">${escapeHtml(data)}</div>
+<script nonce="${nonce}">${reader.js.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
 }
 
 function toDataUrl(blob: Blob): Promise<string> {
@@ -79,7 +75,9 @@ export async function exportMemoirHtml(options: ExportMemoirHtmlOptions) {
   }
   await Promise.all(Array.from({length: Math.min(4, paths.size)}, worker));
   signal?.throwIfAborted();
-  const html = buildMemoirHtmlDocument({...options, imageDataUrls});
+  const {reader} = await import("virtual:memoir-reader");
+  signal?.throwIfAborted();
+  const html = buildMemoirHtmlDocument({...options, imageDataUrls}, reader);
   const slug = bookTitle.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "") || "storybook";
   const filename = `aurajournal-${recapData.year}-${slug}.html`;
