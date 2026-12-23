@@ -4,10 +4,9 @@
 .history-categories, .history-active-filters { margin-bottom: 14px; }
 .history-recent { margin-top: 24px; }
 .history-heading { margin-bottom: 10px; }
-.history-title { display: grid; gap: 14px; margin-bottom: 22px; }
+.history-title { display: grid; gap: 10px; margin-bottom: 14px; }
 .history-title .bk-h { margin: 0; }
-.history-views { width: min(100%, 280px); }
-.book .history-views button { min-height: 44px; }
+.history-calendar { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--bk-line); }
 .history-filter-panel { margin-bottom: 18px; border-block: 1px solid var(--bk-line); }
 .history-filter-panel > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 0; cursor: pointer; list-style: none; font-weight: 500; }
 .history-filter-panel > summary::-webkit-details-marker { display: none; }

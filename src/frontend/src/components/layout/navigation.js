@@ -41,7 +41,8 @@ export function activeDestination(location) {
   const path = location.pathname.replace(/\/+$/, '') || '/';
   if (['/record', '/journal/new'].includes(path)) return 'creation';
   if (path === '/settings') return 'Settings';
-  return BOOK_TABS[bookTabIndex(path)]?.label ?? null;
+  const tab = BOOK_TABS[bookTabIndex(path)];
+  return tab ? (tab.name || tab.label) : null;
 }
 
 // BrowserRouter remains the router. Guard only same-tab departures through links;

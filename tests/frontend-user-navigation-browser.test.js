@@ -233,7 +233,7 @@ test('user navigation preserves browsing, recording and authentication continuit
     assert.ok(await evaluate('document.querySelector(".chat-conversation").getBoundingClientRect().left >= document.querySelector(".book-left").getBoundingClientRect().right'));
     assert.equal(await evaluate('document.querySelector(".journal-create--floating")'), null);
     assert.deepEqual(await evaluate('[...document.querySelectorAll(".book-tabs a")].map(a => [a.innerText, a.getAttribute("aria-label"), a.getAttribute("aria-current")])'), [
-      ['Today', 'Today', null], ['History', 'History', null], ['Weekly Reflection', 'Weekly Reflection', 'page'], ['Annual Recap', 'Annual Recap', null],
+      ['Today', 'Today', null], ['History', 'History', null], ['Reflect', 'Weekly Reflection', 'page'], ['Recap', 'Annual Recap', null],
     ]);
     for (const [width, height] of [[1280, 600], [1440, 900], [1920, 1080]]) {
       await viewport(width, height);
