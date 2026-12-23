@@ -193,19 +193,23 @@ test('Today creation and recoverable drafts work across navigation, accounts, ke
     await browser.call('Page.removeScriptToEvaluateOnNewDocument', { identifier }); await navigate('/');
   });
 
-  await context.test('creation from filtered History, selected Journey and Weekly recap preserves URL and scroll context', async () => {
+  await context.test('creation from filtered History, Day review and Weekly Reflection preserves URL and scroll context', async () => {
     await preference({ startWith: 'writing' });
-    for (const path of ['/history?q=afternoon&sort=oldest', '/dashboard?month=2026-11&date=2026-11-16', '/reflection?week=2026-11-16']) {
-      await navigate(path, '.floating-record'); await wait('document.querySelector(".floating-record").getAttribute("href")==="/journal/new"');
+    for (const path of ['/history?q=afternoon&sort=oldest', '/journal/day/2026-11-16', '/reflection?week=2026-11-16']) {
+      const day = path.startsWith('/journal/day/');
+      const start = day ? '.day-actions a[href^="/journal/new"]' : '.floating-record';
+      await navigate(path, start);
+      assert.equal(await evaluate(`document.querySelector('${start}').getAttribute("href")`), day ? '/journal/new?date=2026-11-16' : '/journal/new');
       await wait('!document.querySelector("[aria-busy=true]") && !document.querySelector(".aj-skeleton")');
       await evaluate('document.fonts.ready');
       await evaluate('document.querySelector(".book-right .book-scroll").scrollTo(0,180)'); const scroll = await evaluate('document.querySelector(".book-right .book-scroll").scrollTop');
-      await click('.floating-record'); await wait('document.querySelector("#journal-content")');
+      await click(start); await wait('document.querySelector("#journal-content")');
+      if (day) assert.equal(await evaluate('document.querySelector("#journal-date").value'), '2026-11-16');
       assert.equal(await evaluate('history.state.usr.journalOrigin.scroll'), scroll);
       await fill('A fictional page from a collection.'); await submit(); await wait('document.querySelector(".entry-text")');
-      const expected = path.startsWith('/history') ? 'History' : path.startsWith('/dashboard') ? 'Journey' : 'Weekly recap';
+      const expected = path.startsWith('/history') ? 'History' : day ? 'Day review' : 'Weekly Reflection';
       assert.match(await evaluate('document.querySelector(".entry-page .aj-back").textContent'), new RegExp(`Back to ${expected}`));
-      await click('.entry-page .aj-back'); await wait(`location.pathname+location.search===${JSON.stringify(path)} && document.querySelector('.floating-record')`);
+      await click('.entry-page .aj-back'); await wait(`location.pathname+location.search===${JSON.stringify(path)} && document.querySelector(${JSON.stringify(start)})`);
       await wait(`(page => Math.abs(page.scrollTop-Math.min(${scroll},Math.max(0,page.scrollHeight-page.clientHeight))) < 5)(document.querySelector('.book-right .book-scroll'))`);
     }
     await navigate('/');

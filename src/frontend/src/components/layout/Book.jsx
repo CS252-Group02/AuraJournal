@@ -4,6 +4,7 @@ import { BOOK_TABS, RECAP_TAB, bookSection, bookThickness, turnDirection } from 
 import { createBookWheelController } from './bookWheel.js';
 import { capturePages, turnPage } from './pageTurn.js';
 import { playPageTurn } from '../../lib/pageTurnSound.js';
+import { sectionPath } from './navigation.js';
 import { BookContext } from './bookContext.js';
 
 export default class Book extends Component {
@@ -56,10 +57,10 @@ export default class Book extends Component {
       {action}
       {spread && <nav className="book-tabs" aria-label="Book sections" data-tour="book-tabs">{BOOK_TABS.map(tab => {
         const current = active === (tab.name || tab.label);
-        return <Link key={tab.to} to={tab.to} aria-label={tab.name || tab.label} aria-current={current ? 'page' : undefined}
+        return <Link key={tab.to} to={sectionPath(tab.to, this.props.location)} aria-label={tab.name || tab.label} aria-current={current ? 'page' : undefined}
           className={`tone-${tab.tone}${current ? ' is-current' : ''}`}>{tab.label}</Link>;
       })}
-        <Link to={RECAP_TAB.to} aria-label="Annual Recap" className={`book-tab-recap tone-${RECAP_TAB.tone}`}>
+        <Link to={RECAP_TAB.to} aria-label={RECAP_TAB.label} className={`book-tab-recap tone-${RECAP_TAB.tone}`}>
           {RECAP_TAB.label}
         </Link>
       </nav>}

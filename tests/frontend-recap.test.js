@@ -142,7 +142,7 @@ test('weekly page shows the pixel week, one AI reflection and a chat shortcut wi
   globalThis.__recapPageEntries = { entries: [{ id: 'practice-entry', content: 'Finished an exam.',
     created_at: new Date().toISOString(), updated_at: new Date().toISOString() }], status: 'ready', reload() {} };
   const html = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(page.default)));
-  assert.match(html, /Weekly recap/);
+  assert.match(html, /Weekly Reflection/);
   assert.match(html, /Moments in Pixels/);
   assert.equal((html.match(/data-memory-date=/g) || []).length, 7);
   assert.equal((html.match(/AI reflection/g) || []).length, 1);
@@ -160,7 +160,7 @@ test('weekly page keeps its week picker range without repeating it under the tit
     content: 'A journal from a prior week.', created_at: '2026-11-16T12:00:00Z', updated_at: '2026-11-16T12:00:00Z' }], status: 'ready', reload() {} };
   const html = renderToStaticMarkup(React.createElement(MemoryRouter, { initialEntries: ['/reflection?week=2026-11-16'] }, React.createElement(page.default)));
   const title = html.match(/<header class="aj-title reflection-title">([\s\S]*?)<\/header>/)?.[1] || '';
-  assert.match(title, /Weekly recap/);
+  assert.match(title, /Weekly Reflection/);
   assert.ok(title.includes(`>${weekLabel(start)}<`));
   assert.doesNotMatch(title, /<p|·\s*1 entry/);
 });

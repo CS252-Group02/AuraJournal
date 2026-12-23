@@ -13,8 +13,8 @@ const ASSETS = {
 const TABS = [
   { key: "today", label: "Today", bg: "#dce8dd", border: "#c7d8c9", left: "Today · Dec 21", right: "p. 49" },
   { key: "history", label: "History", bg: "#f3e8c8", border: "#e0d0a5", left: "Archive · 168 pages", right: "Search & Filter" },
-  { key: "reflect", label: "Reflect", bg: "#e7e1f0", border: "#d1c7e0", left: "Reflect · Weekly & Chat", right: "Pixels & EN · VI" },
-  { key: "recap", label: "Recap", bg: "#f6e2ab", border: "#dfb85b", left: "Annual Recap · 2026", right: "Your Year in Pages", isRecap: true },
+  { key: "reflect", label: "Weekly Reflection", bg: "#e7e1f0", border: "#d1c7e0", left: "Weekly Reflection · Chat", right: "Pixels & EN · VI" },
+  { key: "recap", label: "Annual Recap", bg: "#f6e2ab", border: "#dfb85b", left: "Annual Recap · 2026", right: "Your Year in Pages", isRecap: true },
 ];
 
 const KEEPSAKES = [

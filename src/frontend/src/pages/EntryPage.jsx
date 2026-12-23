@@ -155,7 +155,13 @@ function SavedEntry({ entry, userId, source, top }) {
   }
   const [params, setParams] = useSearchParams();
   const discuss = params.get('discuss') === '1';
-  function setDiscuss(value) {const next = new URLSearchParams(params);if(value)next.set('discuss','1');else next.delete('discuss');setParams(next);}
+  function setDiscuss(value) {
+    const next = new URLSearchParams(params);
+    if (value) next.set('discuss', '1');
+    else next.delete('discuss');
+    // Carry the return destination without replaying the post-save celebration.
+    setParams(next, { state: { journalOrigin: location.state?.journalOrigin } });
+  }
   const presentation = journalPresentation(entry);
   const dateLabel = journalDateLabel(entry, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const status = (notice || failure) && <p className={failure ? 'aj-error' : 'bk-toast aj-notice'} role={failure ? 'alert' : 'status'}>{failure || notice}</p>;

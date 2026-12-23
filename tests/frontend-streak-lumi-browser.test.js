@@ -364,9 +364,12 @@ test(
       await browser.call('Input.insertText', { text: value });
     };
 
-    await context.test('LandingPage preserves StreakLumiMascot', async () => {
-      await navigate('/welcome', '.aj-landing');
-      assert.ok(await evaluate("Boolean(document.querySelector('#journey svg.aj-lumi-svg'))"));
+    await context.test('landing page shows the streak and changes milestones on selection', async () => {
+      await navigate('/welcome', '#journey .aj-tier-btn');
+      const before = await evaluate("document.querySelector('.aj-milestones-title').textContent");
+      await click('#journey .aj-tier-btn[aria-pressed="false"]');
+      await wait(`document.querySelector('.aj-milestones-title').textContent !== ${JSON.stringify(before)}`);
+      assert.ok(await evaluate("Boolean(document.querySelector('#journey .aj-lp-streak-preview svg.aj-flame-svg'))"));
     });
 
     await context.test('Today-page streak replay opens Duolingo flame without Lumi and handles blocked AudioContext', async () => {

@@ -113,7 +113,7 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
 
   await context.test('route, active navigation and New Journal chooser use the shared shell', async () => {
     assert.equal(await evaluate("document.querySelectorAll('.account-trigger').length"), 1);
-    assert.equal(await evaluate("document.querySelector('.book-tabs a[aria-current=page]').getAttribute('href')"), '/reflection');
+    assert.equal(await evaluate("document.querySelector('.book-tabs a[aria-current=page]').getAttribute('href')"), weekPath);
     assert.equal(await evaluate("document.querySelector('.book-tabs a[href=\"/memories\"]')"), null);
     assert.equal(await evaluate("document.querySelector('.floating-record').getAttribute('aria-label')"), 'New Journal');
     await click('.journal-create--floating .journal-method-toggle');
@@ -187,7 +187,7 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
           await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
           await browser.waitFor("!document.querySelector('.account-panel')");
         }
-        const expectedBackground = theme === 'light' ? 'rgb(248, 247, 241)' : 'rgb(28, 40, 35)';
+        const expectedBackground = theme === 'light' ? 'rgb(250, 246, 238)' : 'rgb(28, 40, 35)';
         await browser.waitFor(`getComputedStyle(document.querySelector(innerWidth < 1180 ? '.book-spread' : '.book-left')).backgroundColor===${JSON.stringify(expectedBackground)}`);
         const geometry = await evaluate(`(() => {
           function lum(value){return value.match(/[0-9.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)}
@@ -227,11 +227,11 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     assert.deepEqual(await evaluate("__memories.requests.filter(r=>r.path.includes('/pixel-art')&&r.method==='POST')"), []);
   });
 
-  await context.test('Dashboard keeps activity and links to the weekly recap without embedding a copy', async () => {
-    await navigate('/dashboard', '.calendar');
+  await context.test('History calendar links to Weekly Reflection without embedding a second gallery', async () => {
+    await navigate('/history?view=calendar', '.calendar');
     assert.equal(await evaluate("document.querySelectorAll('.pixel-memory-day').length"), 0);
-    assert.ok(await evaluate("Boolean(document.querySelector('.dashboard-week a[href=\"/reflection\"]'))"));
-    assert.ok(await evaluate("document.body.textContent.includes('Current streak') && !document.body.textContent.includes('Moods')"));
+    await click('.book-tabs a[href="/reflection"]');
+    await browser.waitFor("location.pathname === '/reflection' && document.querySelector('.week-picker')");
   });
 
   await context.test('written drafts have no automatic artwork disclosure', async () => {

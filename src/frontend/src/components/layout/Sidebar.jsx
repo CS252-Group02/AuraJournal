@@ -1,13 +1,14 @@
 import { Link, useLocation } from 'react-router-dom';
 import NavigationIcon from './NavigationIcon.jsx';
 import NewJournalButton from '../../features/journal/NewJournalButton.jsx';
-import { activeDestination, NAVIGATION } from './navigation.js';
+import { RECAP_TAB } from './bookPages.js';
+import { activeDestination, NAVIGATION, sectionPath } from './navigation.js';
 
 export default function Sidebar({ onClose, onNavigate }) {
   const location = useLocation(), active = activeDestination(location);
   function link(item, nested = false, parent = false) {
     const current = active === item.label;
-    return <Link to={item.to} aria-label={item.label} title={item.label}
+    return <Link to={sectionPath(item.to, location)} aria-label={item.label} title={item.label}
       aria-current={current ? 'page' : undefined}
       className={`sidebar-link${nested ? ' sidebar-nested' : ''}${current ? ' is-active' : ''}${parent ? ' is-parent-active' : ''}`}
       onClick={event => {
@@ -28,10 +29,10 @@ export default function Sidebar({ onClose, onNavigate }) {
         {item.children && <ul aria-label={item.label}>{item.children.map(child => <li key={child.label}>{link(child, true)}</li>)}</ul>}
       </li>;
     })}
-      <li><Link to="/recap" aria-label="Annual Recap" title="Annual Recap" className="sidebar-link"
+      <li><Link to={RECAP_TAB.to} aria-label={RECAP_TAB.label} title={RECAP_TAB.label} className="sidebar-link"
         onClick={event => {
           if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onNavigate?.();
-        }}><span aria-hidden="true">✦</span><span className="sidebar-label">Recap</span></Link></li>
+        }}><span aria-hidden="true">✦</span><span className="sidebar-label">{RECAP_TAB.label}</span></Link></li>
     </ul></nav>
     <div className="sidebar-utilities">{link({ to: '/settings', label: 'Settings', icon: 'settings' })}</div>
   </aside>;

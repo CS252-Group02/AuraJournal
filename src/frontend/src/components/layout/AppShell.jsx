@@ -174,7 +174,7 @@ export default function AppShell() {
       </dialog>}
       <MusicWidget />
       <div className="shell-content" id="app-content" tabIndex={-1}>
-        <Book path={location.pathname} turnKey={pageKey} active={activeDestination(location)} menu={menu} spread={spread}
+        <Book location={location} path={location.pathname} turnKey={pageKey} active={activeDestination(location)} menu={menu} spread={spread}
           onNavigate={navigateBook} confirmNavigation={confirmNavigation} companion={companion}
           action={mode.floatingRecord ? <FloatingRecordButton /> : null}>{page}</Book>
       </div>

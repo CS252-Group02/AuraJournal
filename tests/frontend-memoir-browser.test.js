@@ -119,7 +119,7 @@ test('resume, auto-advance, complete, export and return to recap', {skip: !proce
   const browser = await launchBrowser(process.env.BROWSER_BIN);
   t.after(() => browser.close());
   const {call, waitFor, evaluate} = browser;
-  await call('Emulation.setEmulatedMedia', {features:[]});
+  await call('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
   await call('Page.addScriptToEvaluateOnNewDocument', {source: `(${fixture.toString()})()`});
   await call('Page.navigate', {url: `http://127.0.0.1:${server.httpServer.address().port}/recap/${new Date().getFullYear()}`});
   await waitFor('document.querySelector(".lm-storybook-prompt[open]")');

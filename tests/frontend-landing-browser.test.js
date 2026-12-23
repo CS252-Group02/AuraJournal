@@ -115,10 +115,10 @@ test('landing page integrates cleanly across auth states, interactions, viewport
 
     await clickText('.aj-tab', 'History');
     assert.match(await evaluate('document.querySelector(".aj-folio").textContent'), /Archive · 168 pages/);
-    await clickText('.aj-tab', 'Reflect');
+    await clickText('.aj-tab', 'Weekly Reflection');
     assert.match(await evaluate('document.querySelector(".aj-spread").textContent'), /When did I feel most rested/);
     await waitFor('[...document.querySelectorAll(".aj-spread img")].every(img => img.complete && img.naturalWidth === 320)');
-    await clickText('.aj-tab', 'Recap');
+    await clickText('.aj-tab', 'Annual Recap');
     assert.match(await evaluate('document.querySelector(".aj-folio").textContent'), /Annual Recap · 2026/);
     assert.match(await evaluate('document.querySelector(".aj-spread").textContent'), /The Night Owl/);
     await waitFor('[...document.querySelectorAll(".aj-spread img")].every(img => img.complete && img.naturalWidth === 320)');

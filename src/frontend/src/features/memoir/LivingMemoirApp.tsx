@@ -420,7 +420,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   const readerTopbar = onClose && (
     <div className="lm-reader-topbar">
       <button type="button" className="lm-btn-ghost" onClick={onClose}>
-        ← Back to Journey
+        ← Back to Today
       </button>
       {bookBound && (
         <button

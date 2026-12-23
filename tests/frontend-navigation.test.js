@@ -89,7 +89,7 @@ test('journal method arrows activate the adjacent link and stop at either end', 
   assert.deepEqual(selected, ['record', 'write', 'focus-write']);
 });
 
-test('book section helpers follow Today, Journal and Reflect without wrapping', () => {
+test('book section helpers follow Today, History and Weekly Reflection without wrapping', () => {
   const groups = [
     ['/'],
     ['/history/', '/journal/entry-1', '/journal/day/2026-12-21', '/dashboard'],
@@ -225,7 +225,7 @@ test('book wheel controller turns one section per gesture, respects scrollable r
     return { handled: controller.handleWheel(event, book), event };
   };
 
-  // Traverse the three primary tabs, one gesture at a time, and stop at Reflect.
+  // Traverse the three primary tabs, one gesture at a time, and stop at Weekly Reflection.
   for (const expected of ['/history', '/reflection']) {
     const res = wheel(header, { deltaY: 1, deltaMode: 1 }); // Firefox line tick
     assert.equal(res.handled, true);
@@ -361,11 +361,11 @@ test('navigation drawer lists every destination with working links, accessible n
   assert.match(html, /aria-label="Close navigation"/);
   assert.doesNotMatch(html, /Expand navigation|aria-pressed/);
   assert.match(html, /aria-label="Main navigation"/);
-  for (const [label, path] of [['Today', '/'], ['History', '/history'], ['Reflect', '/reflection']]) {
+  for (const [label, path] of [['Today', '/'], ['History', '/history'], ['Weekly Reflection', '/reflection']]) {
     assert.match(html, new RegExp(`aria-label="${label}"`));
     assert.ok(html.includes(`href="${path}"`));
   }
-  assert.match(html, /aria-label="Reflect"/);
+  assert.match(html, /aria-label="Weekly Reflection"/);
   assert.doesNotMatch(html, /Moments in Pixels|aria-label="Journey"|sidebar-nested|<ul aria-label=/);
   assert.match(html, /d="M3 15h5v-4h5v5h4v5M8 3v5h6V3"/);
   assert.match(html, /sidebar-create/);
@@ -375,10 +375,10 @@ test('navigation drawer lists every destination with working links, accessible n
   assert.doesNotMatch(html, /M12 2v3m0 14v3M2 12h3m14 0h3/);
 });
 
-test('sidebar highlights exactly one route, including Journal for a journal detail', async () => {
+test('sidebar highlights exactly one route, including History for a journal detail', async () => {
   const { Sidebar } = await components;
   for (const [path, label] of [['/', 'Today'], ['/dashboard', 'History'], ['/history', 'History'],
-    ['/journal/id', 'History'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Reflect'], ['/reflection-chat/abc', 'Reflect'], ['/reflection?section=pixels', 'Reflect'], ['/settings', 'Settings']]) {
+    ['/journal/id', 'History'], ['/journal/new', 'New Journal'], ['/record', 'New Journal'], ['/reflection', 'Weekly Reflection'], ['/reflection-chat/abc', 'Weekly Reflection'], ['/reflection?section=pixels', 'Weekly Reflection'], ['/settings', 'Settings']]) {
     const html = render(Sidebar, {}, path);
     assert.equal((html.match(/aria-current="page"/g) || []).length, 1, path);
     const active = html.match(/<(?:a|button)[^>]*aria-current="page"[^>]*>/)?.[0];

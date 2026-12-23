@@ -42,6 +42,10 @@
 .calendar-legend [data-level="2"] { background: color-mix(in srgb, var(--bk-text) 17%, transparent); }
 .calendar-legend [data-level="3"] { background: color-mix(in srgb, var(--bk-text) 27%, transparent); }
 .calendar-legend [data-level="4"] { background: color-mix(in srgb, var(--bk-text) 40%, transparent); }
+@media (min-width: 1180px) {
+  .calendar-grid th, .calendar-legend li { color: var(--bk-muted); }
+  .calendar-day[data-level="1"], .calendar-day[data-level="2"] { color: var(--bk-text); }
+}
 .dashboard-month { margin-top: 10px; }
 .dashboard-fine, .dashboard-muted { margin: 0; color: var(--bk-muted); font-size: 12px; line-height: 1.6; }
 

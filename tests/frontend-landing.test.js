@@ -68,7 +68,7 @@ test('LandingPage renders 4 app tabs, Scenic Voice Studio pills, streak tiers, k
   assert.match(html, /href="\/cookies"/);
 
   // All 4 open-book tabs
-  for (const tab of ['Today', 'History', 'Reflect', 'Recap']) {
+  for (const tab of ['Today', 'History', 'Weekly Reflection', 'Annual Recap']) {
     assert.match(html, new RegExp(`role="tab"[^>]*>${tab}</button>`));
   }
 

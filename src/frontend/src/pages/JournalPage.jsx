@@ -43,6 +43,7 @@ function HomeContent() {
   const lumi = useLumi();
   const ready = status === 'ready';
   const todays = byDay.get(todayKey) || [];
+  const thisWeek = weekCount(byDay, today);
   const replayStreak = () => {
     const today_index = (today.getDay() + 6) % 7;
     const start = new Date(today);
@@ -80,7 +81,7 @@ function HomeContent() {
     {ready && entries.length > 0 && <dl className="bk-meta home-stats">
       {preferences.showStreak && <div className="home-streak"><dt>Streak</dt><dd className="big"><button type="button" className="home-streak-trigger" onClick={replayStreak} title="Replay streak celebration">{streak.count} <small>{streak.count === 1 ? 'day' : 'days'}</small><svg className="home-streak-flame" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12.5 2.5c.4 3-1.4 5.1-3 6.9-1.4 1.6-2.5 3.1-2.5 5.2a5 5 0 0 0 10 0c0-3.1-2-5.4-3.7-7.4-.5-.6-.8-1.4-.8-4.7Z" fill="currentColor" /><path d="M12 10.6c-.9 1.1-1.6 2-1.6 3.3a2.2 2.2 0 0 0 4.4 0c0-1.4-.9-2.4-2.8-3.3Z" fill="#fff5d6" /></svg></button></dd></div>}
       <div><dt>Today</dt><dd className="big">{todays.length} <small>{todays.length === 1 ? 'page' : 'pages'}</small></dd></div>
-      <div><dt>This week</dt><dd className="big">{weekCount(byDay, today)} <small>pages</small></dd></div>
+      <div><dt>This week</dt><dd className="big">{thisWeek} <small>{thisWeek === 1 ? 'page' : 'pages'}</small></dd></div>
       {last && <div><dt>Last</dt><dd>{todays.length ? last : journalDateLabel(entries[0], { month: 'short', day: 'numeric' })}</dd></div>}
     </dl>}
     <section className="home-recent" aria-labelledby="home-recent-heading" aria-busy={status === 'loading'}>
@@ -95,7 +96,7 @@ function HomeContent() {
       {ready && shown.length > 0 && <ul className="bk-rows">{shown.map(entry => <li key={entry.id}>
         <EntryRow entry={entry} when={todays.length ? 'time' : 'date'} className="journal-card" /></li>)}</ul>}
       {ready && entries.length > 0 && <p className="home-all"><Link className="bk-fine" to="/history">View all entries <span aria-hidden="true">→</span></Link></p>}
-      {ready && invalidCount > 0 && <p className="home-calendar-note bk-fine">Some entry dates are unavailable. You can still find those journals in <Link to="/history">Journal</Link>.</p>}
+      {ready && invalidCount > 0 && <p className="home-calendar-note bk-fine">Some entry dates are unavailable. You can still find those journals in <Link to="/history">History</Link>.</p>}
     </section>
   </>;
   const right = <>

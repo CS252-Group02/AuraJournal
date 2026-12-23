@@ -572,7 +572,7 @@ export default function AnnualRecapBook({
             className="aj-recap__exit-btn"
             onClick={onClose}
           >
-            Back to Journey
+            Back to Today
           </button>
         )}
       </header>

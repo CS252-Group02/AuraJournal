@@ -26,7 +26,10 @@ function installFixture() {
     const user = localStorage.getItem('dash-test-user') || 'full';
     if (path === '/api/auth/me') return json({ id: user, email: `${user}@example.test` });
     const owned = user === 'full' ? rows : [];
-    if (path === '/api/entries' && method === 'GET') return json(owned);
+    if (path === '/api/entries' && method === 'GET') {
+      const start = parsed.searchParams.get('start'), end = parsed.searchParams.get('end');
+      return json(owned.filter(row => (!start || row.journal_date >= start) && (!end || row.journal_date <= end)));
+    }
     const match = /^\/api\/entries\/([^/]+)$/.exec(path);
     if (match) { const entry = owned.find(item => item.id === match[1]); return entry ? json(entry) : json({}, 404); }
     return json({}, 404);
@@ -34,7 +37,7 @@ function installFixture() {
 }
 
 const binary = process.env.BROWSER_BIN || ['/usr/bin/chromium', '/usr/bin/google-chrome', '/opt/brave.com/brave/brave'].find(existsSync);
-test('Dashboard works for populated and empty accounts, narrow screens and every date-selection path', { skip: !binary && 'Set BROWSER_BIN', timeout: 180000 }, async context => {
+test('Legacy dashboard links and History calendar navigation', { skip: !binary && 'Set BROWSER_BIN', timeout: 180000 }, async context => {
   const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'), logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
   await server.listen(); context.after(() => server.close());
   const browser = await launchBrowser(binary); context.after(() => browser.close());
@@ -50,58 +53,41 @@ test('Dashboard works for populated and empty accounts, narrow screens and every
   const click = async selector => { await wait(`document.querySelector(${JSON.stringify(selector)})`); await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`); };
   const dayKey = offset => evaluate(`__dash.key(${offset})`);
   const search = name => evaluate(`new URLSearchParams(location.search).get(${JSON.stringify(name)})`);
-  const text = () => evaluate('document.querySelector(".dashboard-page").innerText');
 
   await navigate('/dashboard');
 
-  await context.test('populated account keeps calendar and activity metrics under this week without companion or recent journals', async () => {
-    const body = await text();
-    assert.match(await evaluate('document.querySelector(".dashboard-activity").innerText'), /Current streak\s*3\s*days/);
-    const activityLayout = await evaluate(`(() => {
-      const grid = document.querySelector('.dashboard-activity dl');
-      const tiles = [...grid.children];
-      const outer = getComputedStyle(document.querySelector('.dashboard-activity'));
-      return { count: tiles.length, columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
-        ruled: parseFloat(getComputedStyle(grid).borderTopWidth) > 0 && parseFloat(outer.borderTopWidth) === 0,
-        plain: tiles.every(tile => parseFloat(getComputedStyle(tile).borderTopWidth) === 0 && getComputedStyle(tile).backgroundColor === 'rgba(0, 0, 0, 0)') };
-    })()`);
-    assert.deepEqual(activityLayout, { count: 4, columns: 4, ruled: true, plain: true });
-    assert.ok(await evaluate('Boolean(document.querySelector(".book-left .calendar") && document.querySelector(".book-right .dashboard-activity"))'),
-      'the calendar fills the left page and activity sits on the right page');
-    for (const kept of ['Longest streak', 'This week', '4+ entries']) assert.ok(body.includes(kept), kept);
-    assert.equal(await evaluate('document.querySelector(".dashboard-title button")'), null);
-    for (const removed of ['Recent memories', 'Your journal companion', 'No current streak', 'Nothing dated today', 'dated today', 'fewer than last week']) assert.ok(!body.includes(removed), removed);
+  await context.test('dashboard bookmarks open the History calendar with weekly navigation', async () => {
+    assert.equal(await evaluate('location.pathname'), '/history');
+    assert.equal(await search('view'), 'calendar');
+    assert.equal(await evaluate('document.querySelector(".book-tabs a[aria-current=page]").textContent'), 'History');
+    assert.ok(await evaluate('Boolean(document.querySelector(".book-left .history-views") && document.querySelector(".book-right .calendar"))'));
     assert.equal(await evaluate('document.querySelector(".calendar-legend").getAttribute("aria-label")'), 'Entries per day');
-    assert.equal(await evaluate('document.querySelector(".dashboard-week").nextElementSibling === document.querySelector(".dashboard-activity")'), true);
-    for (const gone of ['Moods', 'Mood unavailable', 'Back to Main', 'All journal entries']) assert.ok(!body.includes(gone), gone);
-    assert.equal(await evaluate('[...document.querySelectorAll(".calendar button")].some(button => /^(Mood|Heatmap)$/.test(button.textContent.trim()))'), false);
-    assert.equal(await evaluate('Boolean(document.querySelector(".journal-companion, .dashboard-recent"))'), false);
     assert.equal(await evaluate(`(() => { const input = document.querySelector('.calendar-date-picker input'); return input.labels.length === 1 && input.labels[0].textContent.trim() === 'Choose a date to view journal entries'; })()`), true);
     assert.equal(await evaluate('document.querySelector(".calendar-date-picker").innerText.includes("See entries for a date")'), false);
-    assert.equal(await evaluate('Boolean(document.querySelector(".calendar .dashboard-month"))'), false);
-    await browser.screenshot(`${screenshots}/dashboard-populated.png`);
-    await click('.dashboard-week a[href="/reflection"]');
+    await browser.screenshot(`${screenshots}/history-calendar.png`);
+    await click('.book-tabs a[href="/reflection"]');
     await wait('location.pathname === "/reflection"');
   });
 
-  await context.test('Journey fetches fresh entries on route entry and browser reload', async () => {
+  await context.test('History fetches fresh entries on route entry and browser reload', async () => {
     const beforeNavigation = await evaluate('__dash.requests.filter(request => request.path === "/api/entries" && request.method === "GET").length');
-    await click('.book-tabs a[aria-label="Journey"]');
-    await wait('location.pathname === "/dashboard" && document.querySelector(".dashboard-page")');
+    await click('.book-tabs a[aria-label="History"]');
+    await wait('location.pathname === "/history" && document.querySelector(".history-page")');
     await wait(`__dash.requests.filter(request => request.path === "/api/entries" && request.method === "GET").length > ${beforeNavigation}`);
 
     await browser.call('Page.reload');
-    await wait('document.querySelector(".dashboard-page") && __dash.requests.some(request => request.path === "/api/entries" && request.method === "GET")');
+    await wait('document.querySelector(".history-page") && __dash.requests.some(request => request.path === "/api/entries" && request.method === "GET")');
   });
 
   await context.test('calendar clicks, keyboard, the date field and shared links all select the same day', async () => {
     const busy = await dayKey(2), single = await dayKey(1);
     await navigate(`/dashboard?month=${busy.slice(0, 7)}`);
-    await click(`button.calendar-day[data-date="${busy}"]`);
-    await wait(`new URLSearchParams(location.search).get('date') === ${JSON.stringify(busy)}`);
-    await wait('document.querySelector(".dashboard-day-entries")?.innerText.includes("2 journals on this date")');
-    assert.equal(await evaluate('document.querySelectorAll(".dashboard-entry-list .journal-card").length'), 2);
-
+    await click(`a.calendar-day[data-date="${busy}"]`);
+    await wait('document.querySelectorAll(".day-entry").length === 2');
+    assert.equal(await evaluate('location.pathname'), '/journal/day/' + busy);
+    await click('.day-spread .aj-back'); await wait('document.querySelector(".calendar-day.is-selected")');
+    assert.equal(await search('date'), busy);
+    assert.equal(await search('month'), busy.slice(0, 7));
     await evaluate(`document.querySelector('.calendar-day[data-date="${busy}"]').focus()`);
     await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
     await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
@@ -111,29 +97,27 @@ test('Dashboard works for populated and empty accounts, narrow screens and every
     await evaluate(`(() => { const field = document.querySelector('.calendar-date-picker input');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(older)});
       field.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-    await wait(`new URLSearchParams(location.search).get('date') === ${JSON.stringify(older)}`);
+    await wait('document.querySelector(".day-spread .entry-text")?.innerText.includes("An older page")');
+    assert.equal(await evaluate('location.pathname'), '/journal/day/' + older);
+    await click('.day-spread .aj-back'); await wait('document.querySelector(".calendar-day.is-selected")');
     assert.equal(await search('month'), older.slice(0, 7));
-    await wait('document.querySelector(".dashboard-day-entries")?.innerText.includes("An older page")');
-
-    await navigate(`/dashboard?date=${busy}`, '.dashboard-day-entries');
-    assert.equal(await search('month'), null);
-    assert.equal(await evaluate(`document.querySelector('.calendar-day[data-date="${busy}"]').classList.contains('is-selected')`), true);
-    await navigate(`/dashboard?date=2026-02-30`);
-    assert.equal(await evaluate('document.querySelector(".dashboard-day-entries")'), null);
-
+    await navigate(`/dashboard?date=${busy}`, '.day-entry');
+    assert.equal(await evaluate('location.pathname'), '/journal/day/' + busy);
+    await navigate('/dashboard?date=2026-02-30', '.book-left h1');
+    assert.equal(await evaluate('document.querySelector(".book-left h1").textContent'), 'Invalid date');
     await navigate(`/dashboard?month=${single.slice(0, 7)}`);
     await click(`a.calendar-day[data-date="${single}"]`);
-    await wait(`location.pathname === '/journal/' + __dash.uuid(2)`);
+    await wait('document.querySelector(".day-preview-heading a")');
+    assert.equal(await evaluate('document.querySelector(".day-preview-heading a").pathname'), '/journal/' + await evaluate('__dash.uuid(2)'));
   });
 
-  await context.test('a new account shows empty states instead of zeros posing as data', async () => {
+  await context.test('empty calendar days lead to a dated new journal', async () => {
     await evaluate("localStorage.setItem('dash-test-user', 'empty')");
     await navigate('/dashboard');
-    const body = await text();
-    for (const expected of ['No journals yet', 'No journals this month', 'No entries this week yet']) assert.ok(body.includes(expected), expected);
-    for (const removed of ['No current streak', 'Nothing dated today', 'dated today']) assert.ok(!body.includes(removed), removed);
     assert.equal(await evaluate('document.querySelectorAll(".calendar-entry-dot").length'), 0);
-    await browser.screenshot(`${screenshots}/dashboard-empty.png`);
+    await click('.calendar-day.is-today'); await wait('document.querySelector(".day-spread .day-status, .day-spread .book-left")?.innerText.includes("No journals")');
+    assert.equal(await evaluate('document.querySelector(".day-actions a").search'), '?date=' + await dayKey(0));
+    await browser.screenshot(`${screenshots}/empty-day.png`);
     await evaluate("localStorage.removeItem('dash-test-user')");
   });
 
@@ -158,23 +142,23 @@ test('Dashboard works for populated and empty accounts, narrow screens and every
     } finally { await desktop(); }
   });
 
-  await context.test('short laptop layouts keep Journey on its two pages and avoid floating controls', async () => {
+  await context.test('short laptop layouts keep History on its two pages and avoid floating controls', async () => {
     try {
       for (const [width, height] of [[1280, 720], [1366, 768]]) {
         await browser.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
         await navigate('/dashboard');
         const layout = await evaluate(`(() => {
-          const run = document.querySelector('.book-left .book-run').getBoundingClientRect();
-          const card = document.querySelector('.dashboard-activity').getBoundingClientRect();
+          const run = document.querySelector('.book-right .book-run').getBoundingClientRect();
+          const card = document.querySelector('.calendar-grid').getBoundingClientRect();
           const calendar = document.querySelector('.calendar').getBoundingClientRect();
-          const left = document.querySelector('.book-left').getBoundingClientRect();
+          const right = document.querySelector('.book-right').getBoundingClientRect();
           const action = document.querySelector('.journal-create--floating').getBoundingClientRect();
           return {
             width: document.documentElement.clientWidth,
             scrollWidth: document.documentElement.scrollWidth,
             calendarTop: calendar.top,
             runBottom: run.bottom,
-            calendarInLeft: calendar.left >= left.left && calendar.right <= left.right,
+            calendarInRight: calendar.left >= right.left && calendar.right <= right.right,
             floatingOverlap: Math.min(card.right, action.right) > Math.max(card.left, action.left)
               && Math.min(card.bottom, action.bottom) > Math.max(card.top, action.top)
           };
@@ -183,7 +167,7 @@ test('Dashboard works for populated and empty accounts, narrow screens and every
         assert.equal(layout.scrollWidth, layout.width, `${width}x${height} has no horizontal overflow`);
         assert.ok(layout.calendarTop >= layout.runBottom,
           `${width}x${height} calendar starts at ${layout.calendarTop}px; book page header ends at ${layout.runBottom}px`);
-        assert.ok(layout.calendarInLeft, `${width}x${height} calendar stays on the left page`);
+        assert.ok(layout.calendarInRight, `${width}x${height} calendar stays on the right page`);
         assert.equal(layout.floatingOverlap, false);
       }
     } finally { await desktop(); }

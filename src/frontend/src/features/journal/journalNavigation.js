@@ -8,9 +8,9 @@ export function destinationLabel(to) {
   const url = new URL(to, 'https://aurajournal.invalid');
   if (url.pathname === '/') return 'Today';
   if (url.pathname.startsWith('/journal/day/')) return 'Day review';
-  if (url.pathname === '/dashboard') return 'Journey';
+  if (url.pathname === '/dashboard') return 'History';
   if (url.pathname === '/memories' || url.searchParams.get('section') === 'pixels') return 'Moments in Pixels';
-  if (url.pathname === '/reflection') return 'Weekly recap';
+  if (url.pathname === '/reflection') return 'Weekly Reflection';
   if (url.pathname.startsWith('/reflection-chat')) return 'Reflection Chat';
   return 'History';
 }
@@ -33,7 +33,7 @@ export function resolveJournalOrigin(value, userId, now = Date.now()) {
 
 export function journalOrigin(location, userId, { to = locationDestination(location), scroll = pageScrollTop() } = {}) {
   // A filtered Journal reached through a recap can keep the recap as its source.
-  const contextual = location.pathname.startsWith('/journal/day/') || new URLSearchParams(location.search).get('discuss') === '1';
+  const contextual = location.pathname === '/reflection' || location.pathname.startsWith('/journal/day/') || new URLSearchParams(location.search).get('discuss') === '1';
   const source = resolveJournalOrigin(location.state?.journalOrigin, userId);
   const inherited = contextual ? null : source;
   const history = source?.to.split('?')[0] === '/history' ? source : source?.history;

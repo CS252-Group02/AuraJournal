@@ -32,7 +32,8 @@ test('saved journal editing and History work through the real application', { sk
   const fresh=async ()=>{await evaluate("localStorage.removeItem('manage-test-rows');localStorage.removeItem('manage-test-user');localStorage.removeItem('manage-test-out');Object.keys(sessionStorage).filter(key=>key.startsWith('aurajournal:journal-draft:')).forEach(key=>sessionStorage.removeItem(key))");await navigate(path(1));};
   const edit=async()=>{await button('Edit');await wait("document.querySelector('.entry-edit .journal-editor')");};
   const save=()=>click('.journal-editor button[type=submit]');
-  const mutations=()=>evaluate("__manage.requests.filter(row=>['POST','PATCH','DELETE'].includes(row.method))");
+  // A content edit may also publish mood information. Count journal writes separately.
+  const mutations = () => evaluate("__manage.requests.filter(row => ['POST','PATCH','DELETE'].includes(row.method) && !row.path.endsWith('/mood'))");
   const cardIds=()=>evaluate("[...document.querySelectorAll('.history-grid .journal-card')].map(card=>card.getAttribute('href').split('/').at(-1))");
   const pause=()=>evaluate('new Promise(resolve=>setTimeout(resolve,400))');
   await navigate(path(1));
@@ -171,6 +172,7 @@ test('saved journal editing and History work through the real application', { sk
       await save();await wait("document.querySelector('.entry-paper')");
       const calls=await mutations();assert.equal(calls.length,1);assert.equal(calls[0].method,'PATCH');assert.equal(calls[0].path,'/api/entries/'+id(1));
       assert.deepEqual(calls[0].body,{...(changes.content?{content:changes.content}:{}),...(changes.date?{journal_date:changes.date}:{})});
+      assert.equal(await evaluate("__manage.requests.filter(row => row.method==='POST' && row.path.endsWith('/mood')).length"), changes.content ? 1 : 0);
       assert.equal(await evaluate("__manage.rows()[0].created_at"),'2026-12-06T10:00:00Z');
       assert.equal(await evaluate("__manage.rows()[0].ai_summary"),changes.content?null:'Saved reading note.');
       assert.equal(await evaluate('__manage.artworkRescheduled'),changes.content?1:0);
@@ -328,7 +330,7 @@ test('saved journal editing and History work through the real application', { sk
     await fresh();await edit();await fill('#journal-content','Moved journal. Updated content.');await date('#journal-date','2026-12-05');await save();await wait("document.querySelector('.entry-paper')");
     await click('.book-tabs a[href="/history"]');await wait("document.querySelector('.history-grid')");
     assert.equal((await cardIds())[0],id(1));assert.match(await evaluate("document.querySelector('.history-recent').textContent"),/Moved journal/);
-    await navigate('/dashboard?month=2026-12&date=2026-12-05','.calendar');await wait(`document.querySelector('a[href="${path(1)}"]')`);
+    await navigate('/journal/day/2026-12-05','.day-preview-heading');await wait(`document.querySelector('a[href="${path(1)}"]')`);
     await navigate(path(1));await button('Delete');await button('Delete entry');await wait("location.pathname==='/history'&&document.querySelector('.history-grid')");
     assert.equal((await cardIds()).includes(id(1)),false);assert.equal(await evaluate("document.querySelector('.history-recent')"),null);assert.match(await evaluate('document.body.innerText'),/Entry deleted/);
   });

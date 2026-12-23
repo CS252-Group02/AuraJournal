@@ -87,7 +87,7 @@ test('connected entry, day, calendar and weekly views', {skip:!binary,timeout:90
  const go=async path=>{await browser.call('Page.navigate',{url:origin+path});};
  await go('/journal/11111111-1111-4111-8111-000000000001');await wait("document.querySelector('.entry-paper')");
  await evaluate("[...document.querySelectorAll('a')].find(a=>a.textContent==='View day'&&!a.closest('.book-turn-host')).click()");
- await wait("location.pathname==='/journal/day/2026-10-02' && document.querySelector('.entry-text')");
+ await wait("location.pathname==='/journal/day/2026-10-02' && document.querySelector('.day-spread .day-entry') && document.querySelector('.day-spread .entry-text')");
  assert.match(await evaluate('document.body.innerText'),/Quiet morning/);
  await new Promise(r=>setTimeout(r,1000));
  await evaluate("[...document.querySelectorAll('a')].find(a=>a.textContent==='View week').click()");

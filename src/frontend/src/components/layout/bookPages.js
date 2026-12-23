@@ -4,8 +4,8 @@ const SECTIONS = [
   { test: path => path === '/record', title: 'A new page' },
   { test: path => path === '/history', title: 'History' },
   { test: path => /^\/journal\//.test(path), title: 'A saved page' },
-  { test: path => path === '/dashboard', title: 'Journey' },
-  { test: path => path === '/reflection' || path === '/memories', title: 'Weekly recap' },
+  { test: path => path === '/dashboard', title: 'History' },
+  { test: path => path === '/reflection' || path === '/memories', title: 'Weekly Reflection' },
   { test: path => /^\/reflection-chat(?:\/|$)/.test(path), title: 'Reflection Chat' },
   { test: path => path === '/settings', title: 'Settings' },
 ];
@@ -15,12 +15,12 @@ export const BOOK_LENGTH = SECTIONS.length;
 export const CREATION_PAGES = ['/journal/new', '/record'];
 
 export const BOOK_TABS = [
-  { to: '/', label: 'Today', tone: 'sage' },
-  { to: '/history', label: 'History', tone: 'butter' },
-  { to: '/reflection', label: 'Reflect', tone: 'lavender' },
+  { to: '/', label: 'Today', icon: 'main', tone: 'sage' },
+  { to: '/history', label: 'History', icon: 'history', tone: 'butter' },
+  { to: '/reflection', label: 'Weekly Reflection', icon: 'pixels', tone: 'lavender' },
 ];
 
-export const RECAP_TAB = { to: '/recap', label: 'Recap', tone: 'wrapped' };
+export const RECAP_TAB = { to: '/recap', label: 'Annual Recap', tone: 'wrapped' };
 
 export function bookTabIndex(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';

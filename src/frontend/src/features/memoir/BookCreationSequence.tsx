@@ -251,7 +251,7 @@ export const BookCreationSequence: React.FC<BookCreationSequenceProps> = ({
               <span className="lm-page-kicker">STEP 1 · NAME YOUR {year} MEMOIR</span>
               {onBackToRecap && (
                 <button type="button" className="lm-btn-ghost lm-naming-back" onClick={onBackToRecap}>
-                  ← Back to Recap
+                  ← Back to Annual Recap
                 </button>
               )}
             </div>
