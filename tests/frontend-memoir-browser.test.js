@@ -157,6 +157,7 @@ test('resume, auto-advance, complete, export and return to recap', {skip: !proce
   assert.match(html, /&lt;private&gt;/);
   assert.match(html, /data:image\/png;base64,/);
   assert.doesNotMatch(html, /\/api\/entries/);
+  assert.doesNotMatch(html, /VITE_API_URL|\/title-suggestions/);
   await evaluate('document.querySelectorAll(".lm-bm-tab")[1].click()');
   await waitFor('document.querySelector(".lm-toc-spread")?.innerText.includes("Export HTML")');
   await evaluate('document.querySelectorAll(".lm-bm-tab")[2].click()');
