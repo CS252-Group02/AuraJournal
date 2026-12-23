@@ -31,7 +31,11 @@ export function useLumiSignal(signal) {
     if (typeof hasRecapData === 'boolean') next.hasRecapData = hasRecapData;
     setSignal(next);
     return () => {
-      setSignal({});
+      const cleared = {};
+      if (isRecording !== undefined) cleared.isRecording = false;
+      if (isWriting !== undefined) cleared.isWriting = false;
+      if (isReflecting !== undefined) cleared.isReflecting = false;
+      if (Object.keys(cleared).length > 0) setSignal(cleared);
     };
   }, [setSignal, isRecording, isWriting, isReflecting, streakDays, hasEntryToday, hasRecapData]);
 }

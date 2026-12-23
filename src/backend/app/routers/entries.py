@@ -111,6 +111,8 @@ def update_entry(entry_id: UUID, payload: EntryUpdate, request: Request,
             entry.ai_summary = None
             entry.ai_reflection_question = None
             entry.ai_summarized_at = None
+            if entry.mood_record is not None:
+                session.delete(entry.mood_record)
             preserve_image = entry.image is not None and getattr(
                 request.app.state, "preserve_existing_images_on_edit", False
             )

@@ -345,6 +345,7 @@ async function loadComponents() {
     stdin: { contents: 'export {default as Shell} from "./AppShell.jsx"; export {default as Sidebar} from "./Sidebar.jsx"; export {default as Floating} from "./FloatingRecordButton.jsx";',
       resolveDir: fileURLToPath(new URL('../src/frontend/src/components/layout/', import.meta.url)), loader: 'jsx' },
     bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
+    define: { 'import.meta.env': '{}' },
   });
   const module = { exports: {} };
   new Function('require', 'module', 'exports', result.outputFiles[0].text)(createRequire(import.meta.url), module, module.exports);
