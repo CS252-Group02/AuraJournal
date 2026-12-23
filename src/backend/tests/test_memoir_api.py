@@ -144,6 +144,7 @@ def test_memoir_title_is_not_returned_for_another_user(app):
         session.add(other)
         session.flush()
         session.add(MemoirTitle(user_id=other.id, year=2026, title="Private title"))
+        other_id = other.id
         session.commit()
 
     loaded = asyncio.run(request(app, "GET", "/api/memoir/2026"))
@@ -152,7 +153,7 @@ def test_memoir_title_is_not_returned_for_another_user(app):
     deleted = asyncio.run(request(app, "DELETE", "/api/memoir/2026/title", json={}))
     assert deleted.status_code == 204
     with Session(app.state.engine) as session:
-        assert session.query(MemoirTitle).filter_by(user_id=other.id, year=2026).one().title == "Private title"
+        assert session.query(MemoirTitle).filter_by(user_id=other_id, year=2026).one().title == "Private title"
 
 
 def test_memoir_only_exposes_verified_images():
