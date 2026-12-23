@@ -117,6 +117,9 @@ def test_memoir_title_persists_per_user_and_requires_browser_csrf(app):
     denied = asyncio.run(request(app, "POST", "/api/memoir/2026/title", json={"title": "My book"},
                                  headers={"Origin": "http://localhost:5173"}))
     assert denied.status_code == 403
+    denied_delete = asyncio.run(request(app, "DELETE", "/api/memoir/2026/title",
+                                         headers={"Origin": "http://localhost:5173"}))
+    assert denied_delete.status_code == 403
 
     saved = asyncio.run(request(app, "POST", "/api/memoir/2026/title", json={"title": "  A Quiet Year  "}))
     assert saved.status_code == 200
@@ -129,6 +132,10 @@ def test_memoir_title_persists_per_user_and_requires_browser_csrf(app):
 
     loaded = asyncio.run(request(app, "GET", "/api/memoir/2026"))
     assert loaded.json()["savedTitle"] == "A Quiet Year"
+    deleted = asyncio.run(request(app, "DELETE", "/api/memoir/2026/title", json={}))
+    assert deleted.status_code == 204
+    assert asyncio.run(request(app, "GET", "/api/memoir/2026")).json()["savedTitle"] is None
+    assert asyncio.run(request(app, "DELETE", "/api/memoir/2026/title", json={})).status_code == 204
 
 
 def test_memoir_title_is_not_returned_for_another_user(app):
@@ -137,11 +144,16 @@ def test_memoir_title_is_not_returned_for_another_user(app):
         session.add(other)
         session.flush()
         session.add(MemoirTitle(user_id=other.id, year=2026, title="Private title"))
+        other_id = other.id
         session.commit()
 
     loaded = asyncio.run(request(app, "GET", "/api/memoir/2026"))
     assert loaded.status_code == 200
     assert loaded.json()["savedTitle"] is None
+    deleted = asyncio.run(request(app, "DELETE", "/api/memoir/2026/title", json={}))
+    assert deleted.status_code == 204
+    with Session(app.state.engine) as session:
+        assert session.query(MemoirTitle).filter_by(user_id=other_id, year=2026).one().title == "Private title"
 
 
 def test_memoir_only_exposes_verified_images():

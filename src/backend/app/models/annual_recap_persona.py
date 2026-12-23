@@ -17,5 +17,5 @@ class AnnualRecapPersona(CreatedAt, UpdatedAt, Base):
     year: Mapped[int] = mapped_column(Integer, nullable=False)
     distribution_signature: Mapped[str] = mapped_column(String(160), nullable=False)
     title: Mapped[str] = mapped_column(String(80), nullable=False)
-    description: Mapped[str] = mapped_column(String(320), nullable=False)
+    description: Mapped[str] = mapped_column(String(480), nullable=False)
     source: Mapped[str] = mapped_column(String(16), nullable=False)

@@ -13,6 +13,7 @@ from app.limits import consume_ai_budget
 from app.models import AnnualRecapPersona, JournalEntry, User
 from app.schemas.recap import AnnualRecapPersonaRequest, AnnualRecapResponse, GeneratedWriterPersona, StreakEvent
 from app.services.recap_annual import build_annual_recap, category_distribution, compute_streak_event
+from app.services.recap_persona import writer_persona_cache_signature
 
 router = APIRouter(prefix="/api/recap", tags=["recap"])
 
@@ -78,11 +79,12 @@ def annual_persona(payload: AnnualRecapPersonaRequest, request: Request, session
         raise HTTPException(409, "AI consent is required to personalize your writer portrait.")
     entries = list(session.scalars(select(JournalEntry).where(JournalEntry.user_id == user.id, JournalEntry.journal_date >= date(payload.year, 1, 1), JournalEntry.journal_date <= date(payload.year, 12, 31))))
     categories, percentages, signature, dominant, title, description = category_distribution(entries)
+    cache_signature = writer_persona_cache_signature(signature)
     fallback = dict(title=title, description=description, dominantCategory=dominant, source="fallback", cached=False)
     if not entries:
         return fallback
     existing = session.scalar(select(AnnualRecapPersona).where(AnnualRecapPersona.user_id == user.id, AnnualRecapPersona.year == payload.year))
-    if existing and existing.source == "groq" and existing.distribution_signature == signature and not payload.force_refresh:
+    if existing and existing.source == "groq" and existing.distribution_signature == cache_signature and not payload.force_refresh:
         return dict(title=existing.title, description=existing.description, dominantCategory=dominant, source="groq", cached=True)
     generator = getattr(request.app.state, "recap_persona_generator", None)
     if generator is None:
@@ -101,7 +103,7 @@ def annual_persona(payload: AnnualRecapPersonaRequest, request: Request, session
         except Exception:
             return fallback
         revalidate_session_owner(request, session, owner_id)
-        stmt = insert(AnnualRecapPersona).values(user_id=owner_id, year=payload.year, distribution_signature=signature, title=result.title, description=result.description, source="groq").on_conflict_do_update(index_elements=[AnnualRecapPersona.user_id, AnnualRecapPersona.year], set_={"distribution_signature": signature, "title": result.title, "description": result.description, "source": "groq", "updated_at": func.now()})
+        stmt = insert(AnnualRecapPersona).values(user_id=owner_id, year=payload.year, distribution_signature=cache_signature, title=result.title, description=result.description, source="groq").on_conflict_do_update(index_elements=[AnnualRecapPersona.user_id, AnnualRecapPersona.year], set_={"distribution_signature": cache_signature, "title": result.title, "description": result.description, "source": "groq", "updated_at": func.now()})
         session.execute(stmt)
         session.commit()
         return dict(title=result.title, description=result.description, dominantCategory=dominant, source="groq", cached=False)

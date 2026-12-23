@@ -15,10 +15,62 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.auth import password_hasher
+from app import render_start
 from app.config import frontend_origin
 from app.deployment import _client_tls
 from app.main import create_app
 from app.models import JournalEntry, JournalImage, JournalImageBlob, User
+
+
+def test_render_start_migrates_before_uvicorn_and_unsets_migration_url(monkeypatch):
+    migration_url = "postgresql://migration-owner@example.test/aurajournal"
+    calls = []
+
+    def run_migration(command, *, check):
+        calls.append(("migration", command, os.environ.get("MIGRATION_DATABASE_URL"), check))
+
+    def start_server(program, arguments):
+        calls.append(("server", program, arguments, os.environ.get("MIGRATION_DATABASE_URL")))
+
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", migration_url)
+    monkeypatch.setenv("PORT", "12345")
+    monkeypatch.setattr(render_start.subprocess, "run", run_migration)
+    monkeypatch.setattr(render_start.os, "execvp", start_server)
+
+    render_start.main()
+
+    assert calls[0] == (
+        "migration",
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        migration_url,
+        True,
+    )
+    assert calls[1][0:2] == ("server", "uvicorn")
+    assert calls[1][2][calls[1][2].index("--port") + 1] == "12345"
+    assert calls[1][3] is None
+
+
+def test_render_start_refuses_missing_migration_url(monkeypatch):
+    monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)
+
+    with pytest.raises(SystemExit, match="MIGRATION_DATABASE_URL is required"):
+        render_start.main()
+
+
+def test_render_start_does_not_start_server_if_migration_fails(monkeypatch):
+    server_started = []
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", "postgresql://migration-owner@example.test/aurajournal")
+
+    def fail_migration(command, *, check):
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(render_start.subprocess, "run", fail_migration)
+    monkeypatch.setattr(render_start.os, "execvp", lambda *args: server_started.append(args))
+
+    with pytest.raises(subprocess.CalledProcessError):
+        render_start.main()
+
+    assert server_started == []
 
 
 def test_frontend_origin_uses_render_external_url_fallback(monkeypatch):

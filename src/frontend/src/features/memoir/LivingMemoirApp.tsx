@@ -7,6 +7,8 @@ import { MapZoomCanvas } from "./MapZoomCanvas";
 import { PeekingLumi } from "./PeekingLumi";
 import { MemoirEntryArt } from "./MemoirEntryArt";
 import { StoryModal } from "./StoryModal";
+import { LumiRecapSvg } from "./LumiRecapSvg";
+import { playPageTurn } from "../../lib/pageTurnSound.js";
 import type { ChapterArc, ChapterTitlesResponse, MemoirChapter, RecapData, SideStory } from "./types";
 import "./livingMemoir.css";
 
@@ -24,6 +26,7 @@ export interface LivingMemoirAppProps {
   onPersistTitle?: (title: string) => void | Promise<void>;
   onGenerateChapterTitles?: (signal: AbortSignal) => Promise<ChapterTitlesResponse>;
   onBackToRecap?: () => void;
+  onClose?: () => void;
 }
 
 const LOCKED_CHAPTER_TOAST = "Finish the active chapter first — Lumi is still walking this trail";
@@ -57,6 +60,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   onPersistTitle,
   onGenerateChapterTitles,
   onBackToRecap,
+  onClose,
 }) => {
   const [chapterTitleOverrides, setChapterTitleOverrides] = useState<Record<string, string>>({});
   const measuredChapters = React.useMemo(() => sourceChapters.map(measureTrail), [sourceChapters]);
@@ -121,6 +125,11 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   const [bookTitle, setBookTitle] = useState(
     initialTitle || recapData.recommendedTitles[0] || "A Year of New Pages"
   );
+  const [showCover, setShowCover] = useState(false);
+  const [renamingCover, setRenamingCover] = useState(false);
+  const [coverTitleDraft, setCoverTitleDraft] = useState(bookTitle);
+  const [coverRenameError, setCoverRenameError] = useState("");
+  const [savingCoverTitle, setSavingCoverTitle] = useState(false);
   const [bookBound, setBookBound] = useState(initial.bookBound);
 
   const [activeChapterIdx, setActiveChapterIdx] = useState(initial.activeChapterIdx);
@@ -128,6 +137,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   const [unlockedChapterIdx, setUnlockedChapterIdx] = useState(initial.unlockedChapterIdx);
   const [revealedCountByChapter, setRevealedCountByChapter] = useState(initial.revealedCountByChapter);
   const [walkProgress, setWalkProgress] = useState(initial.walkProgress);
+  const [walkSpeed, setWalkSpeed] = useState(1);
   const [storyCompleted, setStoryCompleted] = useState(initial.storyCompleted);
   const [showExportPrompt, setShowExportPrompt] = useState(false);
   const [userPaused, setUserPaused] = useState(initial.storyCompleted);
@@ -221,6 +231,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
 
   const triggerPageFlip = useCallback(
     (dir: "next" | "prev") => {
+      playPageTurn();
       if (isReduced) {
         setFlipDir(null);
         return;
@@ -248,7 +259,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   );
 
   const isOnPreviousPage =
-    bookBound && !storyCompleted &&
+    bookBound && !showCover && !storyCompleted &&
     chapters.length > 0 &&
     (stage === "toc" || (stage === "chapter" && viewingChapterIdx !== activeChapterIdx));
 
@@ -344,7 +355,44 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   const activeChapter = chapters[activeChapterIdx];
   const isViewingActiveChapter = stage === "chapter" && viewingChapterIdx === activeChapterIdx;
   const isStoryPlaying =
-    isViewingActiveChapter && !storyCompleted && !userPaused && !isZoomed && !selectedStory && !isReduced;
+    isViewingActiveChapter && !showCover && !storyCompleted && !userPaused && !isZoomed && !selectedStory && !isReduced;
+
+  const saveCoverTitle = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextTitle = coverTitleDraft.trim().replace(/\s+/g, " ").slice(0, 46);
+    if (!nextTitle) {
+      setCoverRenameError("Enter a title for your storybook.");
+      return;
+    }
+    setSavingCoverTitle(true);
+    setCoverRenameError("");
+    try {
+      await onPersistTitle?.(nextTitle);
+      setBookTitle(nextTitle);
+      setRenamingCover(false);
+    } catch (error) {
+      setCoverRenameError(error instanceof Error ? error.message : "Could not save your storybook title.");
+    } finally {
+      setSavingCoverTitle(false);
+    }
+  };
+
+  const closeCover = () => {
+    setRenamingCover(false);
+    setShowCover(false);
+    if (!storyCompleted) setUserPaused(false);
+  };
+
+  const jumpToCurrentPosition = () => {
+    setShowCover(false);
+    setRenamingCover(false);
+    setPeekVisible(false);
+    if (!storyCompleted) setUserPaused(false);
+    if (chapters.length) {
+      const alreadyThere = stage === "chapter" && viewingChapterIdx === activeChapterIdx;
+      navigateTo("chapter", activeChapterIdx, alreadyThere ? undefined : "next");
+    }
+  };
 
   useEffect(() => {
     if (!isStoryPlaying || !activeChapter?.arcs.length) return;
@@ -368,9 +416,97 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
     : userPaused
     ? "Paused"
     : "Walking forward…";
+  const walkSpeedLabel = (Number.isInteger(walkSpeed) ? String(walkSpeed) : walkSpeed.toFixed(1)) + "×";
+  const readerTopbar = onClose && (
+    <div className="lm-reader-topbar">
+      <button type="button" className="lm-btn-ghost" onClick={onClose}>
+        ← Back to Journey
+      </button>
+      {bookBound && (
+        <button
+          type="button"
+          className="lm-btn-primary"
+          onClick={jumpToCurrentPosition}
+          disabled={chapters.length === 0}
+        >
+          Jump to Lumi
+        </button>
+      )}
+    </div>
+  );
+
+  if (showCover && bookBound) {
+    return (
+      <div className={`lm-app-shell${isReduced ? " is-reduced-motion" : ""}`}>
+        {readerTopbar}
+        <main className="lm-storybook-cover-layout">
+          <button
+            type="button"
+            className="lm-storybook-cover"
+            onClick={closeCover}
+            aria-label={`Open ${bookTitle}`}
+          >
+            <span className="lm-storybook-cover-kicker">AuraJournal · {recapData.year}</span>
+            <span className="lm-storybook-cover-ornament" aria-hidden="true">✦</span>
+            <LumiRecapSvg
+              variant="lantern"
+              size={136}
+              reducedMotion={isReduced}
+              ariaLabel="Lumi holding a lantern"
+            />
+            <span className="lm-storybook-cover-title">{bookTitle}</span>
+            <span className="lm-storybook-cover-subtitle">Your year, held in pages</span>
+            <span className="lm-storybook-cover-open">Open Storybook <span aria-hidden="true">→</span></span>
+          </button>
+
+          {renamingCover ? (
+            <form className="lm-cover-rename" onSubmit={saveCoverTitle}>
+              <label htmlFor="lm-cover-title">Rename your storybook</label>
+              <input
+                id="lm-cover-title"
+                value={coverTitleDraft}
+                maxLength={46}
+                onChange={(event) => setCoverTitleDraft(event.currentTarget.value)}
+                autoFocus
+              />
+              {coverRenameError && <p role="alert">{coverRenameError}</p>}
+              <div className="lm-cover-actions">
+                <button
+                  type="button"
+                  className="lm-btn-ghost"
+                  onClick={() => {
+                    setRenamingCover(false);
+                    setCoverRenameError("");
+                  }}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="lm-btn-primary" disabled={savingCoverTitle}>
+                  {savingCoverTitle ? "Saving…" : "Save title"}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              type="button"
+              className="lm-btn-ghost lm-storybook-cover-rename-button"
+              onClick={() => {
+                setCoverTitleDraft(bookTitle);
+                setCoverRenameError("");
+                setRenamingCover(true);
+              }}
+            >
+              Rename
+            </button>
+          )}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className={`lm-app-shell${isReduced ? " is-reduced-motion" : ""}`}>
+      {readerTopbar}
       {showExportPrompt && <ExportDialog bookTitle={bookTitle} recapData={recapData}
         chapters={chapters} onClose={() => setShowExportPrompt(false)} />}
       {stage === "creation" && (
@@ -409,6 +545,20 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                   <span className="lm-story-state-badge">{storyStatusLabel}</span>
                 </div>
                 <div className="lm-story-bar-actions">
+                  <label className="lm-story-speed-control">
+                    <span>Lumi speed</span>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="3"
+                      step="0.1"
+                      value={walkSpeed}
+                      aria-label="Lumi walking speed"
+                      aria-valuetext={walkSpeedLabel}
+                      onChange={(event) => setWalkSpeed(Number(event.currentTarget.value))}
+                    />
+                    <output>{walkSpeedLabel}</output>
+                  </label>
                   {storyCompleted ? exportButton : <>
                   <button
                     type="button"
@@ -594,6 +744,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                       initialWalkProgress={isViewingActiveChapter ? walkProgress : undefined}
                       storyCompleted={storyCompleted}
                       isActiveChapter={isViewingActiveChapter}
+                      walkSpeed={walkSpeed}
                       isStoryPlaying={isStoryPlaying}
                       reducedMotion={isReduced}
                       onWalkProgress={handleWalkProgress}
@@ -613,14 +764,21 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                 <button
                   type="button"
                   className="lm-bm-tab"
-                  onClick={() => onBackToRecap?.()}
+                  onClick={() => {
+                    setPeekVisible(false);
+                    setIsZoomed(false);
+                    setUserPaused(true);
+                    setRenamingCover(false);
+                    setShowCover(true);
+                  }}
                 >
-                  <span>{offline ? "Cover" : "Recap"}</span>
+                  <span>Cover</span>
                 </button>
                 <button
                   type="button"
-                  className={`lm-bm-tab ${stage === "toc" ? "is-active" : ""}`}
+                  className={`lm-bm-tab ${!showCover && stage === "toc" ? "is-active" : ""}`}
                   onClick={() => {
+                    setShowCover(false);
                     if (stage !== "toc") navigateTo("toc", viewingChapterIdx, "prev");
                   }}
                 >
@@ -628,7 +786,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                 </button>
                 {chapters.map((ch, idx) => {
                   const locked = idx > unlockedChapterIdx;
-                  const active = stage === "chapter" && viewingChapterIdx === idx;
+                      const active = stage === "chapter" && viewingChapterIdx === idx;
                   const isLumiHere = !storyCompleted && idx === activeChapterIdx;
                   const tabKey = `bm-${ch.id}`;
                   return (
@@ -644,6 +802,8 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                           triggerLockedFeedback(tabKey);
                           return;
                         }
+                        setShowCover(false);
+                        setUserPaused(false);
                         if (stage === "chapter" && viewingChapterIdx === idx) return;
                         const dir = stage === "toc" || idx > viewingChapterIdx ? "next" : "prev";
                         navigateTo("chapter", idx, dir);

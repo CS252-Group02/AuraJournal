@@ -1,5 +1,7 @@
 import asyncio
+import json
 from datetime import date, datetime, timezone
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
@@ -10,6 +12,11 @@ from sqlalchemy import select, text
 from app.models import AnnualRecapPersona, JournalEntry, JournalImage, User
 from app.schemas.recap import AnnualRecapPersonaRequest, GeneratedWriterPersona
 from app.services.recap_annual import category_distribution
+from app.services.recap_persona import (
+    RecapPersonaGenerator,
+    WRITER_PERSONA_PROMPT_VERSION,
+    writer_persona_cache_signature,
+)
 from test_api import app, request  # noqa: F401 - shared authenticated fixture
 
 
@@ -31,6 +38,34 @@ def test_persona_request_and_generated_text_are_strict():
         AnnualRecapPersonaRequest(year=2026, ai_consent=True, extra_field=True)
     with pytest.raises(Exception):
         GeneratedWriterPersona(title="**writer**", description="A patient writer with a steady rhythm.")
+    with pytest.raises(Exception):
+        GeneratedWriterPersona(title="The Patient Writer", description="Too short.")
+
+
+def test_persona_prompt_uses_only_aggregate_input_and_allows_longer_output():
+    captured = {}
+    description = "Your pages return to ideas with patient curiosity. Study appears as a steady thread through the year, alongside other parts of life that find their place on the page. The rhythm leaves room for questions, discoveries, and quiet progress."
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            captured.update(kwargs)
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({
+                "title": "The Patient Inquirer", "description": description,
+            })))])
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions()))
+    result = RecapPersonaGenerator(client=client).generate(2026, {"study": 100})
+
+    assert result.description == description
+    assert len(result.description) > 120
+    assert json.loads(captured["messages"][-1]["content"]) == {
+        "year": 2026, "category_percentages": {"study": 100},
+    }
+    assert "40–55 words" in captured["messages"][0]["content"]
+    assert "kind of person and writer" in captured["messages"][0]["content"]
+    assert "their journaling patterns suggest" in captured["messages"][0]["content"]
+    assert "Do not invent events" in captured["messages"][0]["content"]
+    assert writer_persona_cache_signature("categories") == f"categories:writer-v{WRITER_PERSONA_PROMPT_VERSION}"
 
 
 def test_persona_consent_and_cache_avoid_groq(app):
@@ -41,8 +76,11 @@ def test_persona_consent_and_cache_avoid_groq(app):
         session.add(JournalEntry(user_id=app.user_id, content="private text", category="study", journal_date=date(2026, 2, 1)))
         session.commit()
         _, _, signature, _, _, _ = category_distribution(list(session.query(JournalEntry).filter_by(user_id=app.user_id)))
-        session.add(AnnualRecapPersona(user_id=app.user_id, year=2026, distribution_signature=signature,
-                                      title="The Study Writer", description="Your pages follow a patient study rhythm.", source="groq"))
+        session.add(AnnualRecapPersona(user_id=app.user_id, year=2026,
+                                      distribution_signature=writer_persona_cache_signature(signature),
+                                      title="The Study Writer",
+                                      description="Your pages return to ideas with patient curiosity. Across the year, study appears as a steady thread, with room for every other part of life to find its place on the page.",
+                                      source="groq"))
         session.commit()
 
     class NoCall:
@@ -335,13 +373,16 @@ def test_persona_post_sends_only_aggregates_and_caches(app):
         calls = []
         def generate(self, year, category_percentages):
             self.calls.append((year, category_percentages))
-            return {"title": "The Study Writer", "description": "Your pages follow a patient study rhythm."}
+            return {"title": "The Study Writer", "description": "Your pages return to ideas with patience and curiosity. Study appears as a steady thread through the year, alongside other parts of life that find their place on the page. The rhythm leaves room for questions, discoveries, and quiet progress."}
 
     generator = FakeGroq()
     app.state.recap_persona_generator = generator
     post = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": True}))
     assert post.status_code == 200 and post.json()["source"] == "groq"
     assert generator.calls == [(2026, {"personal": 0, "study": 100, "work": 0, "habits": 0, "other": 0, "uncategorized": 0})]
+    cached_post = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": True}))
+    assert cached_post.json()["cached"] is True
+    assert len(generator.calls) == 1
     get = asyncio.run(request(app, "GET", "/api/recap/annual?year=2026"))
     assert get.json()["writerPersona"]["source"] == "groq"
     assert get.json()["writerPersona"]["cached"] is True
@@ -411,7 +452,45 @@ def test_persona_category_change_invalidates_cached_signature(app):
     class FakeGroq:
         def generate(self, year, category_percentages):
             assert category_percentages["work"] == 100
-            return {"title": "The Work Writer", "description": "Your pages follow a steady work rhythm."}
+            return {"title": "The Work Writer", "description": "Your pages return to projects with a steady hand. The year’s writing rhythm suggests room for deliberate progress and small discoveries, while the page remains open to whatever else deserves attention. Each entry adds another quiet mark to that evolving pattern."}
     app.state.recap_persona_generator = FakeGroq()
     post = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": True}))
     assert post.json()["source"] == "groq"
+
+
+def test_persona_prompt_revision_refreshes_legacy_cache_once(app):
+    with Session(app.state.engine) as session:
+        entry = JournalEntry(user_id=app.user_id, content="private entry", category="study", journal_date=date(2026, 6, 1))
+        session.add(entry)
+        session.flush()
+        _, _, signature, _, _, _ = category_distribution([entry])
+        session.add(AnnualRecapPersona(
+            user_id=app.user_id,
+            year=2026,
+            distribution_signature=f"{signature}:writer-v{WRITER_PERSONA_PROMPT_VERSION - 1}",
+            title="Old Study Writer",
+            description="An older portrait from the short prompt.",
+            source="groq",
+        ))
+        session.commit()
+
+    class FakeGroq:
+        calls = 0
+
+        def generate(self, year, category_percentages):
+            self.calls += 1
+            return {
+                "title": "The Patient Inquirer",
+                "description": "Your pages return to ideas with patient curiosity. Study appears as a steady thread through the year, alongside other parts of life that find their place on the page. The rhythm leaves room for questions, discoveries, and quiet progress.",
+            }
+
+    generator = FakeGroq()
+    app.state.recap_persona_generator = generator
+    get = asyncio.run(request(app, "GET", "/api/recap/annual?year=2026"))
+    assert get.json()["writerPersona"]["source"] == "fallback"
+
+    first = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": True}))
+    second = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": True}))
+    assert first.json()["source"] == "groq" and first.json()["cached"] is False
+    assert second.json()["source"] == "groq" and second.json()["cached"] is True
+    assert generator.calls == 1

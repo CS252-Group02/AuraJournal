@@ -69,7 +69,7 @@ class AnnualRecapPersonaRequest(BaseModel):
 class GeneratedWriterPersona(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=2, max_length=60)
-    description: str = Field(min_length=10, max_length=280)
+    description: str = Field(min_length=120, max_length=480)
 
     @field_validator("title", "description")
     @classmethod

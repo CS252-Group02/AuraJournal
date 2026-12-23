@@ -5,6 +5,8 @@ import { MemoirEntryArt } from "./MemoirEntryArt";
 import { MAP_HEIGHT, MAP_WIDTH, useMapCamera } from "./useMapCamera";
 import type { ChapterArc, MemoirChapter, SideStory } from "./types";
 
+const BASE_WALK_RATE = 0.063;
+
 function spiderfyOffset(index: number, count: number): { dx: number; dy: number } {
   const columns = Math.min(7, count);
   const columnGap = count > 14 ? 62 : 70;
@@ -34,6 +36,7 @@ export interface MapZoomCanvasProps {
   initialWalkProgress?: number;
   storyCompleted?: boolean;
   isActiveChapter: boolean;
+  walkSpeed?: number;
   reducedMotion?: boolean;
   isStoryPlaying?: boolean;
   onWalkProgress?: (segmentProgress: number) => void;
@@ -56,6 +59,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
   initialWalkProgress,
   storyCompleted = false,
   reducedMotion = false,
+  walkSpeed = 1,
   isStoryPlaying = false,
   onWalkProgress,
   onSelectStory,
@@ -200,7 +204,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
 
       if (walkProgressRef.current < lastArcT) {
         const previous = walkProgressRef.current;
-        walkProgressRef.current = Math.min(lastArcT, walkProgressRef.current + dt * 0.042);
+        walkProgressRef.current = Math.min(lastArcT, walkProgressRef.current + dt * BASE_WALK_RATE * walkSpeed);
         positionLumiAtProgress(walkProgressRef.current, liveArc);
 
         const progress = walkProgressRef.current;
@@ -223,7 +227,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
       cancelled = true;
       cancelAnimationFrame(rafId);
     };
-  }, [chapter.arcs, isWalkingNow, liveArc, onWalkProgress, positionLumiAtProgress]);
+  }, [chapter.arcs, isWalkingNow, liveArc, onWalkProgress, positionLumiAtProgress, walkSpeed]);
 
   useEffect(() => {
     const viewport = viewportRef.current;

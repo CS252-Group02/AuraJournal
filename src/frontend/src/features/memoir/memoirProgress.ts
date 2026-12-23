@@ -5,6 +5,7 @@ export interface MemoirProgressSnapshot {
   version: 1;
   mode: MemoirProgressMode;
   recapSpread: number;
+  recapElapsedMs: number;
   stage: MemoirProgressStage;
   bookBound: boolean;
   activeChapterIdx: number;
@@ -17,7 +18,7 @@ export interface MemoirProgressSnapshot {
 }
 
 const defaults: MemoirProgressSnapshot = {
-  version: 1, mode: "recap", recapSpread: 0, stage: "creation", bookBound: false,
+  version: 1, mode: "recap", recapSpread: 0, recapElapsedMs: 0, stage: "creation", bookBound: false,
   activeChapterIdx: 0, viewingChapterIdx: 0, unlockedChapterIdx: 0,
   revealedCountByChapter: [], walkProgress: 0, storyCompleted: false, updatedAt: 0,
 };
@@ -38,7 +39,11 @@ export function loadMemoirProgress(userId: UserId, year: number): MemoirProgress
         !Array.isArray(s.revealedCountByChapter) || !s.revealedCountByChapter.every(Number.isInteger) ||
         ![s.activeChapterIdx, s.viewingChapterIdx, s.unlockedChapterIdx, s.recapSpread].every(Number.isInteger) ||
         !Number.isFinite(s.updatedAt) || !Number.isFinite(s.walkProgress)) return null;
-    return { ...s, recapSpread: Math.max(0, Math.min(4, s.recapSpread)) };
+    return {
+      ...s,
+      recapSpread: Math.max(0, Math.min(4, s.recapSpread)),
+      recapElapsedMs: Number.isFinite(s.recapElapsedMs) ? Math.max(0, Math.min(10000, s.recapElapsedMs)) : 0,
+    };
   } catch { return null; }
 }
 
@@ -54,6 +59,14 @@ export function saveMemoirProgress(userId: UserId, year: number,
 
 export function resetMemoirProgress(userId: UserId, year: number, mode: MemoirProgressMode) {
   saveMemoirProgress(userId, year, { ...defaults, mode, recapSpread: mode === "recap" ? 1 : 4 });
+}
+
+export function restartMemoirJourney(userId: UserId, year: number) {
+  saveMemoirProgress(userId, year, {
+    mode: "recap", recapSpread: 0, recapElapsedMs: 0, stage: "creation", bookBound: false, activeChapterIdx: 0,
+    viewingChapterIdx: 0, unlockedChapterIdx: 0, revealedCountByChapter: [],
+    walkProgress: 0, storyCompleted: false,
+  });
 }
 
 export function clampMemoirProgress(snapshot: MemoirProgressSnapshot | null, counts: number[]) {
