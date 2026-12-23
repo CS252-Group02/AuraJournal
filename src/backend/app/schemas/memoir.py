@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 DensityTier = Literal["quiet", "normal", "packed"]
@@ -116,6 +116,7 @@ class MemoirResponse(BaseModel):
     recap: RecapData
     chapters: list[MemoirChapter]
     savedTitle: str | None = None
+    chapterTitlesSource: Literal["groq", "fallback"] = "fallback"
 
 
 class SaveMemoirTitleRequest(BaseModel):
@@ -129,3 +130,15 @@ class SaveMemoirTitleRequest(BaseModel):
 
 class SaveMemoirTitleResponse(BaseModel):
     title: str
+
+
+class GenerateChapterTitlesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    force_refresh: bool = False
+
+
+class GenerateChapterTitlesResponse(BaseModel):
+    titles: dict[str, str]
+    source: Literal["groq", "fallback"]
+    cached: bool
