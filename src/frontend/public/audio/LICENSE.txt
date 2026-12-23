@@ -1,0 +1,31 @@
+AuraJournal Mood Background Music Licenses
+=========================================
+
+All five instrumental tracks are composed by Kevin MacLeod (incompetech.com)
+and licensed under Creative Commons: By Attribution 4.0 License.
+http://creativecommons.org/licenses/by/4.0/
+
+1. mood-1.mp3 — "Heartbreaking" by Kevin MacLeod (incompetech.com)
+   Mood Level 1 (Very sad / Deeply heavy)
+   Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Heartbreaking.mp3
+   Licensed under Creative Commons: By Attribution 4.0 License
+
+2. mood-2.mp3 — "Blue Paint" by Kevin MacLeod (incompetech.com)
+   Mood Level 2 (Slightly sad / Melancholic)
+   Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Blue%20Paint.mp3
+   Licensed under Creative Commons: By Attribution 4.0 License
+
+3. mood-3.mp3 — "Morning" by Kevin MacLeod (incompetech.com)
+   Mood Level 3 (Calm / Neutral)
+   Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Morning.mp3
+   Licensed under Creative Commons: By Attribution 4.0 License
+
+4. mood-4.mp3 — "Easy Lemon" by Kevin MacLeod (incompetech.com)
+   Mood Level 4 (Warm / Positive)
+   Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Easy%20Lemon.mp3
+   Licensed under Creative Commons: By Attribution 4.0 License
+
+5. mood-5.mp3 — "Carefree" by Kevin MacLeod (incompetech.com)
+   Mood Level 5 (Very happy / Joyful)
+   Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3
+   Licensed under Creative Commons: By Attribution 4.0 License

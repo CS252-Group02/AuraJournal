@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="lumi-mood-3-title lumi-mood-3-desc">
+  <title id="lumi-mood-3-title">Lumi — Calm &amp; Balanced</title>
+  <desc id="lumi-mood-3-desc">Lumi resting calmly with gentle blinking eyes, a soft tiny smile, and a steady warm lantern.</desc>
+  <defs>
+    <radialGradient id="lumi-m3-mochi" cx="44%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="68%" stop-color="#f9f1e2" />
+      <stop offset="100%" stop-color="#ead9be" />
+    </radialGradient>
+    <radialGradient id="lumi-m3-cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f1a68d" stop-opacity="0.68" />
+      <stop offset="65%" stop-color="#f1a68d" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#f1a68d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-m3-cap-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#769d81" />
+      <stop offset="100%" stop-color="#4c7258" />
+    </linearGradient>
+    <linearGradient id="lumi-m3-cap-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8bb194" />
+      <stop offset="100%" stop-color="#5d8569" />
+    </linearGradient>
+    <linearGradient id="lumi-m3-cap-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9cc0a4" />
+      <stop offset="100%" stop-color="#70977b" />
+    </linearGradient>
+    <radialGradient id="lumi-m3-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe285" stop-opacity="0.88" />
+      <stop offset="50%" stop-color="#ffaa33" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#ffaa33" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-m3-lantern" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff1b8" />
+      <stop offset="55%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#f5a536" />
+    </linearGradient>
+  </defs>
+  <style>
+    .lumi-m3-stroke { stroke: #765c47; stroke-linecap: round; stroke-linejoin: round; }
+    .lumi-m3-cap-stroke { stroke: #3f5d49; stroke-linecap: round; stroke-linejoin: round; }
+    @keyframes lumi-m3-breathe {
+      0%, 100% { transform: scale(1, 1) translateY(0); }
+      50% { transform: scale(1.028, 0.978) translateY(2px); }
+    }
+    @keyframes lumi-m3-blink {
+      0%, 92%, 100% { transform: scaleY(1); }
+      96% { transform: scaleY(0.1); }
+    }
+    @keyframes lumi-m3-flame {
+      0%, 100% { transform: scale(1, 1); }
+      50% { transform: scale(1.1, 0.92); }
+    }
+    .lumi-m3-rig { transform-origin: 144px 198px; animation: lumi-m3-breathe 3.8s ease-in-out infinite; }
+    .lumi-m3-eyes { transform-origin: 144px 124px; animation: lumi-m3-blink 4.8s infinite; }
+    .lumi-m3-flame { transform-origin: 53px 163px; animation: lumi-m3-flame 1.05s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .lumi-m3-anim, .lumi-m3-anim * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+  <g class="lumi-m3-anim">
+    <ellipse cx="144" cy="204" rx="52" ry="9.5" fill="#8b7762" opacity="0.16" />
+    <ellipse cx="53" cy="205" rx="22" ry="5.5" fill="#8b7762" opacity="0.12" />
+    <g>
+      <path d="M114 166 L66 118 C62 114 55 114 51 118" fill="none" stroke="#865f40" stroke-width="4.8" stroke-linecap="round" />
+      <path d="M74 126 L77 114" fill="none" stroke="#865f40" stroke-width="3.6" stroke-linecap="round" />
+      <g style="transform-origin:53px 118px">
+        <circle cx="53" cy="152" r="42" fill="url(#lumi-m3-halo)" opacity="0.82" />
+        <path d="M47 132 C46 120 60 120 59 132" fill="none" stroke="#6c513c" stroke-width="2.2" />
+        <rect x="42" y="131" width="22" height="5.5" rx="2.5" fill="#8b6343" stroke="#5f432d" stroke-width="2.2" />
+        <path d="M40 136.5 L66 136.5 L70.5 152 L65 169 L41 169 L35.5 152 Z"
+              fill="url(#lumi-m3-lantern)" stroke="#6b4e38" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="M47 136.5 L44 152 L47 169 M59 136.5 L62 152 L59 169"
+              fill="none" stroke="#8b6343" stroke-width="1.4" opacity="0.55" />
+        <rect x="42.5" y="169" width="21" height="5" rx="2.2" fill="#8b6343" stroke="#5f432d" stroke-width="2.2" />
+        <g class="lumi-m3-flame">
+          <path d="M53 144 C53 144 60.5 152.5 60 159.5 C59.6 164 56.8 166.5 53 166.5 C49.2 166.5 46.4 164 46 159.5 C45.5 152.5 53 144 53 144 Z" fill="#ff871f" />
+          <path d="M53 151.5 C53 151.5 57 156.5 56.8 160.8 C56.6 163.5 54.8 165 53 165 C51.2 165 49.4 163.5 49.2 160.8 C49 156.5 53 151.5 53 151.5 Z" fill="#fff4b8" />
+        </g>
+      </g>
+    </g>
+    <g class="lumi-m3-rig">
+      <g>
+        <ellipse cx="116" cy="193" rx="15" ry="11" transform="rotate(-16 116 193)"
+                 fill="url(#lumi-m3-mochi)" class="lumi-m3-stroke" stroke-width="3.1" />
+        <ellipse cx="172" cy="193" rx="15" ry="11" transform="rotate(16 172 193)"
+                 fill="url(#lumi-m3-mochi)" class="lumi-m3-stroke" stroke-width="3.1" />
+      </g>
+      <path d="M104 114
+               C101 88 118 76 144 76
+               C170 76 187 88 184 114
+               C196 132 200 158 191 178
+               C183 194 164 198 144 198
+               C124 198 105 194 97 178
+               C88 158 92 132 104 114 Z"
+            fill="url(#lumi-m3-mochi)" class="lumi-m3-stroke" stroke-width="3.2" />
+      <path d="M106 170 C116 190 172 190 182 170"
+            fill="none" stroke="#e2ceb0" stroke-width="5" stroke-linecap="round" opacity="0.45" />
+      <ellipse cx="118" cy="126" rx="12" ry="7.5" fill="url(#lumi-m3-cheek)" />
+      <ellipse cx="170" cy="126" rx="12" ry="7.5" fill="url(#lumi-m3-cheek)" />
+
+      <g class="lumi-m3-eyes">
+        <circle cx="128" cy="124" r="4.3" fill="#4c3a2c" />
+        <circle cx="158" cy="124" r="4.3" fill="#4c3a2c" />
+        <circle cx="126.7" cy="122.6" r="1.3" fill="#fffdf8" />
+        <circle cx="156.7" cy="122.6" r="1.3" fill="#fffdf8" />
+      </g>
+      <path d="M139 132 Q143 134.5 147 132" fill="none" stroke="#534031" stroke-width="2.5" stroke-linecap="round" />
+      <path d="M104 148 C96 154 96 164 106 165 C114 166 118 158 114 150" fill="url(#lumi-m3-mochi)" class="lumi-m3-stroke" stroke-width="3" />
+      <path d="M182 148 C190 154 190 164 180 165 C172 166 168 158 172 150" fill="url(#lumi-m3-mochi)" class="lumi-m3-stroke" stroke-width="3" />
+
+      <g transform="rotate(1 144 82)">
+        <g transform="translate(144, 48) scale(-1, 1) translate(-144, -48)">
+          <path d="M143 50 C137 34 124 28 115 33 C119 45 131 51 143 50 Z"
+                fill="url(#lumi-m3-cap-light)" class="lumi-m3-cap-stroke" stroke-width="2.6" />
+          <path d="M121 36 Q132 42 142 49" fill="none" stroke="#3f5d49" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
+          <path d="M143 50 C145 41 148 35 152 33 C155 36 153 43 148 50 Z"
+                fill="url(#lumi-m3-cap-dark)" class="lumi-m3-cap-stroke" stroke-width="2.4" />
+        </g>
+        <path d="M84 94 Q144 106 204 94 L196 86 L92 86 Z"
+              fill="#446850" class="lumi-m3-cap-stroke" stroke-width="2.2" />
+        <path d="M144 50 C116 56 95 72 83 93 C97 95 109 92 119 86 Z"
+              fill="url(#lumi-m3-cap-dark)" class="lumi-m3-cap-stroke" stroke-width="2.7" />
+        <path d="M144 50 C172 56 193 72 205 93 C191 95 179 92 169 86 Z"
+              fill="url(#lumi-m3-cap-dark)" class="lumi-m3-cap-stroke" stroke-width="2.7" />
+        <path d="M144 50 C124 62 108 78 102 94 C116 95 128 91 137 86 Z"
+              fill="url(#lumi-m3-cap-mid)" class="lumi-m3-cap-stroke" stroke-width="2.6" />
+        <path d="M144 50 C164 62 180 78 186 94 C172 95 160 91 151 86 Z"
+              fill="url(#lumi-m3-cap-mid)" class="lumi-m3-cap-stroke" stroke-width="2.6" />
+        <path d="M144 50 C132 66 123 80 122 92 L144 100 L166 92 C165 80 156 66 144 50 Z"
+              fill="url(#lumi-m3-cap-light)" class="lumi-m3-cap-stroke" stroke-width="2.6" />
+        <path d="M144 52 L144 98 M144 68 L133 78 M144 68 L155 78 M144 80 L130 89 M144 80 L158 89 M128 66 L111 89 M160 66 L177 89"
+              fill="none" stroke="#3f5d49" stroke-width="1.35" opacity="0.48" stroke-linecap="round" />
+      </g>
+    </g>
+  </g>
+</svg>

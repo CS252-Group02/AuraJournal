@@ -15,6 +15,9 @@ import { activeDestination, navigationMode, shouldGuardLink } from './navigation
 import { usePageDirection } from '../../lib/motion.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { useNavigationScroll } from './useNavigationScroll.js';
+import { MusicProvider } from '../../features/music/MusicContext.jsx';
+import MusicWidget from '../../features/music/MusicWidget.jsx';
+import { LUMI_MOOD_DURATION_MS } from '../../features/music/musicCatalog.js';
 
 export default function AppShell() {
   const auth = useAuth();
@@ -25,16 +28,36 @@ export default function AppShell() {
   const [open, setOpen] = useState(false);
   const [preferences] = usePreferences();
   const [lumiSignal, setLumiSignalState] = useState({});
+  const [lumiMood, setLumiMood] = useState(null);
   const [streakModal, setStreakModal] = useState(null);
   const [scenicIndex, setScenicIndex] = useState(0);
   const dialog = useRef(null), opener = useRef(null), guard = useRef(null), restoreFocus = useRef(true);
   const handledStreakKeys = useRef(new Set());
+  const moodTimerRef = useRef(null);
   const currentPathRef = useRef(location.pathname);
   currentPathRef.current = location.pathname;
   const drawerMode = !spread;
   const setSignal = useCallback(next => {
     setLumiSignalState(prev => ({ ...prev, ...(next || {}) }));
   }, []);
+  const clearMood = useCallback(() => {
+    if (moodTimerRef.current) {
+      clearTimeout(moodTimerRef.current);
+      moodTimerRef.current = null;
+    }
+    setLumiMood(null);
+  }, []);
+  const triggerMood = useCallback((level, durationMs = LUMI_MOOD_DURATION_MS) => {
+    const numeric = Number(level);
+    if (!Number.isInteger(numeric) || numeric < 1 || numeric > 5) return;
+    if (moodTimerRef.current) clearTimeout(moodTimerRef.current);
+    setLumiMood({ level: numeric, expiresAt: Date.now() + durationMs });
+    moodTimerRef.current = setTimeout(() => {
+      moodTimerRef.current = null;
+      setLumiMood(null);
+    }, durationMs);
+  }, []);
+  useEffect(() => clearMood, [auth?.user?.id, clearMood]);
   const celebrateStreak = useCallback((event, options = {}) => {
     if (!event) return;
     if (options.key) {
@@ -50,7 +73,12 @@ export default function AppShell() {
       setStreakModal(null);
     }
   }, [streakModal, location.pathname]);
-  const lumiValue = useMemo(() => ({ setSignal, celebrateStreak }), [setSignal, celebrateStreak]);
+  const lumiValue = useMemo(() => ({
+    setSignal,
+    celebrateStreak,
+    triggerMood,
+    clearMood,
+  }), [setSignal, celebrateStreak, triggerMood, clearMood]);
   const registerNavigationGuard = useCallback(callback => {
     guard.current = callback;
     return () => { if (guard.current === callback) guard.current = null; };
@@ -121,10 +149,12 @@ export default function AppShell() {
     streakDays={lumiSignal.streakDays ?? 0}
     hasEntryToday={Boolean(lumiSignal.hasEntryToday)}
     hasRecapData={Boolean(lumiSignal.hasRecapData)}
+    moodLevel={lumiMood?.level ?? null}
     onStartEntry={() => navigate(preferences.startWith === 'writing' ? '/journal/new' : '/record')}
     onOpenRecap={() => navigate(`/recap/${year}`, { state: { fromJourney: true } })}
   />;
   return <LumiContext.Provider value={lumiValue}>
+    <MusicProvider userId={auth?.user?.id} isRecording={Boolean(lumiSignal.isRecording)}>
     <div className={`app-shell${mode.floatingRecord ? ' has-floating-record' : ''}`}
       onClickCapture={protectNavigation}>
       <a className="shell-skip" href="#app-content">Skip to content</a>
@@ -142,6 +172,7 @@ export default function AppShell() {
         onClick={event => { if (event.target === event.currentTarget) closeSidebar(); }}>
         <Sidebar onClose={() => closeSidebar()} onNavigate={() => closeSidebar(false)} />
       </dialog>}
+      <MusicWidget />
       <div className="shell-content" id="app-content" tabIndex={-1}>
         <Book path={location.pathname} turnKey={pageKey} active={activeDestination(location)} menu={menu} spread={spread}
           onNavigate={navigateBook} confirmNavigation={confirmNavigation} companion={companion}
@@ -158,5 +189,6 @@ export default function AppShell() {
         onClose={() => setStreakModal(null)}
       />
     </div>
+    </MusicProvider>
   </LumiContext.Provider>;
 }

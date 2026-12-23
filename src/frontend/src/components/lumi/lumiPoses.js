@@ -83,6 +83,41 @@ export const LUMI_POSES = {
     category: 'New',
     usage: "Evening reminder when today's streak lantern is still dim",
   },
+  'mood-1': {
+    id: 'mood-1',
+    fileName: 'lumi-mood-1.svg',
+    label: 'Deeply Sad (Crying)',
+    category: 'Mood',
+    usage: 'Temporary 5-minute empathetic pose for mood level 1 entries',
+  },
+  'mood-2': {
+    id: 'mood-2',
+    fileName: 'lumi-mood-2.svg',
+    label: 'Sad',
+    category: 'Mood',
+    usage: 'Temporary 5-minute gentle pose for mood level 2 entries',
+  },
+  'mood-3': {
+    id: 'mood-3',
+    fileName: 'lumi-mood-3.svg',
+    label: 'Calm',
+    category: 'Mood',
+    usage: 'Temporary 5-minute calm pose for mood level 3 entries',
+  },
+  'mood-4': {
+    id: 'mood-4',
+    fileName: 'lumi-mood-4.svg',
+    label: 'Happy',
+    category: 'Mood',
+    usage: 'Temporary 5-minute smiling pose for mood level 4 entries',
+  },
+  'mood-5': {
+    id: 'mood-5',
+    fileName: 'lumi-mood-5.svg',
+    label: 'Very Happy (Dancing)',
+    category: 'Mood',
+    usage: 'Temporary 5-minute dancing pose for mood level 5 entries',
+  },
 };
 
 export const DEFAULT_QUOTES = [
@@ -138,6 +173,7 @@ export function resolveLumiPose({
   cardOpen = false,
   hasEntryToday = false,
   streakDays = 0,
+  moodLevel = null,
   hour = new Date().getHours(),
 } = {}) {
   if (isRecording) return 'listening';
@@ -149,6 +185,9 @@ export function resolveLumiPose({
     return !hasEntryToday && hour >= 20 ? 'streak-nudge' : 'reminder';
   }
   if (cardOpen && mode === 'quote') return 'quote';
+  if (Number.isInteger(moodLevel) && moodLevel >= 1 && moodLevel <= 5) {
+    return `mood-${moodLevel}`;
+  }
   if (!hasEntryToday) {
     return streakDays > 0 && hour >= 20 ? 'streak-nudge' : 'sleepy';
   }
@@ -163,6 +202,14 @@ export const LUMI_REACTIONS = [
   { kind: 'leaf', symbol: '✿', label: 'Leaf Boop', note: 'Leaf sprout perks up!' },
 ];
 
+const MOOD_WHISPERS = {
+  1: 'I’m sitting right here with you ♥',
+  2: 'Sending a quiet, warm lantern your way',
+  3: 'Taking a calm breath beside you',
+  4: 'So glad today feels warm and bright ✦',
+  5: 'Dancing with you for this happy page ♪',
+};
+
 export function resolvePageWhisper({
   currentPath = '/',
   sleepPhase = 'awake',
@@ -171,12 +218,16 @@ export function resolvePageWhisper({
   isReflecting = false,
   hasEntryToday = false,
   streakDays = 0,
+  moodLevel = null,
 } = {}) {
   if (sleepPhase === 'sleeping') return 'Zzz… tap gently to wake Lumi';
   if (sleepPhase === 'drowsy') return 'Getting sleepy… tap for a cozy note';
   if (isRecording) return "I'm listening right beside you ♪";
   if (isWriting) return 'Cheering on every word ✦';
   if (isReflecting) return 'Gathering gentle patterns for you';
+  if (Number.isInteger(moodLevel) && moodLevel >= 1 && moodLevel <= 5) {
+    return MOOD_WHISPERS[moodLevel];
+  }
 
   const normalized = String(currentPath || '/').replace(/\/+$/, '') || '/';
   if (normalized === '/' || normalized === '/today') {

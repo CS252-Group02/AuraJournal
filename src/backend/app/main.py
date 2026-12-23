@@ -32,6 +32,7 @@ from app.services.memoir_chapter_titles import MemoirChapterTitleGenerator
 from app.services.reflection_chat import ReflectionChatAssistant
 from app.services import JournalSummarizer, JournalTitleGenerator
 from app.services.ai_metadata import JournalMetadataGenerator
+from app.services.ai_mood import JournalMoodAnalyzer
 from app.auth import require_browser_request
 from app.deployment import production, validate_settings, validate_database
 from app.request_limits import RequestSizeLimit
@@ -82,6 +83,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.state.journal_summarizer = JournalSummarizer()
     app.state.journal_title_generator = JournalTitleGenerator()
     app.state.journal_metadata_generator = JournalMetadataGenerator()
+    app.state.journal_mood_analyzer = JournalMoodAnalyzer()
     app.state.weekly_recap_generator = WeeklyRecapGenerator()
     app.state.weekly_reflection_generator = GroqWeeklyReflectionGenerator()
     app.state.recap_persona_generator = RecapPersonaGenerator()
@@ -145,8 +147,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
         ]})
 
     from app.routers.calendar import router as calendar_router
+    from app.routers.mood import router as mood_router
     from app.routers.recap import router as recap_router
     app.include_router(calendar_router)
+    app.include_router(mood_router)
     app.include_router(recap_router)
     app.include_router(memoir_router)
     app.include_router(journal_qa_router)
