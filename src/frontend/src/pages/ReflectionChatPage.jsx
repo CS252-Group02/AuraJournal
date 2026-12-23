@@ -10,6 +10,7 @@ import SupportOptions from '../features/reflection-chat/SupportOptions.jsx';
 import ChatMessages from '../features/reflection-chat/ChatMessages.jsx';
 import ChatComposer from '../features/reflection-chat/ChatComposer.jsx';
 import { createChatWorkspace } from '../features/reflection-chat/chatWorkspace.js';
+import { useLumiSignal } from '../components/lumi/lumiContext.js';
 
 const journalNotice = 'Use your saved journals for this conversation.';
 const starters = [
@@ -18,6 +19,7 @@ const starters = [
 ];
 
 export default function ReflectionChatPage() {
+  useLumiSignal({ isReflecting: true });
   const { user } = useAuth();
   return <ChatWorkspace key={user.id} />;
 }

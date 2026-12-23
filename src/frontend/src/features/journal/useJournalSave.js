@@ -12,7 +12,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
   const [progressMessage, setProgressMessage] = useState('Saving journal…');
-  const locked = useRef(false), uncertain = useRef(draft.initialAttempt === 'uncertain');
+  const locked = useRef(false), savedRef = useRef(false), uncertain = useRef(draft.initialAttempt === 'uncertain');
   const active = useRef(false), request = useRef(null);
   useEffect(() => {
     active.current = true;
@@ -22,7 +22,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
 
   async function prepare(event) {
     event?.preventDefault();
-    if (locked.current || uncertain.current || reviewedRef.current || !active.current || !canSave()) return;
+    if (locked.current || savedRef.current || uncertain.current || reviewedRef.current || !active.current || !canSave()) return;
     const validation = validateJournalDraft(draft.valueRef.current);
     setErrors(validation); setMessage('');
     if (Object.keys(validation).length) { setStatus('invalid'); return; }
@@ -71,7 +71,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
 
   async function save(event) {
     event?.preventDefault();
-    if (locked.current || uncertain.current || !reviewedRef.current || !active.current || !canSave()) return;
+    if (locked.current || savedRef.current || uncertain.current || !reviewedRef.current || !active.current || !canSave()) return;
     const validation = validateJournalDraft(draft.valueRef.current);
     setErrors(validation); setMessage('');
     if (Object.keys(validation).length) { setStatus('invalid'); return; }
@@ -96,6 +96,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
       // Retain a locked recovery marker if storage cleanup fails: reopening must
       // not offer another POST for a journal that has already been saved.
       const draftCleared = draft.clear();
+      savedRef.current = true;
       setStatus('saved');
       journalChanged();
       onSaved(saved, { draftCleared });
@@ -108,7 +109,7 @@ export function useJournalSave({ draft, userId, onSaved, canSave = () => true })
       setMessage(next === 'error' ? (controller.signal.aborted ? 'The request timed out. Try saving again.' : error.message) : '');
     } finally {
       clearTimeout(timeout);
-      locked.current = false;
+      if (!savedRef.current) locked.current = false;
       if (request.current === controller) request.current = null;
     }
   }

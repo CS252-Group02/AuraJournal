@@ -1,12 +1,25 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import JournalEditor from './JournalEditor.jsx';
 import { useJournalEdit } from './useJournalEdit.js';
 import { journalDateLabel } from './formatEntryDate.js';
 import { categoryLabel } from './journalValidation.js';
+import { useLumiSignal } from '../../components/lumi/lumiContext.js';
+import { useMusic } from '../music/MusicContext.jsx';
 
 export default function SavedJournalEditor(props) {
+  useLumiSignal({ isWriting: true });
+  const music = useMusic();
   const edit = useJournalEdit(props), area = useRef(null);
   const { draft, status, errors, message, dirty, conflict, unknown } = edit;
+  const setTypingMood = music?.setTypingMood;
+  const clearTypingMood = music?.clearTypingMood;
+  useEffect(() => {
+    if (!setTypingMood) return undefined;
+    setTypingMood(draft.draft.content);
+  }, [draft.draft.content, setTypingMood]);
+  useEffect(() => () => {
+    clearTypingMood?.();
+  }, [clearTypingMood]);
   useLayoutEffect(() => { area.current?.querySelector('textarea')?.focus({ preventScroll: true }); }, []);
   const busy = status === 'saving' || status === 'checking';
   const conflictNotice = conflict && <aside className="journal-edit-conflict" role="alert">

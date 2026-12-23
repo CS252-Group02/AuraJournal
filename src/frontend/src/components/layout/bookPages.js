@@ -20,6 +20,8 @@ export const BOOK_TABS = [
   { to: '/reflection', label: 'Reflect', tone: 'lavender' },
 ];
 
+export const RECAP_TAB = { to: '/recap', label: 'Recap', tone: 'wrapped' };
+
 export function bookTabIndex(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') return 0;

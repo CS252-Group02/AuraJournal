@@ -19,3 +19,9 @@
 @import "./book.css";
 @import "./spreads.css";
 @import "./landing.css";
+@import "../components/lumi/lumi.css";
+@import "../features/streak/StreakLumiMascot.css";
+@import "../features/streak/StreakCelebrationModal.css";
+@import "../features/recap/AnnualRecapBook.css";
+@import "../features/scenic-record/scenicRecord.css";
+@import "../features/music/music.css";

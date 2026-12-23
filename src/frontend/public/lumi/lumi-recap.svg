@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="lumi-recap-title lumi-recap-desc">
+  <title id="lumi-recap-title">Lumi — Annual Recap Keepsake</title>
+  <desc id="lumi-recap-desc">Lumi cradling a glowing golden star for annual recaps and milestones.</desc>
+  <defs>
+    <radialGradient id="lumi-recap-mochi" cx="44%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="68%" stop-color="#f9f1e2" />
+      <stop offset="100%" stop-color="#ead9be" />
+    </radialGradient>
+    <radialGradient id="lumi-recap-cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f1a68d" stop-opacity="0.72" />
+      <stop offset="65%" stop-color="#f1a68d" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#f1a68d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-recap-cap-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#769d81" />
+      <stop offset="100%" stop-color="#4c7258" />
+    </linearGradient>
+    <linearGradient id="lumi-recap-cap-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8bb194" />
+      <stop offset="100%" stop-color="#5d8569" />
+    </linearGradient>
+    <linearGradient id="lumi-recap-cap-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9cc0a4" />
+      <stop offset="100%" stop-color="#70977b" />
+    </linearGradient>
+    <radialGradient id="lumi-recap-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe285" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#ffaa33" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffaa33" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-recap-lantern-lit" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff1b8" />
+      <stop offset="55%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#f5a536" />
+    </linearGradient>
+    <linearGradient id="lumi-recap-lantern-dim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#efe8d8" />
+      <stop offset="100%" stop-color="#d8ccb7" />
+    </linearGradient>
+    <linearGradient id="lumi-recap-paper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffdf7" />
+      <stop offset="100%" stop-color="#efe2c9" />
+    </linearGradient>
+    
+  </defs>
+  <style>
+    .lumi-recap-stroke { stroke: #765c47; stroke-linecap: round; stroke-linejoin: round; }
+    .lumi-recap-cap-stroke { stroke: #3f5d49; stroke-linecap: round; stroke-linejoin: round; }
+    
+    @keyframes lumi-recap-float {
+      0%, 100% { transform: translateY(0) scale(1, 1); }
+      50% { transform: translateY(-6px) scale(0.99, 1.02); }
+    }
+    @keyframes lumi-recap-star {
+      0%, 100% { transform: translateY(0) rotate(-4deg) scale(1); }
+      50% { transform: translateY(-7px) rotate(5deg) scale(1.08); }
+    }
+    @keyframes lumi-recap-twinkle {
+      0%, 100% { opacity: 0.25; transform: scale(0.6); }
+      50% { opacity: 1; transform: scale(1.2); }
+    }
+    .lumi-recap-rig { transform-origin: 120px 200px; animation: lumi-recap-float 2.8s ease-in-out infinite; }
+    .lumi-recap-star { transform-origin: 120px 158px; animation: lumi-recap-star 2.4s ease-in-out infinite; }
+    .lumi-recap-t1 { transform-origin: 64px 78px; animation: lumi-recap-twinkle 2.0s ease-in-out infinite; }
+    .lumi-recap-t2 { transform-origin: 178px 74px; animation: lumi-recap-twinkle 2.3s 0.5s ease-in-out infinite; }
+    .lumi-recap-t3 { transform-origin: 188px 136px; animation: lumi-recap-twinkle 1.9s 0.9s ease-in-out infinite; }
+    
+    @media (prefers-reduced-motion: reduce) {
+      .lumi-recap-anim, .lumi-recap-anim * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+  <g class="lumi-recap-anim">
+    
+    <ellipse cx="120" cy="212" rx="56" ry="9" fill="#8b7762" opacity="0.16" />
+    <path class="lumi-recap-t1" d="M64 71 Q64 78 71 78 Q64 78 64 85 Q64 78 57 78 Q64 78 64 71 Z" fill="#f5b041" />
+    <path class="lumi-recap-t2" d="M178 66 Q178 74 186 74 Q178 74 178 82 Q178 74 170 74 Q178 74 178 66 Z" fill="#ffaa33" />
+    <path class="lumi-recap-t3" d="M188 130.5 Q188 136 193.5 136 Q188 136 188 141.5 Q188 136 182.5 136 Q188 136 188 130.5 Z" fill="#f5b041" />
+    <g class="lumi-recap-rig">
+      <path d="M94 186 C92 198 96 208 106 207 C114 206 114 196 112 186 Z" fill="url(#lumi-recap-mochi)" class="lumi-recap-stroke" stroke-width="3.1" />
+      <path d="M128 186 C126 196 126 206 134 207 C144 208 148 198 146 186 Z" fill="url(#lumi-recap-mochi)" class="lumi-recap-stroke" stroke-width="3.1" />
+      
+    <path d="M82 114
+             C79 88 96 76 120 76
+             C144 76 161 88 158 114
+             C168 132 170 158 162 176
+             C155 190 138 194 120 194
+             C102 194 85 190 78 176
+             C70 158 72 132 82 114 Z"
+          fill="url(#lumi-recap-mochi)" class="lumi-recap-stroke" stroke-width="3.2" />
+    <ellipse cx="95" cy="126" rx="12" ry="7.5" fill="url(#lumi-recap-cheek)" />
+    <ellipse cx="145" cy="126" rx="12" ry="7.5" fill="url(#lumi-recap-cheek)" />
+    
+      <path d="M98 118 Q104 111 110 118" fill="none" stroke="#534031" stroke-width="3.3" stroke-linecap="round" />
+      <path d="M130 118 Q136 111 142 118" fill="none" stroke="#534031" stroke-width="3.3" stroke-linecap="round" />
+      <path d="M113 125 Q120 133 127 125" fill="none" stroke="#534031" stroke-width="2.9" stroke-linecap="round" />
+      <g class="lumi-recap-star">
+        <circle cx="120" cy="158" r="36" fill="url(#lumi-recap-halo)" opacity="0.85" />
+        <path d="M120 134 L126.5 148.5 L142 150.5 L130.5 161 L133.5 176.5 L120 169 L106.5 176.5 L109.5 161 L98 150.5 L113.5 148.5 Z"
+              fill="url(#lumi-recap-lantern-lit)" stroke="#8b6239" stroke-width="2.6" stroke-linejoin="round" />
+      </g>
+      <path d="M84 148 C90 156 100 162 106 158 C110 154 104 144 94 140" fill="url(#lumi-recap-mochi)" class="lumi-recap-stroke" stroke-width="3" />
+      <path d="M156 148 C150 156 140 162 134 158 C130 154 136 144 146 140" fill="url(#lumi-recap-mochi)" class="lumi-recap-stroke" stroke-width="3" />
+      
+    <g class="lumi-recap-cap" transform="rotate(0 120 84)">
+      <g transform="">
+        <path d="M119 52 C113 36 100 30 91 35 C95 47 107 53 119 52 Z"
+              fill="url(#lumi-recap-cap-light)" class="lumi-recap-cap-stroke" stroke-width="2.6" />
+        <path d="M97 38 Q108 44 118 51" fill="none" stroke="#3f5d49" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
+        <path d="M119 52 C121 43 124 37 128 35 C131 38 129 45 124 52 Z"
+              fill="url(#lumi-recap-cap-dark)" class="lumi-recap-cap-stroke" stroke-width="2.4" />
+      </g>
+      <path d="M60 96 Q120 108 180 96 L172 88 L68 88 Z"
+            fill="#446850" class="lumi-recap-cap-stroke" stroke-width="2.2" />
+      <path d="M120 52 C92 58 71 74 59 95 C73 97 85 94 95 88 Z"
+            fill="url(#lumi-recap-cap-dark)" class="lumi-recap-cap-stroke" stroke-width="2.7" />
+      <path d="M120 52 C148 58 169 74 181 95 C167 97 155 94 145 88 Z"
+            fill="url(#lumi-recap-cap-dark)" class="lumi-recap-cap-stroke" stroke-width="2.7" />
+      <path d="M120 52 C100 64 84 80 78 96 C92 97 104 93 113 88 Z"
+            fill="url(#lumi-recap-cap-mid)" class="lumi-recap-cap-stroke" stroke-width="2.6" />
+      <path d="M120 52 C140 64 156 80 162 96 C148 97 136 93 127 88 Z"
+            fill="url(#lumi-recap-cap-mid)" class="lumi-recap-cap-stroke" stroke-width="2.6" />
+      <path d="M120 52 C108 68 99 82 98 94 L120 102 L142 94 C141 82 132 68 120 52 Z"
+            fill="url(#lumi-recap-cap-light)" class="lumi-recap-cap-stroke" stroke-width="2.6" />
+      <path d="M120 54 L120 100
+               M120 70 L109 80
+               M120 70 L131 80
+               M120 82 L106 91
+               M120 82 L134 91
+               M104 68 L87 91
+               M136 68 L153 91"
+            fill="none" stroke="#3f5d49" stroke-width="1.35" opacity="0.48" stroke-linecap="round" />
+    </g>
+    </g>
+  </g>
+</svg>

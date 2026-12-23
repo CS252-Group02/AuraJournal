@@ -1,16 +1,22 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PolicyLinks from '../features/privacy/PolicyLinks.jsx';
 import AppearanceToggle from '../theme/AppearanceToggle.jsx';
+import FlyingPages from './FlyingPages.jsx';
 
-export default function AuthLayout({ children }) {
+export default function AuthLayout({ tagline, children }) {
+  const heroRef = useRef(null);
   return <div className="login">
-    <header className="login-header">
-      <span className="login-brand"><span aria-hidden="true">✦</span> AuraJournal</span>
-      <AppearanceToggle />
-    </header>
-    <main className="login-main">{children}</main>
-    <footer><PolicyLinks /></footer>
+    <FlyingPages heroRef={heroRef} />
+    <div className="login-hero" ref={heroRef}>
+      <p className="login-brand">Aura <br />Journal</p>
+      <p className="login-tagline">{tagline}</p>
+    </div>
+    <div className="login-card">
+      <header className="login-header"><AppearanceToggle /></header>
+      <main className="login-main">{children}</main>
+      <footer><PolicyLinks /></footer>
+    </div>
   </div>;
 }
 

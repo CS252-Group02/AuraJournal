@@ -20,4 +20,4 @@ COPY --from=frontend /source/src/frontend/dist/ /app/frontend-dist/
 RUN groupadd --gid 10001 aura && useradd --uid 10001 --gid aura --no-create-home aura && chown -R aura:aura /app
 USER aura
 EXPOSE 10000
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["python", "-m", "app.render_start"]

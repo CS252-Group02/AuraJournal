@@ -9,6 +9,7 @@ from sqlalchemy.engine import make_url
 
 from scripts.setup_data import setup
 from scripts.verify_database_recovery import canonical_check, manifest, pg_environment, recovery_drill
+from conftest import migrate
 
 
 def test_pg_tools_use_the_same_socket_and_port_as_sqlalchemy():
@@ -56,7 +57,7 @@ def test_real_archive_round_trip(recovery_databases, tmp_path, schema):
 
     result = recovery_drill(source, target, tmp_path, schema=schema)
     assert result['verified'] is True
-    assert result['revisions'] == ['0015']
+    assert result['revisions'] == ['0020']
     assert result['table_rows']['journal_entries'] == 12
     archive = Path(result['archive'])
     assert archive.stat().st_size > 0
@@ -79,9 +80,10 @@ def test_real_archive_round_trip(recovery_databases, tmp_path, schema):
     ('reflection_chat_messages', 'ck_reflection_chat_message_role_outcome', 'reflection'),
 ])
 def test_check_ddl_round_trip_matches_but_changed_allowed_value_does_not(
-    migrated_engine, table, constraint, literal,
+    isolated_engine, table, constraint, literal,
 ):
-    with migrated_engine.begin() as connection:
+    migrate(isolated_engine)
+    with isolated_engine.begin() as connection:
         schema = connection.scalar(text('SELECT current_schema()'))
         before = manifest(connection, schema)
         definition = connection.scalar(text('''
@@ -119,7 +121,7 @@ def test_setup_is_repeatable_and_manifest_detects_same_count_changes(isolated_en
     with isolated_engine.begin() as connection:
         schema = connection.scalar(text('SELECT current_schema()'))
         original = manifest(connection, schema)
-        assert original['revisions'] == ['0015']
+        assert original['revisions'] == ['0020']
         assert original['tables']['journal_entries']['rows'] > 0
         # Counts alone cannot detect a corrupted/restored journal value.
         connection.execute(text("UPDATE journal_entries SET content = content || ' changed'"))
@@ -145,5 +147,5 @@ def test_restore_refuses_occupied_target_without_touching_source(migrated_engine
     with pytest.raises(ValueError, match='not empty'):
         recovery_drill(source, target, tmp_path)
     with migrated_engine.connect() as connection:
-        assert connection.scalar(text('SELECT version_num FROM alembic_version')) == '0015'
+        assert connection.scalar(text('SELECT version_num FROM alembic_version')) == '0020'
     assert list(tmp_path.iterdir()) == []

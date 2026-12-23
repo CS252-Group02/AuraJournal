@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="lumi-quote-title lumi-quote-desc">
+  <title id="lumi-quote-title">Lumi — Quote of the Day</title>
+  <desc id="lumi-quote-desc">Lumi sitting with a parchment scroll, sharing today's reflective quote.</desc>
+  <defs>
+    <radialGradient id="lumi-quote-mochi" cx="44%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="68%" stop-color="#f9f1e2" />
+      <stop offset="100%" stop-color="#ead9be" />
+    </radialGradient>
+    <radialGradient id="lumi-quote-cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f1a68d" stop-opacity="0.72" />
+      <stop offset="65%" stop-color="#f1a68d" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#f1a68d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-quote-cap-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#769d81" />
+      <stop offset="100%" stop-color="#4c7258" />
+    </linearGradient>
+    <linearGradient id="lumi-quote-cap-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8bb194" />
+      <stop offset="100%" stop-color="#5d8569" />
+    </linearGradient>
+    <linearGradient id="lumi-quote-cap-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9cc0a4" />
+      <stop offset="100%" stop-color="#70977b" />
+    </linearGradient>
+    <radialGradient id="lumi-quote-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe285" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#ffaa33" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffaa33" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-quote-lantern-lit" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff1b8" />
+      <stop offset="55%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#f5a536" />
+    </linearGradient>
+    <linearGradient id="lumi-quote-lantern-dim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#efe8d8" />
+      <stop offset="100%" stop-color="#d8ccb7" />
+    </linearGradient>
+    <linearGradient id="lumi-quote-paper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffdf7" />
+      <stop offset="100%" stop-color="#efe2c9" />
+    </linearGradient>
+    
+  </defs>
+  <style>
+    .lumi-quote-stroke { stroke: #765c47; stroke-linecap: round; stroke-linejoin: round; }
+    .lumi-quote-cap-stroke { stroke: #3f5d49; stroke-linecap: round; stroke-linejoin: round; }
+    
+    @keyframes lumi-quote-breathe {
+      0%, 100% { transform: scale(1, 1) translateY(0); }
+      50% { transform: scale(1.025, 0.98) translateY(2px); }
+    }
+    @keyframes lumi-quote-scroll {
+      0%, 100% { transform: rotate(-2deg) translateY(0); }
+      50% { transform: rotate(2deg) translateY(-2.5px); }
+    }
+    @keyframes lumi-quote-blink {
+      0%, 91%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.12); }
+    }
+    @keyframes lumi-quote-note {
+      0% { opacity: 0; transform: translate(0, 8px) scale(0.7); }
+      40% { opacity: 0.9; }
+      100% { opacity: 0; transform: translate(8px, -16px) scale(1.05); }
+    }
+    .lumi-quote-rig { transform-origin: 120px 202px; animation: lumi-quote-breathe 3.1s ease-in-out infinite; }
+    .lumi-quote-scroll { transform-origin: 102px 164px; animation: lumi-quote-scroll 2.8s ease-in-out infinite; }
+    .lumi-quote-eyes { transform-origin: 122px 124px; animation: lumi-quote-blink 4.2s infinite; }
+    .lumi-quote-sp { transform-origin: 174px 96px; animation: lumi-quote-note 2.8s ease-out infinite; }
+    
+    @media (prefers-reduced-motion: reduce) {
+      .lumi-quote-anim, .lumi-quote-anim * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+  <g class="lumi-quote-anim">
+    
+    <ellipse cx="120" cy="206" rx="58" ry="10" fill="#8b7762" opacity="0.16" />
+    <g class="lumi-quote-rig">
+      
+    <g class="lumi-quote-feet">
+      <ellipse cx="94" cy="195" rx="15" ry="11" transform="rotate(-16 94 195)"
+               fill="url(#lumi-quote-mochi)" class="lumi-quote-stroke" stroke-width="3.1" />
+      <ellipse cx="150" cy="195" rx="15" ry="11" transform="rotate(16 150 195)"
+               fill="url(#lumi-quote-mochi)" class="lumi-quote-stroke" stroke-width="3.1" />
+    </g>
+      
+    <path d="M82 116
+             C79 90 96 78 122 78
+             C148 78 165 90 162 116
+             C174 134 178 160 169 180
+             C161 196 142 200 122 200
+             C102 200 83 196 75 180
+             C66 160 70 134 82 116 Z"
+          fill="url(#lumi-quote-mochi)" class="lumi-quote-stroke" stroke-width="3.2" />
+    <path d="M84 172 C94 192 150 192 160 172"
+          fill="none" stroke="#e2ceb0" stroke-width="5" stroke-linecap="round" opacity="0.45" />
+    <ellipse cx="96" cy="128" rx="12" ry="7.5" fill="url(#lumi-quote-cheek)" />
+    <ellipse cx="148" cy="128" rx="12" ry="7.5" fill="url(#lumi-quote-cheek)" />
+    
+      <g class="lumi-quote-eyes">
+        <circle cx="106" cy="124" r="4.4" fill="#4c3a2c" />
+        <circle cx="138" cy="124" r="4.4" fill="#4c3a2c" />
+        <circle cx="104.5" cy="122.4" r="1.4" fill="#fffdf8" />
+        <circle cx="136.5" cy="122.4" r="1.4" fill="#fffdf8" />
+      </g>
+      <path d="M116 132 Q122 141 128 132 Z" fill="#d97566" stroke="#534031" stroke-width="2.4" stroke-linejoin="round" />
+      <g class="lumi-quote-scroll">
+        <path d="M62 142 C68 140 112 146 118 150 C114 162 110 176 114 186 C100 185 66 181 56 177 C60 166 64 154 62 142 Z"
+              fill="url(#lumi-quote-paper)" class="lumi-quote-stroke" stroke-width="2.7" />
+        <path d="M56 142 C56 136 63 135 72 136 L120 144 C126 145 126 152 119 152 L64 146 C58 145 56 144 56 142 Z"
+              fill="#f3e2c2" class="lumi-quote-stroke" stroke-width="2.5" />
+        <path d="M51 178 C51 173 57 173 64 174 L115 182 C121 183 120 190 113 189 L57 183 C52 182 51 180 51 178 Z"
+              fill="#ebd5ae" class="lumi-quote-stroke" stroke-width="2.5" />
+        <path d="M72 155 L104 160 M70 163 L100 168 M68 171 L92 175"
+              fill="none" stroke="#9e8264" stroke-width="2" stroke-linecap="round" opacity="0.75" />
+        <path d="M66 154 C54 154 52 166 63 168 C70 169 74 162 72 156 Z" fill="url(#lumi-quote-mochi)" class="lumi-quote-stroke" stroke-width="2.9" />
+        <path d="M138 152 C124 152 114 160 118 169 C123 176 138 173 148 164" fill="url(#lumi-quote-mochi)" class="lumi-quote-stroke" stroke-width="3" />
+      </g>
+      
+    <g class="lumi-quote-cap" transform="rotate(2 122 84)">
+      <g transform="translate(122, 50) scale(-1, 1) translate(-122, -50)">
+        <path d="M121 52 C115 36 102 30 93 35 C97 47 109 53 121 52 Z"
+              fill="url(#lumi-quote-cap-light)" class="lumi-quote-cap-stroke" stroke-width="2.6" />
+        <path d="M99 38 Q110 44 120 51" fill="none" stroke="#3f5d49" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
+        <path d="M121 52 C123 43 126 37 130 35 C133 38 131 45 126 52 Z"
+              fill="url(#lumi-quote-cap-dark)" class="lumi-quote-cap-stroke" stroke-width="2.4" />
+      </g>
+      <path d="M62 96 Q122 108 182 96 L174 88 L70 88 Z"
+            fill="#446850" class="lumi-quote-cap-stroke" stroke-width="2.2" />
+      <path d="M122 52 C94 58 73 74 61 95 C75 97 87 94 97 88 Z"
+            fill="url(#lumi-quote-cap-dark)" class="lumi-quote-cap-stroke" stroke-width="2.7" />
+      <path d="M122 52 C150 58 171 74 183 95 C169 97 157 94 147 88 Z"
+            fill="url(#lumi-quote-cap-dark)" class="lumi-quote-cap-stroke" stroke-width="2.7" />
+      <path d="M122 52 C102 64 86 80 80 96 C94 97 106 93 115 88 Z"
+            fill="url(#lumi-quote-cap-mid)" class="lumi-quote-cap-stroke" stroke-width="2.6" />
+      <path d="M122 52 C142 64 158 80 164 96 C150 97 138 93 129 88 Z"
+            fill="url(#lumi-quote-cap-mid)" class="lumi-quote-cap-stroke" stroke-width="2.6" />
+      <path d="M122 52 C110 68 101 82 100 94 L122 102 L144 94 C143 82 134 68 122 52 Z"
+            fill="url(#lumi-quote-cap-light)" class="lumi-quote-cap-stroke" stroke-width="2.6" />
+      <path d="M122 54 L122 100
+               M122 70 L111 80
+               M122 70 L133 80
+               M122 82 L108 91
+               M122 82 L136 91
+               M106 68 L89 91
+               M138 68 L155 91"
+            fill="none" stroke="#3f5d49" stroke-width="1.35" opacity="0.48" stroke-linecap="round" />
+    </g>
+      <g class="lumi-quote-sp">
+        <path class="" d="M174 90 Q174 96 180 96 Q174 96 174 102 Q174 96 168 96 Q174 96 174 90 Z" fill="#e8a845" />
+      </g>
+    </g>
+  </g>
+</svg>

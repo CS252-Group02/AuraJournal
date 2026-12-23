@@ -37,10 +37,9 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout tagline="Capture your inner light.">
       <form className="login-form" onSubmit={submit} noValidate>
-        <h1 className="login-title">Welcome back.</h1>
-        <p className="login-subtitle">A little space for everything you feel.</p>
+        <h1 className="login-title">Welcome</h1>
         {deleted && <p className="login-notice" role="status">Your account and journals were deleted.</p>}
 
         <Field

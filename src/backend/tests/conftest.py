@@ -37,12 +37,16 @@ def block_external_http(monkeypatch):
     monkeypatch.setattr(websocket_connect, "create_connection", blocked_async)
 
 
-@pytest.fixture
-def database_url():
+def _database_url():
     url = os.environ.get("TEST_DATABASE_URL")
     if not url:
         pytest.fail("TEST_DATABASE_URL must point to a disposable PostgreSQL test database.")
     return url
+
+
+@pytest.fixture
+def database_url():
+    return _database_url()
 
 
 def migrate(engine, revision="head", downgrade=False, stamp=False):
@@ -55,6 +59,18 @@ def migrate(engine, revision="head", downgrade=False, stamp=False):
             command.downgrade(config, revision)
         else:
             command.upgrade(config, revision)
+
+
+def _reset_schema(engine, tables):
+    quoted_tables = ", ".join(f'"{table}"' for table in tables)
+    with engine.begin() as connection:
+        if quoted_tables:
+            connection.execute(text(f"TRUNCATE TABLE {quoted_tables} RESTART IDENTITY CASCADE"))
+        connection.execute(text(
+            "INSERT INTO users (id, email, password_hash) "
+            "VALUES ('00000000-0000-4000-8000-000000000001', 'development@aurajournal.local', '!disabled') "
+            "ON CONFLICT (id) DO NOTHING"
+        ))
 
 
 @pytest.fixture
@@ -75,7 +91,36 @@ def isolated_engine(database_url):
         admin.dispose()
 
 
+@pytest.fixture(scope="session")
+def _shared_migrated_schema():
+    url = _database_url()
+    admin = make_engine(url)
+    schema = "test_session_" + uuid4().hex
+    with admin.begin() as connection:
+        connection.execute(text(f'CREATE SCHEMA "{schema}"'))
+    engine = create_engine(
+        url, connect_args={"options": f"-csearch_path={schema}"}, pool_pre_ping=True
+    )
+    try:
+        migrate(engine)
+        with engine.connect() as connection:
+            tables = list(connection.scalars(text(
+                "SELECT tablename FROM pg_tables "
+                "WHERE schemaname = :schema AND tablename <> 'alembic_version' "
+                "ORDER BY tablename"
+            ), {"schema": schema}))
+        yield engine, tables
+    finally:
+        engine.dispose()
+        with admin.begin() as connection:
+            connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+        admin.dispose()
+
+
 @pytest.fixture
-def migrated_engine(isolated_engine):
-    migrate(isolated_engine)
-    return isolated_engine
+def migrated_engine(_shared_migrated_schema):
+    engine, tables = _shared_migrated_schema
+    try:
+        yield engine
+    finally:
+        _reset_schema(engine, tables)

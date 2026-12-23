@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/Auth.jsx';
 import JournalEditor from '../features/journal/JournalEditor.jsx';
@@ -7,11 +7,24 @@ import { useJournalEditor } from '../features/journal/useJournalEditor.js';
 import { journalReturn, resolveJournalOrigin } from '../features/journal/journalNavigation.js';
 import { scrollPageTo } from '../lib/pageScroll.js';
 import { runDate } from '../features/journal/runDate.js';
+import { useLumiSignal } from '../components/lumi/lumiContext.js';
+import { useMusic } from '../features/music/MusicContext.jsx';
 
 const PROMPTS = ['What surprised you today?', 'Who made today a little easier?', 'What would you tell yourself this morning?'];
 
 function EditorContent({ userId, draftId, initialValue }) {
+  useLumiSignal({ isWriting: true });
+  const music = useMusic();
   const { draft, save, discard, change, message } = useJournalEditor({ userId, draftId, initialValue });
+  const setTypingMood = music?.setTypingMood;
+  const clearTypingMood = music?.clearTypingMood;
+  useEffect(() => {
+    if (!setTypingMood) return undefined;
+    setTypingMood(draft.draft.content);
+  }, [draft.draft.content, setTypingMood]);
+  useEffect(() => () => {
+    clearTypingMood?.();
+  }, [clearTypingMood]);
   const location = useLocation();
   const back = resolveJournalOrigin(location.state?.journalOrigin, userId)
     ? journalReturn(location.state, userId) : { to: '/', label: 'Back to Today', state: null };

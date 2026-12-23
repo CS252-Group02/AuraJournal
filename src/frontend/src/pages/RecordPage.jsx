@@ -12,9 +12,11 @@ import { useAuth } from '../auth/Auth.jsx';
 import RecordedJournalReview from '../features/record/RecordedJournalReview.jsx';
 import RecordingDraftRecovery from '../features/record/RecordingDraftRecovery.jsx';
 import { isRecordingDraftId, recordingDraftId } from '../features/record/recordingDrafts.js';
+import { useLumiSignal } from '../components/lumi/lumiContext.js';
 
 function RecordContent({ userId, services }) {
   const model = useRecordFlow(services);
+  useLumiSignal({ isRecording: ['connecting', 'recording', 'finalizing'].includes(model.phase) });
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const back = resolveJournalOrigin(location.state?.journalOrigin, userId)

@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="lumi-thinking-title lumi-thinking-desc">
+  <title id="lumi-thinking-title">Lumi — Reflecting &amp; Thinking</title>
+  <desc id="lumi-thinking-desc">Lumi tilting its head thoughtfully with floating golden insight fireflies.</desc>
+  <defs>
+    <radialGradient id="lumi-thinking-mochi" cx="44%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="68%" stop-color="#f9f1e2" />
+      <stop offset="100%" stop-color="#ead9be" />
+    </radialGradient>
+    <radialGradient id="lumi-thinking-cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f1a68d" stop-opacity="0.72" />
+      <stop offset="65%" stop-color="#f1a68d" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#f1a68d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-thinking-cap-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#769d81" />
+      <stop offset="100%" stop-color="#4c7258" />
+    </linearGradient>
+    <linearGradient id="lumi-thinking-cap-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8bb194" />
+      <stop offset="100%" stop-color="#5d8569" />
+    </linearGradient>
+    <linearGradient id="lumi-thinking-cap-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9cc0a4" />
+      <stop offset="100%" stop-color="#70977b" />
+    </linearGradient>
+    <radialGradient id="lumi-thinking-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe285" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#ffaa33" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffaa33" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-thinking-lantern-lit" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff1b8" />
+      <stop offset="55%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#f5a536" />
+    </linearGradient>
+    <linearGradient id="lumi-thinking-lantern-dim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#efe8d8" />
+      <stop offset="100%" stop-color="#d8ccb7" />
+    </linearGradient>
+    <linearGradient id="lumi-thinking-paper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffdf7" />
+      <stop offset="100%" stop-color="#efe2c9" />
+    </linearGradient>
+    
+  </defs>
+  <style>
+    .lumi-thinking-stroke { stroke: #765c47; stroke-linecap: round; stroke-linejoin: round; }
+    .lumi-thinking-cap-stroke { stroke: #3f5d49; stroke-linecap: round; stroke-linejoin: round; }
+    
+    @keyframes lumi-thinking-tilt {
+      0%, 100% { transform: rotate(-2deg) translateY(0); }
+      50% { transform: rotate(3.5deg) translateY(-3px); }
+    }
+    @keyframes lumi-thinking-orb1 {
+      0%, 100% { transform: translate(0, 0) scale(0.9); opacity: 0.65; }
+      50% { transform: translate(4px, -7px) scale(1.18); opacity: 1; }
+    }
+    @keyframes lumi-thinking-orb2 {
+      0%, 100% { transform: translate(0, 0) scale(1.05); opacity: 0.9; }
+      50% { transform: translate(-5px, -9px) scale(0.8); opacity: 0.55; }
+    }
+    @keyframes lumi-thinking-orb3 {
+      0%, 100% { transform: translate(0, 0) scale(0.85); opacity: 0.7; }
+      50% { transform: translate(6px, -6px) scale(1.15); opacity: 1; }
+    }
+    .lumi-thinking-rig { transform-origin: 116px 202px; animation: lumi-thinking-tilt 3.2s ease-in-out infinite; }
+    .lumi-thinking-o1 { transform-origin: 170px 92px; animation: lumi-thinking-orb1 2.2s ease-in-out infinite; }
+    .lumi-thinking-o2 { transform-origin: 190px 72px; animation: lumi-thinking-orb2 2.6s 0.3s ease-in-out infinite; }
+    .lumi-thinking-o3 { transform-origin: 204px 96px; animation: lumi-thinking-orb3 2.4s 0.7s ease-in-out infinite; }
+    
+    @media (prefers-reduced-motion: reduce) {
+      .lumi-thinking-anim, .lumi-thinking-anim * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+  <g class="lumi-thinking-anim">
+    
+    <ellipse cx="116" cy="206" rx="54" ry="9.5" fill="#8b7762" opacity="0.16" />
+    <g class="lumi-thinking-rig">
+      
+    <g class="lumi-thinking-feet">
+      <ellipse cx="88" cy="195" rx="15" ry="11" transform="rotate(-16 88 195)"
+               fill="url(#lumi-thinking-mochi)" class="lumi-thinking-stroke" stroke-width="3.1" />
+      <ellipse cx="144" cy="195" rx="15" ry="11" transform="rotate(16 144 195)"
+               fill="url(#lumi-thinking-mochi)" class="lumi-thinking-stroke" stroke-width="3.1" />
+    </g>
+      
+    <path d="M76 116
+             C73 90 90 78 116 78
+             C142 78 159 90 156 116
+             C168 134 172 160 163 180
+             C155 196 136 200 116 200
+             C96 200 77 196 69 180
+             C60 160 64 134 76 116 Z"
+          fill="url(#lumi-thinking-mochi)" class="lumi-thinking-stroke" stroke-width="3.2" />
+    <path d="M78 172 C88 192 144 192 154 172"
+          fill="none" stroke="#e2ceb0" stroke-width="5" stroke-linecap="round" opacity="0.45" />
+    <ellipse cx="90" cy="128" rx="12" ry="7.5" fill="url(#lumi-thinking-cheek)" />
+    <ellipse cx="142" cy="128" rx="12" ry="7.5" fill="url(#lumi-thinking-cheek)" />
+    
+      <circle cx="101" cy="120" r="4.4" fill="#4c3a2c" />
+      <circle cx="133" cy="120" r="4.4" fill="#4c3a2c" />
+      <circle cx="102.5" cy="118.4" r="1.5" fill="#fffdf8" />
+      <circle cx="134.5" cy="118.4" r="1.5" fill="#fffdf8" />
+      <circle cx="118" cy="132" r="3" fill="none" stroke="#534031" stroke-width="2.5" />
+      <path d="M78 152 C68 158 68 168 78 170 C86 171 90 162 86 154" fill="url(#lumi-thinking-mochi)" class="lumi-thinking-stroke" stroke-width="3" />
+      <path d="M150 148 C142 138 134 134 128 138 C123 142 128 150 138 154 C146 158 154 156 154 150"
+            fill="url(#lumi-thinking-mochi)" class="lumi-thinking-stroke" stroke-width="3" />
+      
+    <g class="lumi-thinking-cap" transform="rotate(4 116 84)">
+      <g transform="translate(116, 50) scale(-1, 1) translate(-116, -50)">
+        <path d="M115 52 C109 36 96 30 87 35 C91 47 103 53 115 52 Z"
+              fill="url(#lumi-thinking-cap-light)" class="lumi-thinking-cap-stroke" stroke-width="2.6" />
+        <path d="M93 38 Q104 44 114 51" fill="none" stroke="#3f5d49" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
+        <path d="M115 52 C117 43 120 37 124 35 C127 38 125 45 120 52 Z"
+              fill="url(#lumi-thinking-cap-dark)" class="lumi-thinking-cap-stroke" stroke-width="2.4" />
+      </g>
+      <path d="M56 96 Q116 108 176 96 L168 88 L64 88 Z"
+            fill="#446850" class="lumi-thinking-cap-stroke" stroke-width="2.2" />
+      <path d="M116 52 C88 58 67 74 55 95 C69 97 81 94 91 88 Z"
+            fill="url(#lumi-thinking-cap-dark)" class="lumi-thinking-cap-stroke" stroke-width="2.7" />
+      <path d="M116 52 C144 58 165 74 177 95 C163 97 151 94 141 88 Z"
+            fill="url(#lumi-thinking-cap-dark)" class="lumi-thinking-cap-stroke" stroke-width="2.7" />
+      <path d="M116 52 C96 64 80 80 74 96 C88 97 100 93 109 88 Z"
+            fill="url(#lumi-thinking-cap-mid)" class="lumi-thinking-cap-stroke" stroke-width="2.6" />
+      <path d="M116 52 C136 64 152 80 158 96 C144 97 132 93 123 88 Z"
+            fill="url(#lumi-thinking-cap-mid)" class="lumi-thinking-cap-stroke" stroke-width="2.6" />
+      <path d="M116 52 C104 68 95 82 94 94 L116 102 L138 94 C137 82 128 68 116 52 Z"
+            fill="url(#lumi-thinking-cap-light)" class="lumi-thinking-cap-stroke" stroke-width="2.6" />
+      <path d="M116 54 L116 100
+               M116 70 L105 80
+               M116 70 L127 80
+               M116 82 L102 91
+               M116 82 L130 91
+               M100 68 L83 91
+               M132 68 L149 91"
+            fill="none" stroke="#3f5d49" stroke-width="1.35" opacity="0.48" stroke-linecap="round" />
+    </g>
+    </g>
+    <g class="lumi-thinking-o1">
+      <circle cx="170" cy="92" r="12" fill="url(#lumi-thinking-halo)" opacity="0.6" />
+      <circle cx="170" cy="92" r="4.2" fill="#ffbe44" stroke="#8a6244" stroke-width="1.4" />
+    </g>
+    <g class="lumi-thinking-o2">
+      <circle cx="190" cy="72" r="16" fill="url(#lumi-thinking-halo)" opacity="0.7" />
+      <circle cx="190" cy="72" r="5.8" fill="#ffd166" stroke="#8a6244" stroke-width="1.5" />
+    </g>
+    <g class="lumi-thinking-o3">
+      <circle cx="204" cy="96" r="11" fill="url(#lumi-thinking-halo)" opacity="0.55" />
+      <path class="" d="M204 90.5 Q204 96 209.5 96 Q204 96 204 101.5 Q204 96 198.5 96 Q204 96 204 90.5 Z" fill="#f5a623" />
+    </g>
+  </g>
+</svg>

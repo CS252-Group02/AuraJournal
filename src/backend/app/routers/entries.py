@@ -25,6 +25,7 @@ def create_entry(payload: EntryCreate, request: Request, session: Session = Depe
     metadata = payload.model_dump(exclude={"content"}, exclude_unset=True)
     entry = JournalEntry(content=content, user_id=user.id, **metadata)
     session.add(entry)
+    session.flush()
     schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
     session.commit()
     session.refresh(entry)
@@ -110,6 +111,8 @@ def update_entry(entry_id: UUID, payload: EntryUpdate, request: Request,
             entry.ai_summary = None
             entry.ai_reflection_question = None
             entry.ai_summarized_at = None
+            if entry.mood_record is not None:
+                session.delete(entry.mood_record)
             preserve_image = entry.image is not None and getattr(
                 request.app.state, "preserve_existing_images_on_edit", False
             )

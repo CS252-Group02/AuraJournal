@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="lumi-reminder-title lumi-reminder-desc">
+  <title id="lumi-reminder-title">Lumi — Gentle Reminder</title>
+  <desc id="lumi-reminder-desc">Lumi waving softly while holding a swaying acorn charm.</desc>
+  <defs>
+    <radialGradient id="lumi-reminder-mochi" cx="44%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="68%" stop-color="#f9f1e2" />
+      <stop offset="100%" stop-color="#ead9be" />
+    </radialGradient>
+    <radialGradient id="lumi-reminder-cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f1a68d" stop-opacity="0.72" />
+      <stop offset="65%" stop-color="#f1a68d" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#f1a68d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-reminder-cap-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#769d81" />
+      <stop offset="100%" stop-color="#4c7258" />
+    </linearGradient>
+    <linearGradient id="lumi-reminder-cap-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8bb194" />
+      <stop offset="100%" stop-color="#5d8569" />
+    </linearGradient>
+    <linearGradient id="lumi-reminder-cap-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9cc0a4" />
+      <stop offset="100%" stop-color="#70977b" />
+    </linearGradient>
+    <radialGradient id="lumi-reminder-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe285" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#ffaa33" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffaa33" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lumi-reminder-lantern-lit" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff1b8" />
+      <stop offset="55%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#f5a536" />
+    </linearGradient>
+    <linearGradient id="lumi-reminder-lantern-dim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#efe8d8" />
+      <stop offset="100%" stop-color="#d8ccb7" />
+    </linearGradient>
+    <linearGradient id="lumi-reminder-paper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffdf7" />
+      <stop offset="100%" stop-color="#efe2c9" />
+    </linearGradient>
+    
+  </defs>
+  <style>
+    .lumi-reminder-stroke { stroke: #765c47; stroke-linecap: round; stroke-linejoin: round; }
+    .lumi-reminder-cap-stroke { stroke: #3f5d49; stroke-linecap: round; stroke-linejoin: round; }
+    
+    @keyframes lumi-reminder-breathe {
+      0%, 100% { transform: scale(1, 1); }
+      50% { transform: scale(1.025, 0.98); }
+    }
+    @keyframes lumi-reminder-wave {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-16deg); }
+      50% { transform: rotate(8deg); }
+      75% { transform: rotate(-12deg); }
+    }
+    @keyframes lumi-reminder-acorn {
+      0%, 100% { transform: rotate(-7deg); }
+      50% { transform: rotate(8deg); }
+    }
+    @keyframes lumi-reminder-blink {
+      0%, 90%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.1); }
+    }
+    .lumi-reminder-rig { transform-origin: 120px 202px; animation: lumi-reminder-breathe 3.2s ease-in-out infinite; }
+    .lumi-reminder-wave { transform-origin: 76px 140px; animation: lumi-reminder-wave 2.1s ease-in-out infinite; }
+    .lumi-reminder-acorn { transform-origin: 146px 150px; animation: lumi-reminder-acorn 2.1s ease-in-out infinite; }
+    .lumi-reminder-eyes { transform-origin: 120px 124px; animation: lumi-reminder-blink 3.8s infinite; }
+    
+    @media (prefers-reduced-motion: reduce) {
+      .lumi-reminder-anim, .lumi-reminder-anim * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+  <g class="lumi-reminder-anim">
+    
+    <ellipse cx="120" cy="206" rx="56" ry="10" fill="#8b7762" opacity="0.16" />
+    <g class="lumi-reminder-rig">
+      
+    <g class="lumi-reminder-feet">
+      <ellipse cx="92" cy="195" rx="15" ry="11" transform="rotate(-16 92 195)"
+               fill="url(#lumi-reminder-mochi)" class="lumi-reminder-stroke" stroke-width="3.1" />
+      <ellipse cx="148" cy="195" rx="15" ry="11" transform="rotate(16 148 195)"
+               fill="url(#lumi-reminder-mochi)" class="lumi-reminder-stroke" stroke-width="3.1" />
+    </g>
+      <g class="lumi-reminder-wave">
+        <path d="M78 136 C56 126 44 108 54 100 C63 94 76 108 84 126 Z"
+              fill="url(#lumi-reminder-mochi)" class="lumi-reminder-stroke" stroke-width="3.1" />
+      </g>
+      
+    <path d="M80 116
+             C77 90 94 78 120 78
+             C146 78 163 90 160 116
+             C172 134 176 160 167 180
+             C159 196 140 200 120 200
+             C100 200 81 196 73 180
+             C64 160 68 134 80 116 Z"
+          fill="url(#lumi-reminder-mochi)" class="lumi-reminder-stroke" stroke-width="3.2" />
+    <path d="M82 172 C92 192 148 192 158 172"
+          fill="none" stroke="#e2ceb0" stroke-width="5" stroke-linecap="round" opacity="0.45" />
+    <ellipse cx="94" cy="128" rx="12" ry="7.5" fill="url(#lumi-reminder-cheek)" />
+    <ellipse cx="146" cy="128" rx="12" ry="7.5" fill="url(#lumi-reminder-cheek)" />
+    
+      <g class="lumi-reminder-eyes">
+        <circle cx="104" cy="124" r="4.3" fill="#4c3a2c" />
+        <circle cx="136" cy="124" r="4.3" fill="#4c3a2c" />
+        <circle cx="102.6" cy="122.5" r="1.4" fill="#fffdf8" />
+        <circle cx="134.6" cy="122.5" r="1.4" fill="#fffdf8" />
+      </g>
+      <path d="M114 132 Q120 137 126 132" fill="none" stroke="#534031" stroke-width="2.7" stroke-linecap="round" />
+      <g class="lumi-reminder-acorn">
+        <path d="M146 147 C146 154 146 159 146 163" fill="none" stroke="#765c47" stroke-width="2.2" />
+        <path d="M136 168 C136 179 141 186 146 188 C151 186 156 179 156 168 Z"
+              fill="#d5a36a" stroke="#6d4f38" stroke-width="2.4" />
+        <path d="M134 169 C134 161 140 158 146 158 C152 158 158 161 158 169 Z"
+              fill="#8f6544" stroke="#5f422d" stroke-width="2.4" />
+        <path d="M139 162 L143 168 M146 160 L146 168 M153 162 L149 168" stroke="#5f422d" stroke-width="1.3" opacity="0.55" />
+      </g>
+      <path d="M158 142 C145 140 137 148 142 156 C147 162 158 160 164 152"
+            fill="url(#lumi-reminder-mochi)" class="lumi-reminder-stroke" stroke-width="3" />
+      
+    <g class="lumi-reminder-cap" transform="rotate(2 120 84)">
+      <g transform="translate(120, 50) scale(-1, 1) translate(-120, -50)">
+        <path d="M119 52 C113 36 100 30 91 35 C95 47 107 53 119 52 Z"
+              fill="url(#lumi-reminder-cap-light)" class="lumi-reminder-cap-stroke" stroke-width="2.6" />
+        <path d="M97 38 Q108 44 118 51" fill="none" stroke="#3f5d49" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
+        <path d="M119 52 C121 43 124 37 128 35 C131 38 129 45 124 52 Z"
+              fill="url(#lumi-reminder-cap-dark)" class="lumi-reminder-cap-stroke" stroke-width="2.4" />
+      </g>
+      <path d="M60 96 Q120 108 180 96 L172 88 L68 88 Z"
+            fill="#446850" class="lumi-reminder-cap-stroke" stroke-width="2.2" />
+      <path d="M120 52 C92 58 71 74 59 95 C73 97 85 94 95 88 Z"
+            fill="url(#lumi-reminder-cap-dark)" class="lumi-reminder-cap-stroke" stroke-width="2.7" />
+      <path d="M120 52 C148 58 169 74 181 95 C167 97 155 94 145 88 Z"
+            fill="url(#lumi-reminder-cap-dark)" class="lumi-reminder-cap-stroke" stroke-width="2.7" />
+      <path d="M120 52 C100 64 84 80 78 96 C92 97 104 93 113 88 Z"
+            fill="url(#lumi-reminder-cap-mid)" class="lumi-reminder-cap-stroke" stroke-width="2.6" />
+      <path d="M120 52 C140 64 156 80 162 96 C148 97 136 93 127 88 Z"
+            fill="url(#lumi-reminder-cap-mid)" class="lumi-reminder-cap-stroke" stroke-width="2.6" />
+      <path d="M120 52 C108 68 99 82 98 94 L120 102 L142 94 C141 82 132 68 120 52 Z"
+            fill="url(#lumi-reminder-cap-light)" class="lumi-reminder-cap-stroke" stroke-width="2.6" />
+      <path d="M120 54 L120 100
+               M120 70 L109 80
+               M120 70 L131 80
+               M120 82 L106 91
+               M120 82 L134 91
+               M104 68 L87 91
+               M136 68 L153 91"
+            fill="none" stroke="#3f5d49" stroke-width="1.35" opacity="0.48" stroke-linecap="round" />
+    </g>
+    </g>
+  </g>
+</svg>
