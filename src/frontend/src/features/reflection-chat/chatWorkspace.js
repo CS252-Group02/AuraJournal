@@ -51,23 +51,39 @@ export function createChatWorkspace(api = chatApi) {
       }
     } catch (error) { if (task.current()) update({ status: 'error', error: error.message }); }
   }
-  async function start(locale, onCreated) {
+  // Browsing a week must not create a conversation or acknowledge access.
+  async function loadScoped(context) {
+    const task = job('scope');
+    update({ status: 'loading', error: '' });
+    try {
+      const chat = await api.findScoped(context, task.signal);
+      if (!task.current()) return;
+      if (chat) await open(chat.id);
+      else update({ status: 'ready' });
+    } catch (error) {
+      if (task.current()) update(error.status === 404
+        ? { listStatus: 'disabled' } : { status: 'error', error: error.message });
+    }
+  }
+  async function start(locale, onCreated, context) {
     const message = state.draft.trim();
     if (state.chatId || state.creating || state.listStatus === 'disabled' || !message || state.draft.length > 2000) return;
     const task = job('create'); update({ creating: true, error: '' });
-    let chat;
+    let chat, existing;
     try {
-      chat = await api.create(task.signal);
+      chat = context ? await api.scoped(context, task.signal) : await api.create(task.signal);
+      // A different tab may have started this week's thread since our lookup.
+      if (context && chat.revision && task.current()) existing = await api.read(chat.id, null, task.signal);
     } catch (error) {
       if (task.current()) update(error.status === 404 ? { creating: false, listStatus: 'disabled' } : { creating: false, error: error.message });
       return;
     }
     if (!task.current()) return;
     drafts.delete(null);
-    update({ chatId: chat.id, detail: { chat, turns: [], next_before_revision: null },
+    update({ chatId: chat.id, detail: existing ?? { chat, turns: [], next_before_revision: null },
       status: 'ready', creating: false, chats: [chat, ...state.chats.filter(item => item.id !== chat.id)] });
     if (state.listStatus === 'loading') list();
-    onCreated(chat.id);
+    onCreated?.(chat.id);
     if (task.current()) await send(locale);
   }
   async function older() {
@@ -165,7 +181,7 @@ export function createChatWorkspace(api = chatApi) {
     }
   }
   return { subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }, getSnapshot: () => state,
-    list, open, start, older, send, refresh, remove, confirmJournalAccess, cancelAll,
+    list, open, loadScoped, start, older, send, refresh, remove, confirmJournalAccess, cancelAll,
     setDraft: draft => update({ draft, retry: draft.trim() === state.retry?.message ? state.retry : null }),
     clear() { cancelAll(); drafts.clear(); update({ chats: [], detail: null, draft: '', chatId: null, sending: false, pending: null, retry: null, retryAt: 0, creating: false, loadingOlder: false, refreshing: false, accessPending: false, needsRefresh: false, error: '' }); },
   };

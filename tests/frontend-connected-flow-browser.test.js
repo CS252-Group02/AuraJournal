@@ -114,6 +114,52 @@ test('connected entry, day, calendar and weekly views', {skip:!binary,timeout:90
  assert.deepEqual(errors,[]);
 });
 
+test('weekly conversation drafts, sends and resumes messages only for the selected week', { skip: !binary, timeout: 60000 }, async t => {
+  const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'),
+    logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+  await server.listen(); t.after(() => server.close());
+  const browser = await launchBrowser(binary); t.after(() => browser.close());
+  const { evaluate, waitFor } = browser;
+  await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `(${installFixture.toString()})();
+    const originalFetch = fetch;
+    window.fetch = (url, options) => new URL(url, location.origin).pathname.startsWith('/api/weekly-reflections/')
+      ? Promise.resolve(Response.json({ period_start: '2026-11-30', period_end: '2026-12-06',
+          summary: 'A walk with friends.', questions: ['What stood out during the walk?', 'What would you like to revisit?'],
+          source_dates: ['2026-12-01'] }))
+      : originalFetch(url, options);` });
+  const go = async path => {
+    await browser.call('Page.navigate', { url: `http://127.0.0.1:${server.httpServer.address().port}${path}` });
+    await waitFor(`location.pathname + location.search === ${JSON.stringify(path)} && document.querySelector('.week-conversation #chat-draft')`);
+  };
+  await browser.call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+  await go('/reflection?week=2026-11-30');
+  const clickWeek = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  assert.equal(await evaluate('document.querySelectorAll(".saved-reflection-questions").length'), 0);
+  assert.equal(await evaluate('document.querySelector(".week-conversation .chat-composer").getBoundingClientRect().bottom < innerHeight'), true);
+  assert.equal(await evaluate('Object.keys(__manage.chats).length'), 0);
+  await clickWeek('.week-discuss');
+  assert.equal(await evaluate('document.activeElement.id'), 'chat-draft');
+  assert.match(await evaluate('document.querySelector("#chat-draft").value'), /this week/);
+  assert.equal(await evaluate('Object.keys(__manage.chats).length'), 0);
+  await clickWeek('.week-conversation .chat-send');
+  await waitFor('document.querySelector(".week-conversation .chat-message-reply")');
+  assert.equal(await evaluate('Object.values(__manage.chats)[0].context'), 'week:2026-11-30');
+  assert.equal(await evaluate('location.pathname + location.search'), '/reflection?week=2026-11-30');
+  await clickWeek('[aria-label="Previous week"]');
+  await waitFor('location.search === "?week=2026-11-23" && document.querySelector(".week-welcome")');
+  assert.equal(await evaluate('document.querySelectorAll(".chat-turn").length'), 0);
+  await clickWeek('[aria-label="Next week"]');
+  await waitFor('document.querySelector(".week-conversation .chat-message-reply")');
+  assert.equal(await evaluate('Object.keys(__manage.chats).length'), 1);
+  await waitFor('document.querySelector(".week-prompts [aria-expanded]")');
+  await clickWeek('.week-prompts [aria-expanded]');
+  await clickWeek('.week-conversation .chat-starter');
+  assert.equal(await evaluate('document.querySelector("#chat-draft").value'), 'What stood out during the walk?');
+  assert.equal(await evaluate('__manage.requests.filter(r => r.path.endsWith("/turns")).length'), 1);
+  await go('/reflection?week=2026-11-30&discuss=1&question=1');
+  await waitFor('document.querySelector("#chat-draft").value === "What would you like to revisit?"');
+});
+
 test('connected layouts keep long journals and controls usable across sizes and themes', { skip: !binary, timeout: 180000 }, async t => {
   const server = await createServer({ root: resolve('src/frontend'), configFile: resolve('src/frontend/vite.config.js'),
     logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
@@ -167,7 +213,7 @@ test('connected layouts keep long journals and controls usable across sizes and 
   for (const [path, selector, name] of [
     ['/journal/day/2026-12-01', '.day-entry', 'day'],
     ['/journal/11111111-1111-4111-8111-000000000003', '.entry-paper', 'entry'],
-    ['/reflection?week=2026-11-30', '.saved-reflection-questions', 'week'],
+    ['/reflection?week=2026-11-30', '.week-conversation #chat-draft', 'week'],
     ['/journal/day/2026-12-01?discuss=1', '#chat-draft', 'discussion'],
     ['/journal/11111111-1111-4111-8111-000000000003?discuss=1', '#chat-draft', 'entry-discussion'],
     ['/reflection?week=2026-11-30&discuss=1', '#chat-draft', 'week-discussion'],

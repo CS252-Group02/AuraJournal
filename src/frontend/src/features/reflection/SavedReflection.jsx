@@ -112,17 +112,3 @@ export function ReflectionSummary({ model }) {
     </section>
   );
 }
-
-export function ReflectionQuestions({ model, onDiscuss }) {
-  const { data, loading } = model;
-  if (loading || !data?.questions?.length) return null;
-  return <section className="saved-reflection-questions" aria-labelledby="reflection-questions-heading">
-    <h2 id="reflection-questions-heading" className="bk-lab">Questions for you</h2>
-    <ol>
-      {data.questions.map((question, index) => <li key={index} className="bk-q">
-        <span className="bk-meta-s" aria-hidden="true">{index + 1} / {data.questions.length}</span>
-        <p>{question}</p>{onDiscuss && <button className="aj-btn aj-btn-quiet" onClick={() => onDiscuss(index)}>Discuss</button>}
-      </li>)}
-    </ol>
-  </section>;
-}

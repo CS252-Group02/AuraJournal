@@ -97,10 +97,6 @@
 .saved-reflection-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--bk-faint); font: 400 10.5px / 1.4 var(--bk-mono); }
 .saved-reflection-sources a { padding: 0 5px; border: 1px solid var(--bk-line2); border-radius: 4px; color: var(--bk-muted); text-decoration: none; }
 .saved-reflection-sources a:hover { color: var(--bk-text); }
-.saved-reflection-questions ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.bk-q { padding: 14px 16px; border: 1px solid var(--bk-line); border-radius: 10px; }
-.bk-q p { margin: 4px 0 0; font-size: 15.5px; line-height: 1.45; }
-.reflection-right .reflection-ask { margin-top: auto; padding-top: 22px; }
 .reflection-ask .bk-lab { margin-top: 0; }
 .week-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .week-ask p { margin: 0; color: var(--aj-danger); font-size: 12.5px; }
@@ -176,9 +172,6 @@
 .day-preview-heading .aj-btn { flex: none; }
 .day-status, .context-discussion-error { display: grid; justify-items: start; gap: 12px; margin-bottom: 18px; overflow-wrap: anywhere; }
 .entry-reflection-actions { margin-top: 20px; }
-.reflection-navigation { margin-bottom: 22px; }
-.reflection-discussion-actions { margin-top: 22px; }
-.saved-reflection-questions .bk-q .aj-btn { margin-top: 14px; min-height: 44px; }
 .context-discussion-header { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--bk-line); }
 .context-discussion-header .aj-btn { flex: none; }
 .context-discussion-header h2 { min-width: 0; padding-top: 10px; font-size: 14px; line-height: 1.6; font-weight: 500; overflow-wrap: anywhere; }

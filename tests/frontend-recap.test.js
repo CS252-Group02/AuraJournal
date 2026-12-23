@@ -137,7 +137,7 @@ async function loadPage() {
   return module.exports;
 }
 
-test('weekly page shows the pixel week, one AI reflection and a chat shortcut without the old recap panel', async () => {
+test('weekly page shows the pixel week, one AI reflection and a conversation in place of question cards', async () => {
   const page = await loadPage();
   globalThis.__recapPageEntries = { entries: [{ id: 'practice-entry', content: 'Finished an exam.',
     created_at: new Date().toISOString(), updated_at: new Date().toISOString() }], status: 'ready', reload() {} };
@@ -146,7 +146,9 @@ test('weekly page shows the pixel week, one AI reflection and a chat shortcut wi
   assert.match(html, /Moments in Pixels/);
   assert.equal((html.match(/data-memory-date=/g) || []).length, 7);
   assert.equal((html.match(/AI reflection/g) || []).length, 1);
-  assert.match(html, /Discuss week/);
+  assert.match(html, /week-conversation/);
+  assert.match(html, /Saved chats/);
+  assert.doesNotMatch(html, /Questions for you|saved-reflection-questions/);
   assert.doesNotMatch(html, /Generate weekly recap|Key events|Your week’s entries|Questions to sit with/);
   globalThis.__recapPageEntries = { entries: [], status: 'ready', reload() {} };
   const empty = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(page.default)));

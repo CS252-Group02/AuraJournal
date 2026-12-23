@@ -268,8 +268,11 @@ def create_chat(payload: ReflectionChatCreate | None = None, session: Session = 
 
 @router.get('', response_model=ReflectionChatList)
 def list_chats(cursor: Annotated[str | None, Query(max_length=128, pattern=r'^[A-Za-z0-9_\-=]+$')] = None,
+               context: Annotated[str | None, Query(max_length=64)] = None,
                session: Session = Depends(get_session), user: User = Depends(current_user)):
     query = select(ReflectionChat).where(ReflectionChat.user_id == user.id)
+    if context is not None:
+        query = query.where(ReflectionChat.context == context)
     if cursor is not None:
         query = query.where(tuple_(ReflectionChat.updated_at, ReflectionChat.id) < read_cursor(cursor))
     rows = session.scalars(query.order_by(ReflectionChat.updated_at.desc(), ReflectionChat.id.desc())
