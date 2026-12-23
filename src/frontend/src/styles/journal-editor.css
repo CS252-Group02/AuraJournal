@@ -4,10 +4,15 @@
 .journal-editor-prompt { margin-top: 0; }
 .journal-editor-prompts { display: grid; gap: 6px; margin: 0 0 24px; padding: 0; list-style: none; }
 .journal-editor-prompts button {
-  width: 100%; padding: 9px 12px; border: 1px solid var(--bk-line); border-radius: 8px; background: transparent;
+  width: 100%; padding: 9px 12px; border: 1px solid var(--bk-line); border-radius: 8px;
+  background: color-mix(in srgb, var(--aj-soft) 60%, var(--bk-paper));
   color: var(--bk-muted); font: 400 13px / 1.4 var(--bk-sans); text-align: left; cursor: pointer;
 }
-.journal-editor-prompts button:hover:not(:disabled) { border-color: var(--bk-line2); color: var(--bk-text); }
+.journal-editor-prompts button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--aj-gold, #c99238) 45%, var(--bk-line2));
+  background: color-mix(in srgb, var(--aj-soft) 85%, var(--bk-paper));
+  color: var(--bk-text);
+}
 .journal-editor-review { margin-bottom: 20px; }
 .journal-editor-review .bk-h { margin-bottom: 8px; }
 .journal-editor .bk-lab { margin-top: 26px; }

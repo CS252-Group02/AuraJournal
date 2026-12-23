@@ -136,6 +136,7 @@ export function LumiCompanionWidget({
   streakDays: streakDaysProp,
   hasEntryToday: hasEntryTodayProp,
   hasRecapData: hasRecapDataProp,
+  moodLevel: moodLevelProp,
   turnKey,
   turnDirection = 'none',
   isRecordPage = false,
@@ -155,6 +156,7 @@ export function LumiCompanionWidget({
   const streakDays = streakDaysProp ?? signal.streakDays ?? 0;
   const hasEntryToday = hasEntryTodayProp ?? Boolean(signal.hasEntryToday);
   const hasRecapData = hasRecapDataProp ?? Boolean(signal.hasRecapData);
+  const moodLevel = moodLevelProp ?? null;
 
   const [cardOpen, setCardOpen] = useState(false);
   const [mode, setMode] = useState('quote');
@@ -365,6 +367,7 @@ export function LumiCompanionWidget({
     cardOpen,
     hasEntryToday,
     streakDays,
+    moodLevel,
   });
   const activePose = sleepPhase === 'drowsy' ? 'sleepy' : basePose;
 
@@ -431,6 +434,7 @@ export function LumiCompanionWidget({
     isReflecting,
     hasEntryToday,
     streakDays,
+    moodLevel,
   });
 
   const placement = computeCompanionPosition({

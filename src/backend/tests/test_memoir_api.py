@@ -132,10 +132,10 @@ def test_memoir_title_persists_per_user_and_requires_browser_csrf(app):
 
     loaded = asyncio.run(request(app, "GET", "/api/memoir/2026"))
     assert loaded.json()["savedTitle"] == "A Quiet Year"
-    deleted = asyncio.run(request(app, "DELETE", "/api/memoir/2026/title"))
+    deleted = asyncio.run(request(app, "DELETE", "/api/memoir/2026/title", json={}))
     assert deleted.status_code == 204
     assert asyncio.run(request(app, "GET", "/api/memoir/2026")).json()["savedTitle"] is None
-    assert asyncio.run(request(app, "DELETE", "/api/memoir/2026/title")).status_code == 204
+    assert asyncio.run(request(app, "DELETE", "/api/memoir/2026/title", json={})).status_code == 204
 
 
 def test_memoir_title_is_not_returned_for_another_user(app):
@@ -149,7 +149,7 @@ def test_memoir_title_is_not_returned_for_another_user(app):
     loaded = asyncio.run(request(app, "GET", "/api/memoir/2026"))
     assert loaded.status_code == 200
     assert loaded.json()["savedTitle"] is None
-    deleted = asyncio.run(request(app, "DELETE", "/api/memoir/2026/title"))
+    deleted = asyncio.run(request(app, "DELETE", "/api/memoir/2026/title", json={}))
     assert deleted.status_code == 204
     with Session(app.state.engine) as session:
         assert session.query(MemoirTitle).filter_by(user_id=other.id, year=2026).one().title == "Private title"

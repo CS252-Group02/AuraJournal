@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { StatePanel } from '../components/ui/StatePanel.jsx';
 import { LivingMemoirApp } from '../features/memoir/LivingMemoirApp.tsx';
-import { deleteMemoirTitle, loadMemoir, persistMemoirTitle } from '../features/memoir/memoirApi.ts';
+import { deleteMemoirTitle, generateMemoirChapterTitles, loadMemoir, persistMemoirTitle } from '../features/memoir/memoirApi.ts';
 import { StorybookPrompt } from '../features/memoir/StorybookPrompt.tsx';
 import AnnualRecapBook from '../features/recap/AnnualRecapBook.jsx';
 import { personalizeWriterPersona } from '../features/recap/recapApi.js';
@@ -191,6 +191,11 @@ function AnnualRecapPageSession({ userId }) {
     setRecapAutoPlay(true);
   }, [userId, numericYear]);
 
+  const handleGenerateChapterTitles = useCallback(
+    (signal) => generateMemoirChapterTitles(numericYear, { signal }),
+    [numericYear]
+  );
+
   if (promptOpen) {
     return (
       <StorybookPrompt
@@ -262,10 +267,12 @@ function AnnualRecapPageSession({ userId }) {
       <LivingMemoirApp userId={userId}
         recapData={memoirState.data.recap}
         chapters={memoirState.data.chapters}
+        chapterTitlesSource={memoirState.data.chapterTitlesSource}
         initialTitle={memoirState.data.savedTitle}
         initialStage="creation"
         reducedMotion={reducedMotion}
         onPersistTitle={(title) => persistMemoirTitle(numericYear, title)}
+        onGenerateChapterTitles={handleGenerateChapterTitles}
         onBackToRecap={handleBackToRecap}
         onClose={handleClose}
       />

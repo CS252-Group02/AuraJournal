@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
 import hashlib
+import json
 import math
 import re
 from uuid import UUID
@@ -10,17 +11,23 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.services.journal_images import has_owned_image_reference
-from app.models import JournalEntry, MemoirTitle
+from app.models import JournalEntry, MemoirChapterTitles, MemoirTitle
 from app.models.journal_entry import PRIMARY_CATEGORIES
-from app.services.recap_annual import category_distribution
 from app.schemas.memoir import RecapData
+from app.services.journal_images import has_owned_image_reference
+from app.services.memoir_chapter_titles import (
+    CHAPTER_PREFIX_RE,
+    MAX_CHAPTER_TITLE_LENGTH,
+    ChapterDigest,
+    ChapterHighlight,
+    validate_chapter_titles_for_ids,
+)
 from app.services.memoir_segmentation import (
     JournalEntry as SegmentationEntry,
     classify_and_cluster_arc,
     split_into_context_segments,
 )
-from app.services.recap_annual import _archetype, _longest_streak, _peak_time_labels
+from app.services.recap_annual import _archetype, _longest_streak, _peak_time_labels, category_distribution
 
 
 MONTHS = (
@@ -56,6 +63,17 @@ STOPWORDS = {
     "through", "too", "was", "were", "what", "when", "where", "which", "while", "who",
     "will", "with", "would", "you", "your",
 }
+FALLBACK_GENERIC_WORDS = STOPWORDS | {
+    "chapter", "chapters", "day", "days", "entry", "entries", "felt", "feeling",
+    "journal", "kept", "made", "make", "moment", "moments", "much", "need",
+    "note", "notes", "page", "pages", "private", "still", "thing", "things",
+    "thought", "thoughts", "time", "today", "untitled", "very", "week", "went",
+    "work", "wrote", "year",
+}
+GENERIC_TITLE_RE = re.compile(
+    r"^(?:untitled(?:\s+moment)?|moment|entry|journal|note|page|day|test)(?:\s+#?\d+)?$",
+    re.IGNORECASE,
+)
 
 
 def _category_group(category: str | None) -> str:
@@ -88,6 +106,15 @@ def _mood_label(entry: JournalEntry) -> str:
     return "Steady"
 
 
+def _dominant_mood(entries: list[JournalEntry]) -> str:
+    recorded = [_mood_label(entry) for entry in entries if entry.mood_record is not None]
+    if not recorded:
+        return "Unrecorded"
+    counts = Counter(recorded)
+    order = ("Hopeful", "Steady", "Heavy")
+    return max(order, key=lambda mood: (counts[mood], -order.index(mood)))
+
+
 def _short_title(entry: JournalEntry) -> str:
     if entry.title and entry.title.strip():
         return entry.title.strip()[:64]
@@ -99,9 +126,9 @@ def _story_date(entry: JournalEntry) -> str:
     return entry.journal_date.strftime("%b %d")
 
 
-def _story_excerpt(content: str) -> str:
+def _story_excerpt(content: str, limit: int = 160) -> str:
     clean = " ".join(content.split())
-    return clean[:160] + ("…" if len(clean) > 160 else "")
+    return clean[:limit] + ("…" if len(clean) > limit else "")
 
 
 def _verified_image_url(entry: JournalEntry, image_storage) -> str | None:
@@ -190,9 +217,197 @@ def _path_for_points(points: list[tuple[float, float]]) -> str:
     return path
 
 
-def _build_chapters(entries: list[JournalEntry], image_storage=None) -> list[dict]:
+def _clamp_chapter_title(raw: str) -> str:
+    cleaned = " ".join(raw.split()).strip(" \"'“”‘’")
+    cleaned = CHAPTER_PREFIX_RE.sub("", cleaned).strip()
+    if len(cleaned) <= MAX_CHAPTER_TITLE_LENGTH:
+        return cleaned
+    trimmed = cleaned[: MAX_CHAPTER_TITLE_LENGTH - 1].rsplit(" ", 1)[0].rstrip(" ,;:-–—")
+    if len(trimmed) < 8:
+        trimmed = cleaned[: MAX_CHAPTER_TITLE_LENGTH - 1].rstrip()
+    return f"{trimmed}…"
+
+
+def _chapter_keywords_by_group(chapter_entry_groups: list[list[JournalEntry]]) -> list[list[str]]:
+    """Extract distinctive per-chapter keywords using cross-chapter TF-ICF."""
+    counters: list[Counter[str]] = []
+    doc_freq: Counter[str] = Counter()
+    for entries in chapter_entry_groups:
+        counts: Counter[str] = Counter()
+        for entry in entries:
+            text = f"{entry.title or ''} {entry.content}"
+            for token in re.findall(r"[^\W\d_]{3,}", text.casefold()):
+                if token in FALLBACK_GENERIC_WORDS:
+                    continue
+                counts[token] += 1
+        counters.append(counts)
+        for token in counts:
+            doc_freq[token] += 1
+
+    total_chapters = max(1, len(chapter_entry_groups))
+    ranked_per_chapter: list[list[str]] = []
+    for counts in counters:
+        scored = sorted(
+            counts.items(),
+            key=lambda item: (
+                -(item[1] * (1.0 + math.log((1.0 + total_chapters) / (1.0 + doc_freq[item[0]])))),
+                -item[1],
+                item[0],
+            ),
+        )
+        ranked_per_chapter.append([word for word, _ in scored[:6]])
+    return ranked_per_chapter
+
+
+def _fallback_chapter_title(
+    chapter_index: int,
+    chapter_entries: list[JournalEntry],
+    arcs: list[dict],
+    category: str,
+    keywords: list[str],
+    used_titles: set[str],
+) -> str:
+    """Create a meaningful, unique fallback chapter title grounded in entries."""
+    by_id = {str(entry.id): entry for entry in chapter_entries}
+    candidates: list[str] = []
+
+    hero_arcs = sorted(
+        arcs,
+        key=lambda arc: (arc["heroStory"]["keepsakeScore"], arc["totalEntries"], -arc["index"]),
+        reverse=True,
+    )
+    for arc in hero_arcs:
+        entry = by_id.get(arc["heroStory"]["id"])
+        explicit_title = entry.title.strip() if entry and entry.title else ""
+        if explicit_title and not GENERIC_TITLE_RE.match(explicit_title):
+            candidates.append(explicit_title)
+
+    start_month = MONTHS[chapter_entries[0].journal_date.month - 1]
+    end_month = MONTHS[chapter_entries[-1].journal_date.month - 1]
+    month_span = start_month if start_month == end_month else f"{start_month[:3]}–{end_month[:3]}"
+    category_name = CATEGORY_DISPLAY[category][0]
+
+    if len(keywords) >= 2:
+        pair = f"{keywords[0].title()} & {keywords[1].title()}"
+        candidates.append(pair)
+        candidates.append(f"{start_month}: {pair}")
+    elif len(keywords) == 1:
+        candidates.append(f"{start_month} {keywords[0].title()} Notes")
+        candidates.append(f"Pages of {keywords[0].title()}")
+
+    candidates.append(f"{month_span} {category_name} Pages")
+    candidates.append(f"{start_month} · {CHAPTER_NAMES[category]}")
+    candidates.append(CHAPTER_NAMES[category])
+    candidates.append(f"{CHAPTER_NAMES[category]} ({_date_range(chapter_entries)})")
+    candidates.append(f"{CHAPTER_NAMES[category]} {ROMAN[chapter_index]}")
+
+    for candidate in candidates:
+        title = _clamp_chapter_title(candidate)
+        if len(title) >= 2 and title.casefold() not in used_titles:
+            used_titles.add(title.casefold())
+            return title
+
+    fallback = _clamp_chapter_title(f"{CHAPTER_NAMES[category]} {ROMAN[chapter_index]}")
+    used_titles.add(fallback.casefold())
+    return fallback
+
+
+def chapters_signature(chapter_entry_groups: list[tuple[str, list[JournalEntry]]]) -> str:
+    """Deterministic SHA-256 fingerprint of a year's chapter segmentation and entries."""
+    payload = [
+        {
+            "id": chapter_id,
+            "entries": [
+                [
+                    str(entry.id),
+                    entry.content_version if entry.content_version is not None else 1,
+                    entry.journal_date.isoformat(),
+                    (entry.title or "").strip(),
+                    entry.category or "",
+                    hashlib.blake2b(entry.content.encode("utf-8"), digest_size=8).hexdigest(),
+                ]
+                for entry in entries
+            ],
+        }
+        for chapter_id, entries in chapter_entry_groups
+    ]
+    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _build_chapter_digests(
+    chapters: list[dict],
+    chapter_entry_groups: list[tuple[str, list[JournalEntry]]],
+    keywords_by_chapter: list[list[str]],
+) -> list[ChapterDigest]:
+    digests: list[ChapterDigest] = []
+    for chapter, (_, chapter_entries), keywords in zip(chapters, chapter_entry_groups, keywords_by_chapter):
+        by_id = {str(entry.id): entry for entry in chapter_entries}
+        seen_ids: set[str] = set()
+        highlights: list[ChapterHighlight] = []
+
+        for arc in chapter["arcs"]:
+            hero = arc["heroStory"]
+            if hero["id"] in seen_ids:
+                continue
+            entry = by_id.get(hero["id"])
+            if entry is None:
+                continue
+            seen_ids.add(hero["id"])
+            highlights.append(
+                ChapterHighlight(
+                    date=hero["date"],
+                    title=_short_title(entry)[:80],
+                    excerpt=_story_excerpt(entry.content, limit=240),
+                )
+            )
+            if len(highlights) >= 8:
+                break
+
+        if len(highlights) < 8:
+            all_stories = sorted(
+                (story for arc in chapter["arcs"] for story in arc["sideStories"]),
+                key=lambda story: (story["keepsakeScore"], story["date"], story["id"]),
+                reverse=True,
+            )
+            for story in all_stories:
+                if story["id"] in seen_ids:
+                    continue
+                entry = by_id.get(story["id"])
+                if entry is None:
+                    continue
+                seen_ids.add(story["id"])
+                highlights.append(
+                    ChapterHighlight(
+                        date=story["date"],
+                        title=_short_title(entry)[:80],
+                        excerpt=_story_excerpt(entry.content, limit=240),
+                    )
+                )
+                if len(highlights) >= 8:
+                    break
+
+        digests.append(
+            ChapterDigest(
+                id=chapter["id"],
+                date_range=chapter["dateRange"],
+                dominant_category=_chapter_category(chapter_entries),
+                dominant_mood=_dominant_mood(chapter_entries),
+                entry_count=len(chapter_entries),
+                keywords=keywords[:6],
+                highlights=highlights,
+            )
+        )
+    return digests
+
+
+def build_chapter_bundle(
+    entries: list[JournalEntry],
+    image_storage=None,
+) -> tuple[list[dict], list[tuple[str, list[JournalEntry]]], str, list[ChapterDigest]]:
+    """Build segmented memoir chapters alongside their signature and bounded AI digests."""
     if not entries:
-        return []
+        return [], [], chapters_signature([]), []
     images = {entry.id: _verified_image_url(entry, image_storage) for entry in entries}
     source = [
         SegmentationEntry(
@@ -210,16 +425,27 @@ def _build_chapters(entries: list[JournalEntry], image_storage=None) -> list[dic
         )
         for entry in entries
     ]
-    chapter_groups = split_into_context_segments(source, target_segments=5, min_per_segment=12, window=6)
+    chapter_groups = split_into_context_segments(source, target_segments=5, min_per_segment=12, window=6)[:5]
     by_id = {str(entry.id): entry for entry in entries}
-    chapters = []
-    for chapter_index, group in enumerate(chapter_groups[:5]):
-        chapter_entries = [by_id[item.id] for item in group]
+    raw_entry_groups = [[by_id[item.id] for item in group] for group in chapter_groups]
+    keywords_by_chapter = _chapter_keywords_by_group(raw_entry_groups)
+
+    chapters: list[dict] = []
+    chapter_entry_groups: list[tuple[str, list[JournalEntry]]] = []
+    used_titles: set[str] = set()
+
+    for chapter_index, (group, chapter_entries, keywords) in enumerate(
+        zip(chapter_groups, raw_entry_groups, keywords_by_chapter)
+    ):
+        chapter_id = f"ch{chapter_index + 1}"
+        chapter_entry_groups.append((chapter_id, chapter_entries))
         category = _chapter_category(chapter_entries)
         theme, palette = _chapter_theme(chapter_entries[0].journal_date.month)
         arc_count = min(5, len(group))
         minimum = max(1, len(group) // arc_count)
-        arc_groups = split_into_context_segments(group, target_segments=arc_count, min_per_segment=minimum, window=min(6, len(group)))
+        arc_groups = split_into_context_segments(
+            group, target_segments=arc_count, min_per_segment=minimum, window=min(6, len(group))
+        )
         positions = _arc_positions(len(arc_groups), chapter_index)
         arcs = []
         for arc_index, arc_group in enumerate(arc_groups):
@@ -228,8 +454,14 @@ def _build_chapters(entries: list[JournalEntry], image_storage=None) -> list[dic
             score_by_id = {item.id: item.keepsake_score for item in arc_group}
             clustered_by_id = {item["id"]: item["clustered"] for item in clustered["side_stories"]}
             stories = [
-                _side_story(entry, score_by_id[str(entry.id)], index, len(arc_entries), clustered_by_id[str(entry.id)],
-                            image_url=images[entry.id])
+                _side_story(
+                    entry,
+                    score_by_id[str(entry.id)],
+                    index,
+                    len(arc_entries),
+                    clustered_by_id[str(entry.id)],
+                    image_url=images[entry.id],
+                )
                 for index, entry in enumerate(arc_entries)
             ]
             hero = max(stories, key=lambda story: (story["keepsakeScore"], story["date"], story["id"]))
@@ -261,11 +493,11 @@ def _build_chapters(entries: list[JournalEntry], image_storage=None) -> list[dic
 
         start_month = chapter_entries[0].journal_date.month
         chapter_category_name = CATEGORY_DISPLAY[category][0]
-        title = CHAPTER_NAMES[category]
-        if any(chapter["title"] == title for chapter in chapters):
-            title = f"{title} {ROMAN[chapter_index]}"
+        title = _fallback_chapter_title(
+            chapter_index, chapter_entries, arcs, category, keywords, used_titles
+        )
         chapters.append({
-            "id": f"ch{chapter_index + 1}",
+            "id": chapter_id,
             "roman": ROMAN[chapter_index],
             "title": title,
             "dateRange": _date_range(chapter_entries),
@@ -276,6 +508,14 @@ def _build_chapters(entries: list[JournalEntry], image_storage=None) -> list[dic
             "pathD": _path_for_points(positions),
             "arcs": arcs,
         })
+
+    signature = chapters_signature(chapter_entry_groups)
+    digests = _build_chapter_digests(chapters, chapter_entry_groups, keywords_by_chapter)
+    return chapters, chapter_entry_groups, signature, digests
+
+
+def _build_chapters(entries: list[JournalEntry], image_storage=None) -> list[dict]:
+    chapters, _, _, _ = build_chapter_bundle(entries, image_storage)
     return chapters
 
 
@@ -414,8 +654,8 @@ def _local_hour(entry: JournalEntry, tz_offset_minutes: int) -> int:
     return (utc_time + timedelta(minutes=tz_offset_minutes)).hour
 
 
-def build_memoir(session: Session, user_id: UUID, year: int, tz_offset_minutes: int = 0, image_storage=None) -> dict:
-    entries = list(session.scalars(
+def entries_for_year(session: Session, user_id: UUID, year: int) -> list[JournalEntry]:
+    return list(session.scalars(
         select(JournalEntry)
         .options(selectinload(JournalEntry.image), selectinload(JournalEntry.mood_record))
         .where(
@@ -425,7 +665,44 @@ def build_memoir(session: Session, user_id: UUID, year: int, tz_offset_minutes: 
         )
         .order_by(JournalEntry.journal_date, JournalEntry.created_at, JournalEntry.id)
     ))
-    chapters = _build_chapters(entries, image_storage)
+
+
+def cached_chapter_titles(
+    session: Session,
+    user_id: UUID,
+    year: int,
+    signature: str,
+    expected_ids: list[str],
+) -> dict[str, str] | None:
+    if not expected_ids:
+        return None
+    cached = session.scalar(select(MemoirChapterTitles).where(
+        MemoirChapterTitles.user_id == user_id,
+        MemoirChapterTitles.year == year,
+    ))
+    if cached is None or cached.source != "groq" or cached.chapters_signature != signature:
+        return None
+    if not isinstance(cached.titles_json, dict):
+        return None
+    try:
+        return validate_chapter_titles_for_ids(
+            {"chapters": [{"id": key, "title": value} for key, value in cached.titles_json.items()]},
+            expected_ids,
+        )
+    except Exception:
+        return None
+
+
+def build_memoir(session: Session, user_id: UUID, year: int, tz_offset_minutes: int = 0, image_storage=None) -> dict:
+    entries = entries_for_year(session, user_id, year)
+    chapters, _, signature, _ = build_chapter_bundle(entries, image_storage)
+    expected_ids = [chapter["id"] for chapter in chapters]
+    chapter_titles_source = "fallback"
+    cached = cached_chapter_titles(session, user_id, year, signature, expected_ids)
+    if cached is not None:
+        for chapter in chapters:
+            chapter["title"] = cached[chapter["id"]]
+        chapter_titles_source = "groq"
     saved_title = session.scalar(select(MemoirTitle.title).where(
         MemoirTitle.user_id == user_id,
         MemoirTitle.year == year,
@@ -434,4 +711,5 @@ def build_memoir(session: Session, user_id: UUID, year: int, tz_offset_minutes: 
         "recap": _build_recap(entries, year, tz_offset_minutes, len(chapters)),
         "chapters": chapters,
         "savedTitle": saved_title,
+        "chapterTitlesSource": chapter_titles_source,
     }

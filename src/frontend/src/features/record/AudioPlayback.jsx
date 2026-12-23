@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
+function notifyVoicePlayback(playing) {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('aurajournal:voice-playback', { detail: { playing: Boolean(playing) } }));
+  }
+}
+
 export default function AudioPlayback({ url }) {
   const audio = useRef(null);
   const active = useRef(false);
@@ -12,6 +18,7 @@ export default function AudioPlayback({ url }) {
     element.src = url;
     return () => {
       active.current = false;
+      notifyVoicePlayback(false);
       element.pause();
       element.removeAttribute('src');
       element.load();
@@ -36,10 +43,10 @@ export default function AudioPlayback({ url }) {
         controls
         preload="metadata"
         aria-label="Your recorded audio"
-        onPlay={() => { setPlaying(true); setError(''); }}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-        onError={() => { setPlaying(false); setError('This audio could not be played. Try replaying it or reset to record again.'); }}
+        onPlay={() => { setPlaying(true); setError(''); notifyVoicePlayback(true); }}
+        onPause={() => { setPlaying(false); notifyVoicePlayback(false); }}
+        onEnded={() => { setPlaying(false); notifyVoicePlayback(false); }}
+        onError={() => { setPlaying(false); notifyVoicePlayback(false); setError('This audio could not be played. Try replaying it or reset to record again.'); }}
       />
       <button type="button" className="record-action" onClick={replay} disabled={playing}>Replay recording</button>
       {error && <p className="record-feedback record-error" role="alert">{error}</p>}

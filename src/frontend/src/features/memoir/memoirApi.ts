@@ -1,5 +1,5 @@
 import { api } from "../../lib/api.js";
-import type { MemoirResponse } from "./types";
+import type { ChapterTitlesResponse, MemoirResponse } from "./types";
 
 type ApiOptions = { method?: string; body?: unknown; signal?: AbortSignal };
 const request = api as unknown as (path: string, options?: ApiOptions) => Promise<unknown>;
@@ -19,4 +19,15 @@ export async function persistMemoirTitle(year: number, title: string): Promise<v
 
 export async function deleteMemoirTitle(year: number): Promise<void> {
   await request(`/api/memoir/${encodeURIComponent(year)}/title`, { method: "DELETE" });
+}
+
+export function generateMemoirChapterTitles(
+  year: number,
+  { forceRefresh = false, signal }: { forceRefresh?: boolean; signal?: AbortSignal } = {}
+): Promise<ChapterTitlesResponse> {
+  return request(`/api/memoir/${encodeURIComponent(year)}/chapter-titles`, {
+    method: "POST",
+    body: { force_refresh: Boolean(forceRefresh) },
+    signal,
+  }) as Promise<ChapterTitlesResponse>;
 }

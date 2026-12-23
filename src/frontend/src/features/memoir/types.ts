@@ -124,4 +124,11 @@ export interface MemoirResponse {
   recap: RecapData;
   chapters: MemoirChapter[];
   savedTitle?: string | null;
+  chapterTitlesSource?: "groq" | "fallback";
+}
+
+export interface ChapterTitlesResponse {
+  titles: Record<string, string>;
+  source: "groq" | "fallback";
+  cached: boolean;
 }

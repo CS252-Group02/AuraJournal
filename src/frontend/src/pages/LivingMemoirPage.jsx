@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { StatePanel } from '../components/ui/StatePanel.jsx';
 import LivingMemoirApp from '../features/memoir/LivingMemoirApp.tsx';
-import { loadMemoir, persistMemoirTitle } from '../features/memoir/memoirApi.ts';
+import { generateMemoirChapterTitles, loadMemoir, persistMemoirTitle } from '../features/memoir/memoirApi.ts';
 import { usePreferences } from '../features/settings/usePreferences.js';
 
 import { useAuth } from '../auth/Auth.jsx';
@@ -40,6 +40,11 @@ function LivingMemoirPageSession({ userId }) {
     load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  const handleGenerateChapterTitles = useCallback(
+    (signal) => generateMemoirChapterTitles(year, { signal }),
+    [year]
+  );
 
   if (!Number.isInteger(year) || year < 1970 || year > 2100) {
     return (
@@ -81,10 +86,12 @@ function LivingMemoirPageSession({ userId }) {
     <LivingMemoirApp userId={userId}
       recapData={state.data.recap}
       chapters={state.data.chapters}
+      chapterTitlesSource={state.data.chapterTitlesSource}
       initialTitle={state.data.savedTitle}
       initialStage="creation"
       reducedMotion={reducedMotion}
       onPersistTitle={(title) => persistMemoirTitle(year, title)}
+      onGenerateChapterTitles={handleGenerateChapterTitles}
       onBackToRecap={() => {
         saveMemoirProgress(userId, year, { mode: 'recap', recapSpread: 4 });
         navigate(`/recap/${year}`);

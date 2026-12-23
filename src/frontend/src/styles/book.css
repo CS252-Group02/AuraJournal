@@ -58,7 +58,7 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 .book-run {
   flex: none; display: flex; align-items: center; gap: 12px; min-height: 24px;
   margin-bottom: 22px; padding-bottom: 10px; border-bottom: 1px solid var(--bk-line);
-  font: 400 10.5px / 1.4 var(--bk-mono); letter-spacing: .04em; color: var(--bk-faint);
+  font: 400 10.5px / 1.4 var(--bk-mono); letter-spacing: .08em; color: var(--bk-faint);
 }
 .book-run-start { flex: 1 0 auto; max-width: 70%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .book-run-end { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -70,7 +70,7 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 }
 .book-foot {
   flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--bk-line);
+  margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--bk-line2);
 }
 .book-foot .gap { flex: 1; }
 .book > .journal-create--floating { position: absolute; z-index: 4; right: 20px; bottom: 20px; }
@@ -208,6 +208,7 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 .bk-dot.tone-sky { background: color-mix(in srgb, var(--tone-sky) 60%, var(--aj-ink)); }
 .bk-cat {
   display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border: 1px solid var(--bk-line2); border-radius: 5px;
+  background: color-mix(in srgb, var(--aj-soft) 55%, var(--bk-paper));
   font: 400 10.5px / 1 var(--bk-mono); color: var(--bk-muted); white-space: nowrap;
 }
 
@@ -216,7 +217,7 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 .bk-day { display: flex; align-items: flex-end; gap: 12px; }
 .bk-day b { font-size: 84px; font-weight: 300; letter-spacing: -.05em; line-height: .85; }
 .bk-day span { padding-bottom: 4px; color: var(--bk-muted); font-size: 14px; line-height: 1.35; }
-.bk-quote { max-width: 380px; margin: 22px 0; padding-left: 14px; border-left: 2px solid var(--bk-line2); font-size: 17px; line-height: 1.5; }
+.bk-quote { max-width: 380px; margin: 22px 0; padding-left: 14px; border-left: 2.5px solid var(--aj-gold, #c99238); font-size: 17px; line-height: 1.5; }
 
 .bk-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-block: 1px solid var(--bk-line); }
 .bk-meta > div { padding: 10px 0 11px; min-width: 0; }
@@ -235,6 +236,7 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 .bk-row {
   display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center;
   padding: 8px 10px 8px 8px; border: 1px solid var(--bk-line); border-radius: 10px; text-decoration: none; color: inherit;
+  background: color-mix(in srgb, var(--aj-soft) 55%, var(--bk-paper));
 }
 .bk-row:hover { background: var(--bk-hover); }
 .bk-row.is-current { border-color: var(--bk-line2); background: var(--bk-raise); }
@@ -246,6 +248,7 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 .bk-choice {
   display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin: 0 0 10px;
   border: 1px solid var(--bk-line2); border-radius: 10px; color: inherit; text-decoration: none;
+  background: color-mix(in srgb, var(--aj-soft) 55%, var(--bk-paper));
   transition: background-color 150ms ease-out, transform 150ms ease-out;
 }
 .bk-choice:hover { background: var(--bk-hover); transform: translateY(-1px); }
@@ -261,7 +264,10 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 .bk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .bk-two .bk-choice { flex-direction: column; align-items: flex-start; gap: 12px; margin: 0; }
 
-.bk-ruled { background: repeating-linear-gradient(180deg, transparent 0 27px, var(--bk-line) 27px 28px); line-height: 28px; background-attachment: local; }
+.bk-ruled {
+  background: repeating-linear-gradient(180deg, transparent 0 27px, color-mix(in srgb, var(--aj-gold, #c99238) 22%, var(--bk-line)) 27px 28px);
+  line-height: 28px; background-attachment: local;
+}
 .bk-prose { font-size: 14.5px; line-height: 28px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .bk-btn, .book .aj-btn {
@@ -281,7 +287,8 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 .bk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .bk-chip, .book .bk-chips .aj-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; min-height: 28px; padding: 0 10px;
-  border: 1px solid var(--bk-line2); border-radius: 7px; background: transparent; color: var(--bk-muted);
+  border: 1px solid var(--bk-line2); border-radius: 7px;
+  background: color-mix(in srgb, var(--aj-soft) 55%, var(--bk-paper)); color: var(--bk-muted);
   font: 400 12px / 1 var(--bk-sans); cursor: pointer;
 }
 .bk-chip small, .book .bk-chips .aj-btn small { font: 400 9.5px / 1 var(--bk-mono); color: var(--bk-faint); }
@@ -322,7 +329,10 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 .bk-prev b { display: block; font-size: 13.5px; font-weight: 500; }
 .bk-prev p { margin-top: 3px; color: var(--bk-muted); font-size: 12.5px; line-height: 1.5; }
 
-.bk-note { padding: 14px 16px; border: 1px solid var(--bk-line); border-radius: 10px; }
+.bk-note {
+  padding: 14px 16px; border: 1px solid var(--bk-line); border-radius: 10px;
+  background: color-mix(in srgb, var(--aj-soft) 55%, var(--bk-paper));
+}
 .bk-note .bk-meta-s { display: block; margin-bottom: 4px; }
 .bk-empty { padding: 18px 0; color: var(--bk-muted); }
 .book:has(> .journal-create--floating) .book-right > .book-scroll { padding-bottom: 76px; }
@@ -354,3 +364,68 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 .book > .journal-create--floating .floating-record:hover { background: var(--bk-btn); filter: brightness(.94); }
 .book > .journal-create--floating .journal-method-toggle { border: 1px solid var(--bk-line2); background: var(--bk-paper); color: var(--bk-muted);
   box-shadow: 0 4px 12px color-mix(in srgb, var(--aj-shadow) 10%, transparent); }
+
+/* Exact Annual Recap warm ivory/cream/forest-green harmony across Light mode notebooks,
+   regardless of any previously saved light palette (e.g. github). Dark mode stays untouched. */
+:root:not([data-theme="dark"]) :is(.book, .book-turn, .shell-navigation-dialog, .music-widget) {
+  --aj-bg: #faf6ee;
+  --aj-surface: #fdfaf3;
+  --aj-elevated: #fdfaf3;
+  --aj-ink: #2c2620;
+  --aj-body-text: #4c433a;
+  --aj-muted: #6e6459;
+  --aj-line: rgba(44, 38, 32, 0.12);
+  --aj-accent: #527358;
+  --aj-accent-strong: #2c3e32;
+  --aj-soft: #f3ecde;
+  --aj-hover: #ebe1ce;
+  --aj-focus: #527358;
+  --aj-on-accent: #faf6ee;
+  --aj-danger: #b54534;
+  --aj-shadow: #221b14;
+  --bk-paper: #faf6ee;
+  --bk-text: #2c2620;
+  --bk-muted: #6e6459;
+  --bk-faint: #a69b8d;
+  --bk-raise: #f3ecde;
+  --bk-hover: #ede3d0;
+  --bk-line: rgba(44, 38, 32, 0.12);
+  --bk-line2: rgba(44, 38, 32, 0.18);
+  --bk-field: #fdfaf3;
+  --bk-btn: #2c3e32;
+  --bk-btn-ink: #faf6ee;
+  --bk-shade: rgba(44, 38, 32, 0.10);
+  --book-edge: #e5dccb;
+  --book-gap: #f4eee2;
+  --book-rim: rgba(34, 27, 20, 0.24);
+  --book-cover: #2c3e32;
+}
+
+:root:not([data-theme="dark"]):has(.book) {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 250, 240, 0.72), transparent 52%),
+    radial-gradient(circle at 82% 85%, rgba(201, 146, 56, 0.14), transparent 48%),
+    linear-gradient(180deg, #ede5d8 0%, #dfd4c2 100%) fixed;
+}
+
+:root:not([data-theme="dark"]) .book-cover {
+  background: linear-gradient(145deg, #2c3e32 0%, #1e2c23 100%);
+  box-shadow:
+    0 28px 60px rgba(34, 27, 20, 0.22),
+    0 4px 12px rgba(34, 27, 20, 0.1),
+    inset 0 0 0 1px rgba(231, 190, 106, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+@media (min-width: 1180px) {
+  :root:not([data-theme="dark"]) .book-left {
+    background:
+      linear-gradient(to left, rgba(44, 38, 32, 0.10), transparent 36px),
+      linear-gradient(90deg, var(--bk-paper) 88%, #f1e9da 100%);
+  }
+  :root:not([data-theme="dark"]) .book-right {
+    background:
+      linear-gradient(to right, rgba(44, 38, 32, 0.08), transparent 36px),
+      linear-gradient(270deg, var(--bk-paper) 88%, #f1e9da 100%);
+  }
+}

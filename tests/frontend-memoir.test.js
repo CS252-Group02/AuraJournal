@@ -131,8 +131,24 @@ test('memoir API is user-year scoped and uses the application API helper', async
   assert.match(api, /`\/api\/memoir\/\$\{encodeURIComponent\(year\)\}/);
   assert.match(api, /method: "POST"/);
   assert.match(api, /\/title/);
+  assert.match(api, /\/chapter-titles/);
+  assert.match(api, /generateMemoirChapterTitles/);
   assert.match(routes, /path="\/memoir"/);
   assert.match(routes, /path="\/memoir\/:year"/);
+});
+
+test('living memoir automatically hydrates AI chapter titles online and skips offline', async () => {
+  const app = await source('LivingMemoirApp.tsx');
+  const annualPage = await readFile(new URL('../src/frontend/src/pages/AnnualRecapPage.jsx', import.meta.url), 'utf8');
+  const memoirPage = await readFile(new URL('../src/frontend/src/pages/LivingMemoirPage.jsx', import.meta.url), 'utf8');
+  assert.match(app, /chapterTitlesSource\?: "groq" \| "fallback"/);
+  assert.match(app, /onGenerateChapterTitles\?:/);
+  assert.match(app, /if \(offline \|\| !onGenerateChapterTitles \|\| sourceChapters\.length === 0 \|\| chapterTitlesSource === "groq"\)/);
+  assert.match(app, /setChapterTitleOverrides/);
+  assert.match(annualPage, /generateMemoirChapterTitles/);
+  assert.match(annualPage, /chapterTitlesSource=\{memoirState\.data\.chapterTitlesSource\}/);
+  assert.match(memoirPage, /generateMemoirChapterTitles/);
+  assert.match(memoirPage, /chapterTitlesSource=\{state\.data\.chapterTitlesSource\}/);
 });
 
 test('storybook uses Midnight-Indigo palette, fixes #0005 peeking Lumi, restores StoryModal art, and mirrors reduced motion', async () => {
