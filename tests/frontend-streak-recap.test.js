@@ -498,6 +498,221 @@ test('AnnualRecapBook renders cover, includes .aj-recap__lumi-host, and omits Ty
   );
   assert.doesNotMatch(source, /Typed ·/);
   assert.doesNotMatch(source, /Voice ·/);
-  assert.match(source, /apiPng/);
-  assert.match(source, /URL\.revokeObjectURL/);
+  assert.doesNotMatch(source, /Open Living Memoir/);
+  assert.match(source, /isInteractiveTarget/);
+  assert.match(source, /isEditableTarget/);
+});
+
+test('AnnualRecapBook Slide 2 renders Night Material dome, Day Rhythm, Cozy Tea Lumi, month readout, and empty-year state', async () => {
+  const AnnualRecapBook = await loadComponent(
+    '../src/frontend/src/features/recap/AnnualRecapBook.jsx',
+    { mockLumi: true }
+  );
+
+  const slide2Html = renderToStaticMarkup(
+    React.createElement(AnnualRecapBook, {
+      initialSpread: 2,
+      reducedMotion: true,
+      data: {
+        year: 2026,
+        totalPages: 42,
+        activeDays: 30,
+        totalWords: 12000,
+        longestStreak: 9,
+        longestStreakRange: 'May 1 – May 9',
+        monthlyCounts: [1, 2, 3, 4, 5, 6, 4, 3, 2, 21, 5, 3],
+        peakHourLabel: '8:26 PM',
+        peakWindowLabel: 'Quiet night writer',
+        dayRhythm: [
+          { label: 'Dawn', percent: 10, isPrimary: false },
+          { label: 'Midday', percent: 15, isPrimary: false },
+          { label: 'Dusk', percent: 25, isPrimary: false },
+          { label: 'Night', percent: 50, isPrimary: true },
+        ],
+        archetypeTitle: 'The Lantern Keeper',
+        archetypeLine: 'Steady pages.',
+      },
+    })
+  );
+
+  assert.match(slide2Html, /October: 21 pages written/);
+  assert.match(slide2Html, /aj-recap__night-card/);
+  assert.match(slide2Html, /aj-recap__twinkle-star/);
+  assert.match(slide2Html, /8:26 PM/);
+  assert.match(slide2Html, /Quiet night writer/);
+  assert.match(slide2Html, /aj-recap__rhythm-tile is-primary/);
+  for (const label of ['Dawn', 'Midday', 'Dusk', 'Night']) {
+    assert.match(slide2Html, new RegExp(label));
+  }
+  assert.match(slide2Html, /Cozy Tea Lumi/);
+
+  const emptySlide2Html = renderToStaticMarkup(
+    React.createElement(AnnualRecapBook, {
+      initialSpread: 2,
+      reducedMotion: true,
+      data: {
+        year: 2026,
+        totalPages: 0,
+        activeDays: 0,
+        totalWords: 0,
+        longestStreak: 0,
+        longestStreakRange: '—',
+        monthlyCounts: Array(12).fill(0),
+        peakHourLabel: '—',
+        peakWindowLabel: '—',
+        dayRhythm: [
+          { label: 'Dawn', percent: 0, isPrimary: true },
+          { label: 'Midday', percent: 0, isPrimary: false },
+          { label: 'Dusk', percent: 0, isPrimary: false },
+          { label: 'Night', percent: 0, isPrimary: false },
+        ],
+      },
+    })
+  );
+
+  assert.match(emptySlide2Html, /Your quiet hour will appear here/);
+  assert.match(emptySlide2Html, />—</);
+  assert.doesNotMatch(emptySlide2Html, /aj-recap__rhythm-tile is-primary/);
+});
+
+test('AnnualRecapBook Slide 3 renders real categories donut, Lumi Portrait, and opt-in AI consent without sample categories', async () => {
+  const AnnualRecapBook = await loadComponent(
+    '../src/frontend/src/features/recap/AnnualRecapBook.jsx',
+    { mockLumi: true }
+  );
+
+  const slide3FallbackHtml = renderToStaticMarkup(
+    React.createElement(AnnualRecapBook, {
+      initialSpread: 3,
+      reducedMotion: true,
+      data: {
+        year: 2026,
+        totalPages: 25,
+        categories: [
+          { id: 'personal', name: 'Personal', percent: 40, count: 10, color: '#d5a349' },
+          { id: 'study', name: 'Study', percent: 24, count: 6, color: '#4e7d8a' },
+          { id: 'work', name: 'Work', percent: 16, count: 4, color: '#2f5640' },
+          { id: 'habits', name: 'Habits', percent: 12, count: 3, color: '#c66f4b' },
+          { id: 'other', name: 'Other', percent: 4, count: 1, color: '#7d7396' },
+          { id: 'uncategorized', name: 'Uncategorized', percent: 4, count: 1, color: '#9a8f7e' },
+        ],
+        writerPersona: {
+          title: 'The Quiet Observer',
+          description: 'Steady reflections across ordinary days.',
+          dominantCategory: 'personal',
+          source: 'fallback',
+          cached: false,
+        },
+      },
+    })
+  );
+
+  assert.match(slide3FallbackHtml, /aj-recap__donut/);
+  assert.match(slide3FallbackHtml, /aj-recap__portrait-card/);
+  for (const name of ['Personal', 'Study', 'Work', 'Habits', 'Other', 'Uncategorized']) {
+    assert.match(slide3FallbackHtml, new RegExp(name));
+  }
+  assert.doesNotMatch(slide3FallbackHtml, /Quiet Reflections|Craft &amp; Building|People &amp; Rhythm|study_work/);
+  assert.match(slide3FallbackHtml, /The Quiet Observer/);
+  assert.match(slide3FallbackHtml, /Personalize with Lumi AI/);
+  assert.match(slide3FallbackHtml, /Sends only aggregate category % — never journal text/);
+
+  const slide3GroqHtml = renderToStaticMarkup(
+    React.createElement(AnnualRecapBook, {
+      initialSpread: 3,
+      reducedMotion: true,
+      data: {
+        year: 2026,
+        totalPages: 25,
+        categories: [
+          { id: 'personal', name: 'Personal', percent: 40, count: 10, color: '#d5a349' },
+          { id: 'study', name: 'Study', percent: 24, count: 6, color: '#4e7d8a' },
+          { id: 'work', name: 'Work', percent: 16, count: 4, color: '#2f5640' },
+          { id: 'habits', name: 'Habits', percent: 12, count: 3, color: '#c66f4b' },
+          { id: 'other', name: 'Other', percent: 8, count: 2, color: '#7d7396' },
+          { id: 'uncategorized', name: 'Uncategorized', percent: 0, count: 0, color: '#9a8f7e' },
+        ],
+        writerPersona: {
+          title: 'The Midnight Archivist',
+          description: 'You weave quiet observation with steady inquiry.',
+          dominantCategory: 'personal',
+          source: 'groq',
+          cached: true,
+        },
+      },
+    })
+  );
+
+  assert.doesNotMatch(slide3GroqHtml, /Uncategorized/);
+  assert.match(slide3GroqHtml, /The Midnight Archivist/);
+  assert.match(slide3GroqHtml, /Crafted from your category rhythm/);
+  assert.match(slide3GroqHtml, /Refresh/);
+
+  const emptySlide3Html = renderToStaticMarkup(
+    React.createElement(AnnualRecapBook, {
+      initialSpread: 3,
+      reducedMotion: true,
+      data: {
+        year: 2026,
+        totalPages: 0,
+        categories: [],
+        dayRhythm: [],
+      },
+    })
+  );
+  assert.match(emptySlide3Html, /The Quiet Beginning/);
+  assert.doesNotMatch(emptySlide3Html, /The Quiet Observer/);
+});
+
+test('AnnualRecapBook Slide 4 renders 12-ray sunburst, Lumi Storybook Invitation, and Name Your Storybook CTA', async () => {
+  const AnnualRecapBook = await loadComponent(
+    '../src/frontend/src/features/recap/AnnualRecapBook.jsx',
+    { mockLumi: true }
+  );
+
+  const slide4Html = renderToStaticMarkup(
+    React.createElement(AnnualRecapBook, {
+      initialSpread: 4,
+      reducedMotion: true,
+      onStartStorybook: () => {},
+      data: {
+        year: 2026,
+        totalPages: 88,
+        archetypeTitle: 'The Lantern Keeper',
+        archetypeLine: 'Steady pages.',
+      },
+    })
+  );
+
+  assert.match(slide4Html, /aj-recap__seal-sunburst/);
+  assert.match(slide4Html, /aj-recap__invite-card/);
+  assert.match(slide4Html, /88 pages from 2026/);
+  assert.match(slide4Html, /Name Your Storybook →/);
+});
+
+test('AnnualRecapBook.css respects reduced motion and AnnualRecapPage unifies recap and storybook flow', async () => {
+  const css = await readFile(
+    new URL('../src/frontend/src/features/recap/AnnualRecapBook.css', import.meta.url),
+    'utf8'
+  );
+  assert.match(css, /border-radius:\s*170px 170px 22px 22px/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(css, /html\[data-motion="reduced"\]/);
+  assert.match(css, /\.aj-recap__twinkle-star/);
+  assert.match(css, /\.aj-recap__seal-sunburst/);
+
+  const pageSource = await readFile(
+    new URL('../src/frontend/src/pages/AnnualRecapPage.jsx', import.meta.url),
+    'utf8'
+  );
+  assert.doesNotMatch(pageSource, /onOpenMemoir/);
+  assert.match(pageSource, /loadMemoir/);
+  assert.match(pageSource, /persistMemoirTitle/);
+  assert.match(pageSource, /LivingMemoirApp/);
+  assert.match(pageSource, /initialStage="creation"/);
+  assert.match(pageSource, /onBackToRecap=\{handleBackToRecap\}/);
+  assert.match(pageSource, /onPersonaUpdated=\{handlePersonaUpdated\}/);
+  assert.match(pageSource, /setReturnSpread\(4\)/);
+  assert.match(pageSource, /Gathering your \$\{year\} storybook/);
+  assert.match(pageSource, /Couldn't open your storybook/);
 });

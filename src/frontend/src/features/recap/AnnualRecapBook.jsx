@@ -2,8 +2,75 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import LumiMascot from "../../components/lumi/LumiMascot.jsx";
 import { apiPng } from "../../lib/api.js";
 import { playPageTurn } from "../../lib/pageTurnSound.js";
+import { LumiRecapSvg } from "../memoir/LumiRecapSvg";
+import { personalizeWriterPersona } from "./recapApi.js";
 
 const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const PRIMARY_CATEGORY_DEFAULTS = [
+  { id: "personal", name: "Personal", color: "#d5a349" },
+  { id: "study", name: "Study", color: "#4e7d8a" },
+  { id: "work", name: "Work", color: "#2f5640" },
+  { id: "habits", name: "Habits", color: "#c66f4b" },
+  { id: "other", name: "Other", color: "#7d7396" },
+];
+
+const CATEGORY_FALLBACK_PERSONAS = {
+  personal: {
+    title: "The Quiet Observer",
+    description:
+      "You use your pages as a steady mirror for everyday feelings, small details, and honest self-reflection.",
+  },
+  study: {
+    title: "The Curious Scholar",
+    description:
+      "Your notebook reads like a workshop of ideas—capturing questions, notes, and things learned along the way.",
+  },
+  work: {
+    title: "The Steadfast Builder",
+    description:
+      "You return to your pages to sort priorities, steady your focus, and carry long-term craft forward.",
+  },
+  habits: {
+    title: "The Rhythm Keeper",
+    description:
+      "Small daily anchors guide your writing—turning routines and check-ins into lasting momentum.",
+  },
+  other: {
+    title: "The Open Chronicler",
+    description:
+      "You keep room for surprises on the page, jotting down whatever mood or moment arrives unannounced.",
+  },
+  uncategorized: {
+    title: "The Unbound Diarist",
+    description:
+      "You write freely without waiting for labels, letting each page take shape on its own terms.",
+  },
+};
+
+const EMPTY_DAY_RHYTHM = [
+  { label: "Dawn", percent: 0, isPrimary: false },
+  { label: "Midday", percent: 0, isPrimary: false },
+  { label: "Dusk", percent: 0, isPrimary: false },
+  { label: "Night", percent: 0, isPrimary: false },
+];
+
+const DONUT_RADIUS = 50;
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 
 const DEFAULT_RECAP_DATA = {
   year: 2026,
@@ -15,30 +82,125 @@ const DEFAULT_RECAP_DATA = {
   monthlyCounts: [8, 10, 14, 11, 9, 13, 12, 15, 11, 21, 13, 11],
   peakHourLabel: "10:40 PM",
   peakWindowLabel: "Quiet night writer",
-  illustrations: [
-    { id: "1", src: "/recap/coffee.webp", caption: "Rainy café", date: "Mar 14" },
-    { id: "2", src: "/recap/desk.webp", caption: "Late pages", date: "Jun 02" },
-    { id: "3", src: "/recap/park.webp", caption: "Quiet bench", date: "Sep 19" },
-    { id: "4", src: "/recap/street.webp", caption: "Lantern walk", date: "Nov 28" },
+  dayRhythm: [
+    { label: "Dawn", percent: 18, isPrimary: false },
+    { label: "Midday", percent: 14, isPrimary: false },
+    { label: "Dusk", percent: 26, isPrimary: false },
+    { label: "Night", percent: 42, isPrimary: true },
   ],
+  categories: [
+    { id: "personal", name: "Personal", percent: 38, count: 56, color: "#d5a349" },
+    { id: "study", name: "Study", percent: 24, count: 36, color: "#4e7d8a" },
+    { id: "work", name: "Work", percent: 18, count: 27, color: "#2f5640" },
+    { id: "habits", name: "Habits", percent: 12, count: 18, color: "#c66f4b" },
+    { id: "other", name: "Other", percent: 8, count: 11, color: "#7d7396" },
+  ],
+  writerPersona: {
+    title: "The Quiet Observer",
+    description:
+      "You use your pages as a steady mirror for everyday feelings, small details, and honest self-reflection.",
+    dominantCategory: "personal",
+    source: "fallback",
+    cached: false,
+  },
   archetypeTitle: "The Lantern Keeper",
   archetypeLine: "You returned after dark to turn ordinary days into quiet pages.",
 };
 
-const POLAROID_LAYOUT = [
-  { top: "14%", left: "10%", rot: "-7deg", z: 2 },
-  { top: "8%", left: "46%", rot: "5deg", z: 3 },
-  { top: "44%", left: "14%", rot: "4deg", z: 4 },
-  { top: "42%", left: "48%", rot: "-5deg", z: 5 },
-];
-
 const SPREAD_LUMI_POSES = {
   0: "recap",
   1: "streak",
-  2: "cozy-tea",
-  3: "reading",
-  4: "recap",
 };
+
+function clampSpread(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(4, Math.trunc(num)));
+}
+
+function isEditableTarget(target) {
+  if (!target || typeof target !== "object") return false;
+  if (target.isContentEditable) return true;
+  if (typeof target.closest !== "function") return false;
+  return Boolean(target.closest('input, textarea, select, [contenteditable], [contenteditable="true"]'));
+}
+
+function isInteractiveTarget(target) {
+  if (!target || typeof target !== "object") return false;
+  if (target.isContentEditable) return true;
+  if (typeof target.closest !== "function") return false;
+  return Boolean(
+    target.closest('button, a, input, textarea, select, [role="button"], [contenteditable], [contenteditable="true"]')
+  );
+}
+
+function normalizeCategories(rawCategories) {
+  const source = Array.isArray(rawCategories) && rawCategories.length > 0
+    ? rawCategories
+    : PRIMARY_CATEGORY_DEFAULTS.map((cat) => ({ ...cat, percent: 0, count: 0 }));
+
+  const seen = new Set();
+  const normalized = [];
+  for (const item of source) {
+    if (!item || typeof item !== "object" || !item.id) continue;
+    const id = String(item.id);
+    const count = Number.isFinite(Number(item.count)) ? Number(item.count) : 0;
+    const percent = Number.isFinite(Number(item.percent)) ? Number(item.percent) : 0;
+    if (id === "uncategorized" && count <= 0) continue;
+    seen.add(id);
+    const fallbackMeta = PRIMARY_CATEGORY_DEFAULTS.find((c) => c.id === id);
+    normalized.push({
+      id,
+      name: item.name || fallbackMeta?.name || (id === "uncategorized" ? "Uncategorized" : id),
+      color: item.color || fallbackMeta?.color || "#9a8f7e",
+      count,
+      percent,
+    });
+  }
+
+  for (const primary of PRIMARY_CATEGORY_DEFAULTS) {
+    if (!seen.has(primary.id)) {
+      normalized.push({ ...primary, count: 0, percent: 0 });
+    }
+  }
+  return normalized;
+}
+
+function normalizeDayRhythm(rawDayRhythm, isEmptyYear) {
+  if (isEmptyYear) return EMPTY_DAY_RHYTHM;
+  if (!Array.isArray(rawDayRhythm) || rawDayRhythm.length === 0) {
+    return EMPTY_DAY_RHYTHM;
+  }
+  return rawDayRhythm.slice(0, 4).map((slot) => ({
+    label: String(slot?.label || ""),
+    percent: Number.isFinite(Number(slot?.percent)) ? Number(slot.percent) : 0,
+    isPrimary: Boolean(slot?.isPrimary),
+  }));
+}
+
+function buildFallbackPersona(year, totalPages, categories) {
+  if (totalPages === 0) {
+    return {
+      title: "The Quiet Beginning",
+      description: `No pages recorded in ${year} yet — your first entry will begin the portrait.`,
+      dominantCategory: null,
+      source: "fallback",
+      cached: false,
+    };
+  }
+  const top = categories.reduce(
+    (best, item) => ((item.count > best.count || (item.count === best.count && item.percent > best.percent)) ? item : best),
+    categories[0] || { id: "personal", count: 0, percent: 0 }
+  );
+  const template = CATEGORY_FALLBACK_PERSONAS[top?.id] || CATEGORY_FALLBACK_PERSONAS.personal;
+  return {
+    title: template.title,
+    description: template.description,
+    dominantCategory: top?.id || "personal",
+    source: "fallback",
+    cached: false,
+  };
+}
 
 function usePrefersReducedMotion(overrideReducedMotion) {
   const [sysReduced, setSysReduced] = useState(false);
@@ -74,7 +236,9 @@ function ScratchFoil({ revealed, onReveal, reducedMotion }) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || revealed) return;
+    strokeCountRef.current = 0;
     const ctx = canvas.getContext("2d");
+    if (!ctx) return;
     const width = canvas.width;
     const height = canvas.height;
 
@@ -113,6 +277,7 @@ function ScratchFoil({ revealed, onReveal, reducedMotion }) {
     const y = ((clientY - rect.top) / rect.height) * canvas.height;
 
     const ctx = canvas.getContext("2d");
+    if (!ctx) return;
     ctx.globalCompositeOperation = "destination-out";
     ctx.beginPath();
     ctx.arc(x, y, 28, 0, Math.PI * 2);
@@ -168,33 +333,64 @@ function ScratchFoil({ revealed, onReveal, reducedMotion }) {
  * @param {Object} props
  * @param {Object} [props.data] - Annual recap payload matching GET /api/recap/annual?year=YYYY
  * @param {boolean} [props.reducedMotion=false]
+ * @param {number} [props.initialSpread=0]
  * @param {() => void} [props.onClose]
+ * @param {() => void} [props.onStartStorybook]
+ * @param {() => void} [props.onOpenMemoir]
+ * @param {(persona: Object) => void} [props.onPersonaUpdated]
  */
 export default function AnnualRecapBook({
   data,
   reducedMotion = false,
+  initialSpread = 0,
+  onSpreadChange,
   onClose,
+  onStartStorybook,
+  onOpenMemoir,
+  onPersonaUpdated,
 }) {
   const recap = useMemo(() => ({ ...DEFAULT_RECAP_DATA, ...(data || {}) }), [data]);
   const isReduced = usePrefersReducedMotion(reducedMotion);
+  const startStorybook = onStartStorybook || onOpenMemoir;
 
   // 0 = closed cover, 1..4 = open spreads
-  const [spread, setSpread] = useState(0);
+  const startingSpread = clampSpread(initialSpread);
+  const [spread, setSpread] = useState(startingSpread);
   const [displayPages, setDisplayPages] = useState(isReduced ? recap.totalPages : 0);
-  const [activePolaroid, setActivePolaroid] = useState(null);
+  const [hoveredMonthIdx, setHoveredMonthIdx] = useState(null);
+  const [hoveredCategoryId, setHoveredCategoryId] = useState(null);
   const [sealRevealed, setSealRevealed] = useState(false);
   const [isFlipping, setIsFlipping] = useState(false);
-  const [privateBlobUrls, setPrivateBlobUrls] = useState({});
-  const prevSpreadRef = useRef(0);
+  const [personaOverride, setPersonaOverride] = useState(null);
+  const [personaLoading, setPersonaLoading] = useState(false);
+  const prevSpreadRef = useRef(startingSpread);
+  const personaAbortRef = useRef(null);
 
   const totalSpreads = 4;
-  const illustrations = Array.isArray(recap.illustrations) ? recap.illustrations : [];
+  const isEmptyYear = Number(recap.totalPages) === 0;
+
+  // Sync spread when initialSpread prop changes
+  useEffect(() => {
+    const next = clampSpread(initialSpread);
+    prevSpreadRef.current = next;
+    setSpread(next);
+  }, [initialSpread]);
+
+  // Reset AI override when recap year or backend writerPersona changes
+  useEffect(() => {
+    personaAbortRef.current?.abort();
+    setPersonaOverride(null);
+    setPersonaLoading(false);
+  }, [recap.year, recap.writerPersona]);
+
+  useEffect(() => () => personaAbortRef.current?.abort(), []);
 
   // Trigger 3D page-flip hop for Lumi on spread transitions
   useEffect(() => {
     if (prevSpreadRef.current === spread) return;
     prevSpreadRef.current = spread;
     playPageTurn();
+    onSpreadChange?.(spread);
     if (isReduced) {
       setIsFlipping(false);
       return;
@@ -204,59 +400,24 @@ export default function AnnualRecapBook({
     return () => clearTimeout(timer);
   }, [spread, isReduced]);
 
-  // Load private /api/entries/* pixel-art PNGs via authenticated apiPng into blob: URLs
-  useEffect(() => {
-    const privateItems = illustrations
-      .slice(0, 4)
-      .filter((item) => typeof item?.src === "string" && item.src.startsWith("/api/entries/"));
-
-    if (privateItems.length === 0) {
-      setPrivateBlobUrls({});
-      return;
-    }
-
-    const controller = new AbortController();
-    const createdUrls = [];
-    let cancelled = false;
-
-    Promise.all(
-      privateItems.map(async (item) => {
-        try {
-          const blob = await apiPng(item.src, { signal: controller.signal });
-          if (cancelled) return null;
-          const objectUrl = URL.createObjectURL(blob);
-          createdUrls.push(objectUrl);
-          return [item.src, objectUrl];
-        } catch {
-          return null;
-        }
-      })
-    ).then((pairs) => {
-      if (cancelled) return;
-      const next = {};
-      pairs.forEach((pair) => {
-        if (pair) next[pair[0]] = pair[1];
-      });
-      setPrivateBlobUrls(next);
-    });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      createdUrls.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [illustrations]);
-
-  // Keyboard arrow navigation
+  // Keyboard arrow / spacebar navigation (preserving interactive & editable element behaviour)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onKeyDown = (e) => {
-      if (e.key === "ArrowRight" || e.key === " ") {
+      if (e.key === " ") {
+        if (isInteractiveTarget(e.target)) return;
+        if (spread < totalSpreads) {
+          e.preventDefault();
+          setSpread((s) => Math.min(totalSpreads, s + 1));
+        }
+      } else if (e.key === "ArrowRight") {
+        if (isEditableTarget(e.target)) return;
         if (spread < totalSpreads) {
           e.preventDefault();
           setSpread((s) => Math.min(totalSpreads, s + 1));
         }
       } else if (e.key === "ArrowLeft") {
+        if (isEditableTarget(e.target)) return;
         if (spread > 0) {
           e.preventDefault();
           setSpread((s) => Math.max(0, s - 1));
@@ -291,7 +452,104 @@ export default function AnnualRecapBook({
     return () => cancelAnimationFrame(rafId);
   }, [spread, recap.totalPages, isReduced]);
 
-  const maxMonth = Math.max(1, ...(recap.monthlyCounts || [1]));
+  const monthlyCounts = useMemo(
+    () => (Array.isArray(recap.monthlyCounts) ? recap.monthlyCounts : Array(12).fill(0)).slice(0, 12),
+    [recap.monthlyCounts]
+  );
+  const maxMonth = Math.max(1, ...monthlyCounts);
+  const peakMonthIdx = useMemo(() => {
+    let bestIdx = 0;
+    for (let i = 1; i < monthlyCounts.length; i += 1) {
+      if (monthlyCounts[i] > monthlyCounts[bestIdx]) bestIdx = i;
+    }
+    return bestIdx;
+  }, [monthlyCounts]);
+
+  const monthReadout = useMemo(() => {
+    if (hoveredMonthIdx !== null) {
+      const count = monthlyCounts[hoveredMonthIdx] ?? 0;
+      return `${MONTH_NAMES[hoveredMonthIdx]}: ${count} ${count === 1 ? "page" : "pages"} written`;
+    }
+    if (isEmptyYear || monthlyCounts.every((c) => c === 0)) {
+      return "No pages written yet this year.";
+    }
+    const peakCount = monthlyCounts[peakMonthIdx] ?? 0;
+    return `${MONTH_NAMES[peakMonthIdx]}: ${peakCount} ${peakCount === 1 ? "page" : "pages"} written (peak month)`;
+  }, [hoveredMonthIdx, isEmptyYear, monthlyCounts, peakMonthIdx]);
+
+  const dayRhythm = useMemo(
+    () => normalizeDayRhythm(data?.dayRhythm ?? recap.dayRhythm, isEmptyYear),
+    [data?.dayRhythm, recap.dayRhythm, isEmptyYear]
+  );
+
+  const categories = useMemo(
+    () => normalizeCategories(data?.categories ?? recap.categories),
+    [data?.categories, recap.categories]
+  );
+
+  const donutSegments = useMemo(() => {
+    if (isEmptyYear) return [];
+    let offset = 0;
+    return categories
+      .filter((cat) => cat.percent > 0)
+      .map((cat) => {
+        const length = (cat.percent / 100) * DONUT_CIRCUMFERENCE;
+        const seg = {
+          ...cat,
+          dashArray: `${length.toFixed(2)} ${DONUT_CIRCUMFERENCE.toFixed(2)}`,
+          dashOffset: -offset,
+        };
+        offset += length;
+        return seg;
+      });
+  }, [categories, isEmptyYear]);
+
+  const activeCategory = useMemo(
+    () => categories.find((c) => c.id === hoveredCategoryId) || null,
+    [categories, hoveredCategoryId]
+  );
+
+  const fallbackPersona = useMemo(
+    () => buildFallbackPersona(recap.year, recap.totalPages, categories),
+    [recap.year, recap.totalPages, categories]
+  );
+  const activePersona = personaOverride || data?.writerPersona || (data ? fallbackPersona : recap.writerPersona);
+  const dominantCategoryMeta = useMemo(() => {
+    if (isEmptyYear) return null;
+    if (activePersona?.dominantCategory) {
+      return categories.find((c) => c.id === activePersona.dominantCategory) || null;
+    }
+    return categories.reduce(
+      (best, item) => (!best || item.count > best.count ? item : best),
+      null
+    );
+  }, [activePersona?.dominantCategory, categories, isEmptyYear]);
+
+  const handlePersonalizePersona = async (forceRefresh = false) => {
+    if (personaLoading || isEmptyYear) return;
+    personaAbortRef.current?.abort();
+    const controller = new AbortController();
+    personaAbortRef.current = controller;
+    setPersonaLoading(true);
+    try {
+      const nextPersona = await personalizeWriterPersona(recap.year, {
+        aiConsent: true,
+        forceRefresh,
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted && nextPersona && nextPersona.title && nextPersona.description) {
+        setPersonaOverride(nextPersona);
+        onPersonaUpdated?.(nextPersona);
+      }
+    } catch {
+      // Silently preserve deterministic fallback without blocking user progress
+    } finally {
+      if (!controller.signal.aborted) {
+        setPersonaLoading(false);
+      }
+    }
+  };
+
   const leftStackPx = spread === 0 ? 0 : 4 + spread * 3;
   const rightStackPx = spread === 0 ? 0 : 4 + (totalSpreads - spread) * 3;
   const lumiPose = SPREAD_LUMI_POSES[spread] || "recap";
@@ -300,7 +558,7 @@ export default function AnnualRecapBook({
     <div
       className={`aj-recap__lumi-host aj-recap__lumi-host--${hostVariant} ${
         isFlipping ? "is-flipping" : ""
-      } ${spread === 4 && sealRevealed ? "is-cheering" : ""}`}
+      }`}
       aria-hidden="true"
     >
       <LumiMascot
@@ -371,7 +629,7 @@ export default function AnnualRecapBook({
             />
             <div className="aj-recap__spine" aria-hidden="true" />
 
-            {renderLumiHost(`spread-${spread}`)}
+            {spread === 1 && renderLumiHost("spread-1")}
 
             {/* ================= SPREAD 1: Pages & Longest Streak ================= */}
             {spread === 1 && (
@@ -419,19 +677,33 @@ export default function AnnualRecapBook({
               </>
             )}
 
-            {/* ================= SPREAD 2: Monthly Rhythm & Peak Hour ================= */}
+            {/* ================= SPREAD 2: Monthly Rhythm & Night Material ================= */}
             {spread === 2 && (
               <>
                 <div className="aj-recap__page aj-recap__page--left">
                   <span className="aj-recap__page-kicker">Chapter II · Seasons</span>
                   <div className="aj-recap__bars-wrap">
                     <h2 className="aj-recap__section-title">Your year by month</h2>
-                    <div className="aj-recap__bars" role="img" aria-label="Monthly journal page counts">
-                      {(recap.monthlyCounts || []).slice(0, 12).map((count, idx) => {
-                        const pct = Math.max(8, Math.round((count / maxMonth) * 100));
-                        const isPeak = count === maxMonth;
+                    <p className="aj-recap__month-readout" aria-live="polite">
+                      {monthReadout}
+                    </p>
+                    <div className="aj-recap__bars" role="group" aria-label="Monthly journal page counts">
+                      {monthlyCounts.map((count, idx) => {
+                        const pct = count === 0 ? 6 : Math.max(10, Math.round((count / maxMonth) * 100));
+                        const isPeak = !isEmptyYear && count > 0 && count === maxMonth;
+                        const isActive = hoveredMonthIdx === idx;
                         return (
-                          <div className="aj-recap__bar-col" key={idx} title={`${MONTHS[idx]}: ${count} pages`}>
+                          <button
+                            type="button"
+                            className={`aj-recap__bar-col ${isActive ? "is-hovered" : ""}`}
+                            key={idx}
+                            title={`${MONTH_NAMES[idx]}: ${count} pages`}
+                            aria-label={`${MONTH_NAMES[idx]}: ${count} ${count === 1 ? "page" : "pages"} written`}
+                            onMouseEnter={() => setHoveredMonthIdx(idx)}
+                            onMouseLeave={() => setHoveredMonthIdx(null)}
+                            onFocus={() => setHoveredMonthIdx(idx)}
+                            onBlur={() => setHoveredMonthIdx(null)}
+                          >
                             <div
                               className={`aj-recap__bar ${isPeak ? "aj-recap__bar--peak" : ""}`}
                               style={{
@@ -440,7 +712,7 @@ export default function AnnualRecapBook({
                               }}
                             />
                             <span className="aj-recap__bar-label">{MONTHS[idx]}</span>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -453,23 +725,72 @@ export default function AnnualRecapBook({
 
                 <div className="aj-recap__page aj-recap__page--right">
                   <span className="aj-recap__page-kicker">Favorite Hour</span>
-                  <div className="aj-recap__rhythm-right">
-                    <div className="aj-recap__moon-arc">
-                      <svg width="220" height="82" viewBox="0 0 220 82" fill="none" aria-hidden="true">
+                  <div className="aj-recap__night-wrap">
+                    <div className="aj-recap__night-card">
+                      <svg
+                        viewBox="0 0 360 88"
+                        width="100%"
+                        height="74"
+                        className="aj-recap__night-sky"
+                        aria-hidden="true"
+                      >
+                        <circle cx="48" cy="30" r="1.9" fill="#fae29c" className="aj-recap__twinkle-star" style={{ "--twinkle-delay": "0s" }} />
+                        <circle cx="96" cy="18" r="1.4" fill="#fff7dc" className="aj-recap__twinkle-star" style={{ "--twinkle-delay": "0.6s" }} />
+                        <circle cx="152" cy="24" r="1.2" fill="#fae29c" className="aj-recap__twinkle-star" style={{ "--twinkle-delay": "1.2s" }} />
+                        <circle cx="268" cy="22" r="2.1" fill="#fae29c" className="aj-recap__twinkle-star" style={{ "--twinkle-delay": "0.4s" }} />
+                        <circle cx="312" cy="40" r="1.5" fill="#fff7dc" className="aj-recap__twinkle-star" style={{ "--twinkle-delay": "0.9s" }} />
                         <path
-                          d="M16 72 A94 94 0 0 1 204 72"
-                          stroke="rgba(44,38,32,0.16)"
-                          strokeWidth="2"
-                          strokeDasharray="4 6"
+                          d="M46 72 A134 134 0 0 1 314 72"
+                          fill="none"
+                          stroke="rgba(255, 244, 209, 0.28)"
+                          strokeWidth="1.6"
+                          strokeDasharray="4 5"
                         />
-                        <circle cx="174" cy="28" r="14" fill="#e7be6a" opacity="0.28" />
+                        <g transform="translate(244, 36)">
+                          <circle r="17" fill="rgba(243, 210, 132, 0.24)" className="aj-recap__moon-halo" />
+                          <path d="M4 -8 A9 9 0 1 0 4 8 A7 7 0 1 1 4 -8 Z" fill="#f7d57e" />
+                        </g>
+                      </svg>
+                      <div className="aj-recap__night-time">
+                        {isEmptyYear ? "—" : recap.peakHourLabel}
+                      </div>
+                      <p className="aj-recap__night-caption">
+                        {isEmptyYear ? "Your quiet hour will appear here" : recap.peakWindowLabel}
+                      </p>
+                      <div className="aj-recap__rhythm-strip">
+                        {dayRhythm.map((slot) => (
+                          <div
+                            key={slot.label}
+                            className={`aj-recap__rhythm-tile ${
+                              !isEmptyYear && slot.isPrimary ? "is-primary" : ""
+                            }`}
+                          >
+                            <span className="aj-recap__rhythm-label">{slot.label}</span>
+                            <span className="aj-recap__rhythm-pct">{slot.percent}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="aj-recap__night-lumi" aria-hidden="true">
+                      <svg className="aj-recap__night-steam" viewBox="0 0 40 32" width="38" height="30">
                         <path
-                          d="M178 20 A9 9 0 1 0 182 35 A7 7 0 1 1 178 20 Z"
-                          fill="#c99238"
+                          d="M14 28 Q10 19 15 12 Q18 7 14 2"
+                          fill="none"
+                          stroke="#d5c6b3"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          className="aj-recap__steam-wisp aj-recap__steam-wisp--1"
+                        />
+                        <path
+                          d="M25 28 Q29 18 24 11 Q21 6 25 2"
+                          fill="none"
+                          stroke="#d5c6b3"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          className="aj-recap__steam-wisp aj-recap__steam-wisp--2"
                         />
                       </svg>
-                      <div className="aj-recap__moon-time">{recap.peakHourLabel}</div>
-                      <div className="aj-recap__moon-caption">{recap.peakWindowLabel}</div>
+                      <LumiRecapSvg variant="tea" size={94} reducedMotion={isReduced} ariaLabel="Cozy Tea Lumi" />
                     </div>
                   </div>
                   <div className="aj-recap__page-footer">
@@ -480,118 +801,181 @@ export default function AnnualRecapBook({
               </>
             )}
 
-            {/* ================= SPREAD 3: Pixel-Art Keepsakes ================= */}
+            {/* ================= SPREAD 3: Real Categories & Groq Writer Portrait ================= */}
             {spread === 3 && (
               <>
                 <div className="aj-recap__page aj-recap__page--left">
-                  <span className="aj-recap__page-kicker">Chapter III · Keepsakes</span>
-                  <div className="aj-recap__polaroid-intro">
-                    <div className="aj-recap__polaroid-count">
-                      {illustrations.length}
+                  <span className="aj-recap__page-kicker">Chapter III · Themes</span>
+                  <div className="aj-recap__themes-wrap">
+                    <div className="aj-recap__donut-head">
+                      <svg viewBox="0 0 140 140" width="124" height="124" className="aj-recap__donut" aria-hidden="true">
+                        <circle cx="70" cy="70" r={DONUT_RADIUS} fill="none" stroke="#ece4d3" strokeWidth="18" />
+                        {donutSegments.map((seg) => {
+                          const isHi = hoveredCategoryId === seg.id;
+                          return (
+                            <circle
+                              key={seg.id}
+                              cx="70"
+                              cy="70"
+                              r={DONUT_RADIUS}
+                              fill="none"
+                              stroke={seg.color}
+                              strokeWidth={isHi ? 22 : 18}
+                              strokeDasharray={seg.dashArray}
+                              strokeDashoffset={seg.dashOffset}
+                              transform="rotate(-90 70 70)"
+                              className={`aj-recap__donut-seg ${isHi ? "is-highlighted" : ""}`}
+                              tabIndex={0}
+                              aria-label={`${seg.name}: ${seg.percent}% (${seg.count} entries)`}
+                              onMouseEnter={() => setHoveredCategoryId(seg.id)}
+                              onMouseLeave={() => setHoveredCategoryId(null)}
+                              onFocus={() => setHoveredCategoryId(seg.id)}
+                              onBlur={() => setHoveredCategoryId(null)}
+                            />
+                          );
+                        })}
+                        <text x="70" y="67" textAnchor="middle" className="aj-recap__donut-total">
+                          {activeCategory ? `${activeCategory.percent}%` : recap.totalPages}
+                        </text>
+                        <text x="70" y="83" textAnchor="middle" className="aj-recap__donut-label">
+                          {activeCategory ? activeCategory.name.toUpperCase() : "ENTRIES"}
+                        </text>
+                      </svg>
+                      <div>
+                        <h2 className="aj-recap__section-title">Your {recap.year} themes</h2>
+                        <p className="aj-recap__themes-sub">
+                          {isEmptyYear
+                            ? "Your journal categories will gather here once you write."
+                            : "Hover or focus a theme to inspect your distribution."}
+                        </p>
+                      </div>
                     </div>
-                    <h2 className="aj-recap__section-title">Moments kept in pixel art</h2>
-                    <p className="aj-recap__polaroid-hint">
-                      {illustrations.length > 0
-                        ? "Click any print on the right to bring it forward."
-                        : "Your quiet pages stand on their own this year."}
-                    </p>
+
+                    <div className="aj-recap__cat-list">
+                      {categories.map((cat) => {
+                        const isHi = hoveredCategoryId === cat.id;
+                        return (
+                          <div
+                            key={cat.id}
+                            tabIndex={0}
+                            role="button"
+                            className={`aj-recap__cat-row ${isHi ? "is-highlighted" : ""}`}
+                            onMouseEnter={() => setHoveredCategoryId(cat.id)}
+                            onMouseLeave={() => setHoveredCategoryId(null)}
+                            onFocus={() => setHoveredCategoryId(cat.id)}
+                            onBlur={() => setHoveredCategoryId(null)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setHoveredCategoryId((prev) => (prev === cat.id ? null : cat.id));
+                              }
+                            }}
+                          >
+                            <div className="aj-recap__cat-row-head">
+                              <span className="aj-recap__cat-name">
+                                <span
+                                  className="aj-recap__cat-dot"
+                                  style={{ backgroundColor: cat.color }}
+                                  aria-hidden="true"
+                                />
+                                {cat.name}
+                              </span>
+                              <span className="aj-recap__cat-meta">
+                                <span className="aj-recap__cat-count">
+                                  {cat.count} {cat.count === 1 ? "entry" : "entries"}
+                                </span>
+                                <span className="aj-recap__cat-pill" style={{ color: cat.color }}>
+                                  {cat.percent}%
+                                </span>
+                              </span>
+                            </div>
+                            <div className="aj-recap__cat-track">
+                              <div
+                                className="aj-recap__cat-fill"
+                                style={{ width: `${cat.percent}%`, backgroundColor: cat.color }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                   <div className="aj-recap__page-footer">
                     <span className="aj-recap__page-num">05</span>
-                    <span className="aj-recap__page-num">Private gallery</span>
+                    <span className="aj-recap__page-num">Journal themes</span>
                   </div>
                 </div>
 
                 <div className="aj-recap__page aj-recap__page--right">
-                  <span className="aj-recap__page-kicker">
-                    {illustrations.length > 0 ? "Tap to inspect" : "Quiet archive"}
-                  </span>
-                  <div
-                    className="aj-recap__polaroid-stage"
-                    onClick={() => setActivePolaroid(null)}
-                  >
-                    {illustrations.length === 0 ? (
-                      <div className="aj-recap__empty-keepsakes">
-                        <p className="aj-recap__empty-keepsakes-title">No pixel keepsakes yet</p>
-                        <p className="aj-recap__empty-keepsakes-sub">
-                          Generate pixel art on any journal entry and your favorite prints will gather here.
-                        </p>
+                  <span className="aj-recap__page-kicker">Lumi&apos;s Portrait</span>
+                  <div className="aj-recap__portrait-wrap">
+                    <div className="aj-recap__portrait-card">
+                      <div className="aj-recap__portrait-head">
+                        <span className="aj-recap__portrait-kicker">{recap.year} WRITER PORTRAIT</span>
+                        <div className="aj-recap__portrait-lumi" aria-hidden="true">
+                          <LumiRecapSvg variant="lantern" size={72} reducedMotion={isReduced} ariaLabel="Lantern Lumi" />
+                        </div>
                       </div>
-                    ) : (
-                      illustrations.slice(0, 4).map((item, idx) => {
-                        const pos = POLAROID_LAYOUT[idx] || POLAROID_LAYOUT[0];
-                        const isActive = activePolaroid === item.id;
-                        const isPrivate =
-                          typeof item.src === "string" && item.src.startsWith("/api/entries/");
-                        const resolvedSrc = isPrivate ? privateBlobUrls[item.src] : item.src;
+                      <h3 className="aj-recap__portrait-title">{activePersona.title}</h3>
+                      <p className="aj-recap__portrait-desc">{activePersona.description}</p>
+                      <div className="aj-recap__portrait-chip">
+                        {dominantCategoryMeta
+                          ? `Led by ${dominantCategoryMeta.name} (${dominantCategoryMeta.percent}%)`
+                          : `Awaiting your ${recap.year} entries`}
+                      </div>
 
-                        return (
-                          <div
-                            key={item.id}
-                            role="button"
-                            tabIndex={0}
-                            className={`aj-recap__polaroid ${
-                              isActive ? "aj-recap__polaroid--active" : ""
-                            }`}
-                            style={{
-                              top: pos.top,
-                              left: pos.left,
-                              zIndex: pos.z,
-                              transform: `rotate(${pos.rot})`,
-                            }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActivePolaroid(isActive ? null : item.id);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setActivePolaroid(isActive ? null : item.id);
-                              }
-                            }}
-                          >
-                            {resolvedSrc ? (
-                              <img
-                                src={resolvedSrc}
-                                alt={item.caption}
-                                className="aj-recap__polaroid-img"
-                                draggable={false}
-                              />
-                            ) : (
-                              <div
-                                className="aj-recap__polaroid-img aj-recap__polaroid-img--loading"
-                                aria-label={item.caption}
-                              />
-                            )}
-                            <div className="aj-recap__polaroid-cap">
-                              <span>{item.caption}</span>
-                              <span className="aj-recap__polaroid-date">{item.date}</span>
+                      {!isEmptyYear && (
+                        <div className="aj-recap__portrait-ai">
+                          {activePersona.source === "groq" ? (
+                            <div className="aj-recap__portrait-ai-row">
+                              <span className="aj-recap__portrait-ai-badge">
+                                Crafted from your category rhythm
+                              </span>
+                              <button
+                                type="button"
+                                className="aj-recap__btn-ghost aj-recap__btn-ghost--sm"
+                                disabled={personaLoading}
+                                onClick={() => handlePersonalizePersona(true)}
+                              >
+                                {personaLoading ? "Refreshing…" : "Refresh"}
+                              </button>
                             </div>
-                          </div>
-                        );
-                      })
-                    )}
+                          ) : (
+                            <div className="aj-recap__portrait-ai-optin">
+                              <button
+                                type="button"
+                                className="aj-recap__btn-ai"
+                                disabled={personaLoading}
+                                onClick={() => handlePersonalizePersona(false)}
+                              >
+                                {personaLoading ? "Crafting portrait…" : "Personalize with Lumi AI"}
+                              </button>
+                              <p className="aj-recap__portrait-privacy">
+                                Sends only aggregate category % — never journal text
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div className="aj-recap__page-footer">
-                    <span className="aj-recap__page-num">
-                      {illustrations.length > 0 ? "Click again to set down" : "Words first"}
-                    </span>
+                    <span className="aj-recap__page-num">Reflection</span>
                     <span className="aj-recap__page-num">06</span>
                   </div>
                 </div>
               </>
             )}
 
-            {/* ================= SPREAD 4: Gold-Foil Seal ================= */}
+            {/* ================= SPREAD 4: Sunburst Seal & Storybook Invitation ================= */}
             {spread === 4 && (
               <>
                 <div className="aj-recap__page aj-recap__page--left">
                   <span className="aj-recap__page-kicker">Chapter IV · Seal</span>
                   <div className="aj-recap__scratch-intro">
-                    <h2 className="aj-recap__section-title">Your {recap.year} title</h2>
+                    <h2 className="aj-recap__section-title">Your {recap.year} seal</h2>
                     <p className="aj-recap__scratch-sub">
-                      Scratch the gold foil on the right to uncover your journaling seal.
+                      Scratch the gold foil on the right to uncover your journaling seal, then continue into your living storybook.
                     </p>
                     <div className="aj-recap__scratch-actions">
                       {!sealRevealed ? (
@@ -600,7 +984,7 @@ export default function AnnualRecapBook({
                           className="aj-recap__btn-ghost"
                           onClick={() => setSealRevealed(true)}
                         >
-                          Reveal instantly
+                          Quick reveal
                         </button>
                       ) : (
                         <button
@@ -612,6 +996,27 @@ export default function AnnualRecapBook({
                         </button>
                       )}
                     </div>
+
+                    <div className="aj-recap__invite-card">
+                      <div className="aj-recap__invite-lumi" aria-hidden="true">
+                        <LumiRecapSvg variant="star" size={74} reducedMotion={isReduced} ariaLabel="Star Lumi" />
+                      </div>
+                      <div className="aj-recap__invite-body">
+                        <p className="aj-recap__invite-quote">
+                          “I gathered your {recap.totalPages}{" "}
+                          {recap.totalPages === 1 ? "page" : "pages"} from {recap.year} into a living trail. Ready to name your book?”
+                        </p>
+                        {startStorybook && (
+                          <button
+                            type="button"
+                            className="aj-recap__invite-cta"
+                            onClick={startStorybook}
+                          >
+                            Name Your Storybook →
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                   <div className="aj-recap__page-footer">
                     <span className="aj-recap__page-num">07</span>
@@ -622,6 +1027,26 @@ export default function AnnualRecapBook({
                 <div className="aj-recap__page aj-recap__page--right">
                   <span className="aj-recap__page-kicker">Gold Foil</span>
                   <div className="aj-recap__scratch-card">
+                    <svg
+                      viewBox="0 0 220 220"
+                      width="220"
+                      height="220"
+                      className="aj-recap__seal-sunburst"
+                      aria-hidden="true"
+                    >
+                      <g transform="translate(110,110)" stroke="#d5a349" strokeWidth="2" strokeLinecap="round">
+                        {Array.from({ length: 12 }, (_, idx) => (
+                          <line
+                            key={idx}
+                            x1="0"
+                            y1="-72"
+                            x2="0"
+                            y2="-96"
+                            transform={`rotate(${idx * 30})`}
+                          />
+                        ))}
+                      </g>
+                    </svg>
                     <div className="aj-recap__archetype-badge" aria-hidden="true">
                       <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
                         <path

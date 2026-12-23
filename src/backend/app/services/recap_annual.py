@@ -5,13 +5,40 @@ from uuid import UUID
 from sqlalchemy import distinct, select
 from sqlalchemy.orm import Session
 
-from app.models import JournalEntry, JournalImage
+from app.models import AnnualRecapPersona, JournalEntry, JournalImage
+from app.models.journal_entry import PRIMARY_CATEGORIES
 from app.schemas.recap import AnnualRecapIllustration, AnnualRecapResponse, StreakEvent
 from app.services.journal_images import has_owned_image_reference
 
 
 def _format_short_date(day: date) -> str:
     return f"{day.strftime('%b')} {day.day}"
+
+
+CATEGORY_META = {
+    "personal": ("Personal", "#d5a349"), "study": ("Study", "#4e7d8a"),
+    "work": ("Work", "#2f5640"), "habits": ("Habits", "#c66f4b"),
+    "other": ("Other", "#7d7396"), "uncategorized": ("Uncategorized", "#9a8f7e"),
+}
+
+
+def category_distribution(entries):
+    from collections import Counter
+    counts = Counter(entry.category if entry.category in PRIMARY_CATEGORIES else "uncategorized" for entry in entries)
+    keys = list(PRIMARY_CATEGORIES) + (["uncategorized"] if counts["uncategorized"] else [])
+    total = len(entries)
+    bases = {key: (100 * counts[key] // total if total else 0) for key in keys}
+    if total:
+        left = 100 - sum(bases.values())
+        order = sorted(keys, key=lambda key: (-(100 * counts[key] % total), keys.index(key)))
+        for key in order[:left]:
+            bases[key] += 1
+    categories = [dict(id=key, name=CATEGORY_META[key][0], percent=bases[key], count=counts[key], color=CATEGORY_META[key][1]) for key in keys]
+    all_bases = {key: bases.get(key, 0) for key in (*PRIMARY_CATEGORIES, "uncategorized")}
+    signature = "|".join(f"{key}:{all_bases[key]}" for key in all_bases)
+    dominant = max(keys, key=lambda key: (counts[key], -keys.index(key))) if total else None
+    title, description = ("The Blank Page", "Your writing rhythm will appear after your first page.") if not total else (f"The {CATEGORY_META[dominant][0]} Writer", f"Your year found its rhythm in {CATEGORY_META[dominant][0].lower()} pages.")
+    return categories, all_bases, signature, dominant, title, description
 
 
 def _consecutive_days_ending_at(dates: set[date], end_date: date) -> int:
@@ -214,6 +241,27 @@ def build_annual_recap(
     archetype_title, archetype_line = _archetype(
         year, total_pages, active_days, total_words, longest_streak, peak_hour, peak_hour_label
     )
+    categories, _, signature, dominant, persona_title, persona_description = category_distribution(entries)
+    cached_persona = session.scalar(select(AnnualRecapPersona).where(AnnualRecapPersona.user_id == user_id, AnnualRecapPersona.year == year))
+    writer_persona = dict(title=persona_title, description=persona_description, dominantCategory=dominant, source="fallback", cached=False)
+    if cached_persona and cached_persona.source == "groq" and cached_persona.distribution_signature == signature:
+        writer_persona.update(title=cached_persona.title, description=cached_persona.description, source="groq", cached=True)
+    rhythm_counts = Counter()
+    for entry in entries:
+        created_at = entry.created_at.replace(tzinfo=timezone.utc) if entry.created_at.tzinfo is None else entry.created_at.astimezone(timezone.utc)
+        local_hour = (created_at + timedelta(minutes=tz_offset_minutes)).hour
+        if 5 <= local_hour < 12:
+            rhythm_counts["Dawn"] += 1
+        elif 12 <= local_hour < 17:
+            rhythm_counts["Midday"] += 1
+        elif 17 <= local_hour < 20:
+            rhythm_counts["Dusk"] += 1
+        else:
+            rhythm_counts["Night"] += 1
+    ranges = ("Dawn", "Midday", "Dusk", "Night")
+    rhythm_counts = [(label, rhythm_counts[label]) for label in ranges]
+    primary = max(rhythm_counts, key=lambda pair: (pair[1], -["Dawn", "Midday", "Dusk", "Night"].index(pair[0])))[0] if total_pages else None
+    rhythm = [dict(label=label, percent=round(100 * count / total_pages) if total_pages else 0, isPrimary=label == primary) for label, count in rhythm_counts]
 
     return AnnualRecapResponse(
         year=year,
@@ -228,4 +276,7 @@ def build_annual_recap(
         illustrations=illustrations,
         archetypeTitle=archetype_title,
         archetypeLine=archetype_line,
+        categories=categories,
+        dayRhythm=rhythm,
+        writerPersona=writer_persona,
     )

@@ -75,7 +75,7 @@ db_value() {
 legacy_content="SELECT content FROM journal_entries WHERE id='00000000-0000-4000-8000-000000000012'"
 [[ $(db_value aurajournal_restore_check "$legacy_content") == 'Fictional journal from before the upgrade.' ]]
 compose run --rm migrate
-[[ $(db_value aurajournal 'SELECT version_num FROM alembic_version') == 0015 ]]
+[[ $(db_value aurajournal 'SELECT version_num FROM alembic_version') == 0017 ]]
 [[ $(db_value aurajournal "$legacy_content") == 'Fictional journal from before the upgrade.' ]]
 compose exec -T -u postgres db psql -X -d aurajournal -f - < scripts/database-runtime-role.sql
 compose up -d --no-build --wait api web
@@ -103,6 +103,8 @@ request -b "$cookies" -c "$cookies" -d '{}' https://localhost/api/auth/logout
 request -c "$cookies" -d "$account" https://localhost/api/auth/login >/dev/null
 entry=$(request -b "$cookies" -d '{"content":"Container persistence check."}' https://localhost/api/entries)
 entry_id=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' <<< "$entry")
+request -b "$cookies" -d '{"title":"Test memoir"}' https://localhost/api/memoir/2026/title >/dev/null
+request -b "$cookies" https://localhost/api/memoir/2026 | python3 -c 'import json, sys; assert json.load(sys.stdin)["savedTitle"] == "Test memoir"'
 compose restart api
 compose up -d --no-build --wait api web
 saved=$(request -b "$cookies" "https://localhost/api/entries/$entry_id")
@@ -122,6 +124,6 @@ configure_test_ports
 curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-max-time 15 \
   --max-time 3 --cacert "$STAGING_CONFIG_DIR/caddy-ca.crt" https://localhost/ >/dev/null
 CURL_CA_BUNDLE="$STAGING_CONFIG_DIR/caddy-ca.crt" bash deploy/staging/check-https.sh https://localhost
-[[ $(db_value aurajournal 'SELECT version_num FROM alembic_version') == 0015 ]]
+[[ $(db_value aurajournal 'SELECT version_num FROM alembic_version') == 0017 ]]
 [[ $(request -b "$cookies" "https://localhost/api/entries/$entry_id") == "$entry" ]]
-printf '%s\n' 'Verified pre-upgrade backup restore, upgrade to 0015, and clean service redeploy.'
+printf '%s\n' 'Verified pre-upgrade backup restore, upgrade to 0017, and clean service redeploy.'
