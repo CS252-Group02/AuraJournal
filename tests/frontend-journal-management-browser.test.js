@@ -167,7 +167,7 @@ test('saved journal editing and History work through the real application', { sk
   await context.test('content, date and combined edits use partial PATCH and authoritative AI state',async()=>{
     for(const changes of [{content:'Updated writing.'},{date:'2026-12-05'},{content:'Updated together.',date:'2026-12-05'}]){
       await fresh();await edit();if(changes.content)await fill('#journal-content',changes.content);if(changes.date)await date('#journal-date',changes.date);
-      assert.equal(await evaluate("Boolean(document.querySelector('#journal-art-disclosure'))"),Boolean(changes.content));
+      assert.equal(await evaluate("Boolean(document.querySelector('#journal-art-disclosure'))"),false);
       await save();await wait("document.querySelector('.entry-paper')");
       const calls=await mutations();assert.equal(calls.length,1);assert.equal(calls[0].method,'PATCH');assert.equal(calls[0].path,'/api/entries/'+id(1));
       assert.deepEqual(calls[0].body,{...(changes.content?{content:changes.content}:{}),...(changes.date?{journal_date:changes.date}:{})});

@@ -12,7 +12,7 @@ from app.schemas.entries import CategoryFilter, EntryCreate, EntryResponse, Entr
 from app.services.journal_export import export_journal
 from app.services.journal_history import category_counts, entries_in_range, search_entries
 from app.services.journal_images import has_owned_image_reference
-from app.services.pixel_jobs import invalidate_pixel_jobs, schedule_pixel_art
+from app.services.pixel_jobs import invalidate_pixel_jobs
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
 
@@ -26,7 +26,6 @@ def create_entry(payload: EntryCreate, request: Request, session: Session = Depe
     entry = JournalEntry(content=content, user_id=user.id, **metadata)
     session.add(entry)
     session.flush()
-    schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
     session.commit()
     session.refresh(entry)
     return entry
@@ -116,13 +115,12 @@ def update_entry(entry_id: UUID, payload: EntryUpdate, request: Request,
             preserve_image = entry.image is not None and getattr(
                 request.app.state, "preserve_existing_images_on_edit", False
             )
+            invalidate_pixel_jobs(session, entry.id)
             if not preserve_image:
-                invalidate_pixel_jobs(session, entry.id)
                 if entry.image is not None:
                     if has_owned_image_reference(entry.image):
                         old_image_key = entry.image.image_url
                     session.delete(entry.image)
-                schedule_pixel_art(session, entry, enabled=request.app.state.pixel_art_enabled)
     for field in ("journal_date", "title", "category"):
         if field in updates:
             setattr(entry, field, updates[field])

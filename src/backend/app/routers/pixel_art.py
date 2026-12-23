@@ -16,6 +16,7 @@ from app.services.journal_images import (
     has_owned_image_reference, recent_journal_images, recent_journal_memories,
 )
 from app.services.pixel_status import artwork_retry_available, generation_status, is_retryable_job
+from app.services.pixel_jobs import schedule_pixel_art
 from app.services.pixellab import PixelArtError
 from app.limits import consume
 
@@ -44,6 +45,46 @@ def metadata(image: JournalImage) -> PixelArtResponse:
         id=image.id, created_at=image.created_at,
         content_url=f"/api/entries/{image.entry_id}/pixel-art/content",
     ))
+
+
+def current_job(session, entry):
+    return session.scalar(select(PixelArtJob).where(
+        PixelArtJob.entry_id == entry.id, PixelArtJob.source_version == entry.content_version,
+    ))
+
+
+def encode_status(state, entry, job):
+    available = artwork_retry_available(state) and state.pixel_worker_enabled
+    has_image = entry.image is not None and has_owned_image_reference(entry.image)
+    return PixelArtStatusResponse(
+        entry_id=entry.id, journal_date=entry.journal_date,
+        image=metadata(entry.image).image if has_image else None,
+        generation=generation_status(state.image_storage, entry.image, job, retry_available=available),
+        requestable=available and entry.image is None and job is None,
+    )
+
+
+@router.post("/{entry_id}/pixel-art/request", response_model=PixelArtStatusResponse, status_code=202)
+def request_pixel_art(entry_id: UUID, payload: PixelArtRequest, request: Request,
+                      user: User = Depends(current_user), session: Session = Depends(get_session)):
+    state, owner = request.app.state, user.id
+    entry = owned(session, entry_id, owner)
+    job = current_job(session, entry)
+    if entry.image is not None or job is not None:
+        return encode_status(state, entry, job)
+    if not artwork_retry_available(state) or not state.pixel_worker_enabled:
+        raise HTTPException(503, "Artwork generation is unavailable. Your journal is saved.")
+    session.rollback()
+    consume(session, [(f"pixel:request:user:{owner}", 10, 60)])
+    entry = owned(session, entry_id, owner, lock=True)
+    session.refresh(entry)
+    job = current_job(session, entry)
+    if entry.image is None and job is None:
+        schedule_pixel_art(session, entry, enabled=True)
+        job = current_job(session, entry)
+    result = encode_status(state, entry, job)
+    session.commit()
+    return result
 
 
 @router.post("/{entry_id}/pixel-art", response_model=PixelArtResponse,
@@ -75,7 +116,7 @@ def retry_pixel_art(entry_id: UUID, payload: PixelArtRequest, request: Request,
     if not is_retryable_job(entry.image, job):
         raise HTTPException(409, "This artwork cannot be retried safely.")
     state = request.app.state
-    if not artwork_retry_available(state):
+    if not artwork_retry_available(state) or not state.pixel_worker_enabled:
         raise HTTPException(503, "Artwork generation is unavailable. Please try again later.")
     # Apply the same shared budgets to explicit retries. consume commits, so
     # release locks first, then reacquire and recheck eligibility atomically.
@@ -113,7 +154,7 @@ def pixel_memories(as_of: JournalDate, request: Request, user: User = Depends(cu
                    session: Session = Depends(get_session)):
     groups = {}
     state = request.app.state
-    retry_available = artwork_retry_available(state)
+    retry_available = artwork_retry_available(state) and state.pixel_worker_enabled
     for day, entry_id, image, job in recent_journal_memories(session, user.id, as_of, include_jobs=True):
         available = image is not None and has_owned_image_reference(image)
         groups.setdefault(day, []).append(PixelMemoryEntry(
@@ -129,16 +170,7 @@ def pixel_memories(as_of: JournalDate, request: Request, user: User = Depends(cu
 def get_pixel_art_status(entry_id: UUID, request: Request, user: User = Depends(current_user),
                          session: Session = Depends(get_session)):
     entry = owned(session, entry_id, user.id)
-    job = session.scalar(select(PixelArtJob).where(
-        PixelArtJob.entry_id == entry_id, PixelArtJob.source_version == entry.content_version,
-    ))
-    available = entry.image is not None and has_owned_image_reference(entry.image)
-    return PixelArtStatusResponse(
-        entry_id=entry.id, journal_date=entry.journal_date,
-        image=metadata(entry.image).image if available else None,
-        generation=generation_status(request.app.state.image_storage, entry.image, job,
-                                     retry_available=artwork_retry_available(request.app.state)),
-    )
+    return encode_status(request.app.state, entry, current_job(session, entry))
 
 
 @router.get("/{entry_id}/pixel-art", response_model=PixelArtResponse, response_model_exclude_none=True)

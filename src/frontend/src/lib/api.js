@@ -14,7 +14,7 @@ export function subscribeAuthChanges(listener) {
   return () => authListeners.delete(listener);
 }
 
-export async function api(path, { method = 'GET', body, signal, idempotencyKey, cache } = {}) {
+export async function api(path, { method = 'GET', body, signal, idempotencyKey, cache, photoUpload, photoResponse = false } = {}) {
   const started = epoch;
   function check() {
     signal?.throwIfAborted();
@@ -25,15 +25,22 @@ export async function api(path, { method = 'GET', body, signal, idempotencyKey, 
   try {
     response = await fetch(`${API_URL}${path}`, {
       method, credentials: 'include', signal, ...(cache ? { cache } : {}),
-      headers: { 'Content-Type': 'application/json', 'X-AuraJournal-CSRF': '1',
+      headers: { 'Content-Type': photoUpload?.type || 'application/json', 'X-AuraJournal-CSRF': '1',
         ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(photoUpload ? { body: photoUpload, redirect: 'error' } : body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
   } catch {
     check();
     throw new Error('Could not connect to AuraJournal. Check your connection and try again.');
   }
   check();
+  if (photoResponse && response.ok) {
+    if (response.headers.get('Content-Type')?.split(';')[0] !== 'image/jpeg') throw new Error('Could not read the photo.');
+    const blob = await response.blob();
+    check();
+    if (!blob.size || blob.size > 5 * 1024 * 1024) throw new Error('Could not read the photo.');
+    return blob;
+  }
   let result = null;
   try { result = response.status === 204 ? null : await response.json(); }
   catch {

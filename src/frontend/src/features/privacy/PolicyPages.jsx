@@ -39,13 +39,13 @@ export function PrivacyPolicyPage() {
     <PolicyTable caption="AI services and information sent" headings={['Service', 'When it receives information', 'What it receives']} rows={[
       [<a href="https://developers.deepgram.com/trust-security/your-data">Deepgram</a>, 'During live transcription or when a completed recording is uploaded or retried', 'Audio needed to create the transcript.'],
       [<a href="https://console.groq.com/docs/your-data">Groq</a>, 'Proofreading, preparing automatic title or category suggestions (including automatic recorded review), reflection, journal questions, chat and preparation of artwork', 'Depending on the feature, transcript or journal text, dates, source identifiers, questions and relevant conversation context.'],
-      [<a href="https://www.pixellab.ai/privacypolicy">PixelLab</a>, 'When automatic artwork is enabled and an entry is saved or its text changes', 'A scene description derived from the entry. It can reflect personal details in your writing.'],
+      [<a href="https://www.pixellab.ai/privacypolicy">PixelLab</a>, 'When you choose Generate pixel art on a saved journal', 'A scene description derived from the entry. It can reflect personal details in your writing.'],
     ]} />
     <p>You can turn off AI proofreading in Settings. For typed entries, enter a title and select a category before choosing <strong>Review journal</strong>
       to avoid those two suggestions. Recorded entries can prepare suggestions automatically when a valid transcript enters review,
       before you edit the fields or save the entry. You can review and change suggested metadata before saving.
-      Turning off proofreading does not turn off other AI features. The artwork disclosure describes automatic processing when artwork is enabled on the server;
-      Settings currently has no personal artwork switch.</p>
+      Turning off proofreading does not turn off other AI features. Generate pixel art sends journal text for processing.
+      Personal photos are kept with your journal and are not sent to the artwork service.</p>
     <p>Reflection Chat sends relevant messages and selected journal excerpts to Groq. Sending the first message starts a conversation
       with journal access acknowledged. Existing conversations without access offer <strong>Continue with journals</strong>.
       The current interface has no control to turn that access off. You can delete an individual conversation.</p>

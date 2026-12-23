@@ -234,24 +234,9 @@ test('weekly pixel gallery stays private, read-only and responsive in a browser'
     assert.ok(await evaluate("document.body.textContent.includes('Current streak') && !document.body.textContent.includes('Moods')"));
   });
 
-  await context.test('written saves and content edits disclose external artwork processing before submission', async () => {
+  await context.test('written drafts have no automatic artwork disclosure', async () => {
     await navigate('/journal/new', '.journal-editor');
-    assert.ok(await evaluate(`(() => {const note=document.querySelector('#journal-art-disclosure'),save=document.querySelector('.journal-editor button[type=submit]');
-      return note&&/AI artwork/.test(note.textContent)&&Boolean(note.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
-    await navigate('/journal/00000000-0000-4000-8000-000000000001', '.entry-paper');
-    await evaluate("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Edit').click()");
-    await browser.waitFor("document.querySelector('.entry-edit .journal-editor')");
     assert.equal(await evaluate("document.querySelector('#journal-art-disclosure')"), null);
-    await evaluate("document.querySelector('#journal-content').focus();document.querySelector('#journal-content').select()");
-    await browser.call('Input.insertText', { text: 'A reviewed fictional journal. A quiet walk through the trees.' });
-    await browser.waitFor("document.querySelector('#journal-art-disclosure')");
-    assert.ok(await evaluate(`(() => {const note=document.querySelector('#journal-art-disclosure'),save=document.querySelector('.entry-edit button[type=submit]');
-      return note&&/may be inaccurate/.test(note.textContent)&&Boolean(note.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)})()`));
-    assert.equal(await evaluate("document.querySelectorAll('input[type=checkbox]').length"), 0);
-    acceptDialogs = true;
-    await evaluate("document.querySelector('.entry-edit .journal-editor-actions button[type=button]').click()");
-    await browser.waitFor("!document.querySelector('.entry-edit') && document.querySelector('.entry-paper')");
-    acceptDialogs = false;
   });
 
   await context.test('logout revokes private URLs and protected gallery cannot show the previous account', async () => {

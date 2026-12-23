@@ -81,6 +81,13 @@ class EntryUpdate(_EntryWrite):
         return self
 
 
+class PhotoMetadata(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    revision: UUID
+
+
 class EntryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -89,6 +96,7 @@ class EntryResponse(BaseModel):
     journal_date: date
     title: str | None
     category: str | None
+    photos: list[PhotoMetadata] = Field(default_factory=list)
     ai_summary: str | None
     ai_summarized_at: datetime | None
     created_at: datetime

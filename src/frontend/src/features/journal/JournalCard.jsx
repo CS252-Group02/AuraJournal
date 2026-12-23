@@ -1,5 +1,6 @@
 import { categoryLabel } from './journalValidation.js';
 import JournalLink from './JournalLink.jsx';
+import { JournalPhotoThumbnail } from './JournalPhotos.jsx';
 import { journalPresentation } from './entryText.js';
 import { journalDateKey, journalDateLabel } from './formatEntryDate.js';
 
@@ -8,7 +9,8 @@ export default function JournalCard({ entry, previewText, dateLabel, dateTime = 
   const preview = previewText ?? presentation.preview;
   return (
     <JournalLink to={`/journal/${entry.id}`} className="journal-card bk-prev">
-      <div className="journal-card-art">{artwork}</div>
+      <div className="journal-card-art">{entry.photos?.[0]
+        ? <JournalPhotoThumbnail entryId={entry.id} photo={entry.photos[0]} fallback={artwork} /> : artwork}</div>
       <div className="journal-card-body">
         <span className="bk-tm"><time dateTime={dateTime}>{dateLabel ?? journalDateLabel(entry, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</time>
           {entry.category && <span className="journal-card-category"> · {categoryLabel(entry.category)}</span>}</span>

@@ -66,7 +66,7 @@ function Section({ id, title, children }) {
 const AI_SERVICES = [
   ['Groq', 'Journal text and relevant messages from the current chat', 'When you review a draft, request a reflection, discuss your journals, proofread a transcript, or create artwork.'],
   ['Deepgram', 'Your voice', 'During live transcription or when a completed recording is uploaded. Audio stays in this tab for replay until you discard the take or leave the recording flow; only journal text is saved.'],
-  ['PixelLab', 'A short scene description', 'When automatic artwork is on and you save or change a journal.'],
+  ['PixelLab', 'A short scene description', 'When you choose Generate pixel art on a saved journal.'],
 ];
 
 function AiPrivacy() {
