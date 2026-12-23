@@ -17,10 +17,10 @@ export const CREATION_PAGES = ['/journal/new', '/record'];
 export const BOOK_TABS = [
   { to: '/', label: 'Today', icon: 'main', tone: 'sage' },
   { to: '/history', label: 'History', icon: 'history', tone: 'butter' },
-  { to: '/reflection', label: 'Weekly Reflection', icon: 'pixels', tone: 'lavender' },
+  { to: '/reflection', label: 'Reflect', name: 'Weekly Reflection', icon: 'pixels', tone: 'lavender' },
 ];
 
-export const RECAP_TAB = { to: '/recap', label: 'Annual Recap', tone: 'wrapped' };
+export const RECAP_TAB = { to: '/recap', label: 'Recap', name: 'Annual Recap', tone: 'wrapped' };
 
 export function bookTabIndex(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';

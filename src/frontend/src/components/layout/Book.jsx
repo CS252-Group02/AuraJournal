@@ -60,7 +60,7 @@ export default class Book extends Component {
         return <Link key={tab.to} to={sectionPath(tab.to, this.props.location)} aria-label={tab.name || tab.label} aria-current={current ? 'page' : undefined}
           className={`tone-${tab.tone}${current ? ' is-current' : ''}`}>{tab.label}</Link>;
       })}
-        <Link to={RECAP_TAB.to} aria-label={RECAP_TAB.label} className={`book-tab-recap tone-${RECAP_TAB.tone}`}>
+        <Link to={RECAP_TAB.to} aria-label={RECAP_TAB.name || RECAP_TAB.label} className={`book-tab-recap tone-${RECAP_TAB.tone}`}>
           {RECAP_TAB.label}
         </Link>
       </nav>}

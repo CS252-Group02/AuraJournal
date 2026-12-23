@@ -1,6 +1,6 @@
 import Calendar from '../features/calendar/Calendar.jsx';
 import { useCalendarView } from '../features/calendar/useCalendarView.js';
-import { groupEntriesByDay, monthKey } from '../features/calendar/calendarModel.js';
+import { groupEntriesByDay } from '../features/calendar/calendarModel.js';
 import { journalOrigin } from '../features/journal/journalNavigation.js';
 import { JOURNAL_CATEGORIES, categoryLabel } from '../features/journal/journalValidation.js';
 import { useJournalCategoryCounts } from '../features/journal/useJournalCategoryCounts.js';
@@ -59,8 +59,6 @@ function HistoryContent({ userId }) {
   const source = useJournalEntries(entrySearchPath(search));
   const navigate=useNavigate();
   const calendar=useCalendarView();
-  const calendarView=params.get('view')==='calendar';
-  function changeView(view) { update({ view: view === 'calendar' ? view : '' }); }
   const categoryCounts = useJournalCategoryCounts(search);
   const filtering = Boolean(search.q || search.start || search.end || search.category || filter === 'ai');
   const searching = filtering || search.sort === 'oldest';
@@ -68,19 +66,17 @@ function HistoryContent({ userId }) {
   useEffect(() => { if (source.status === 'ready') setLoaded(true); }, [source.status]);
   const visible = useMemo(() => source.entries.filter(entry => filter !== 'ai' || entry.ai_summary), [source.entries, filter]);
   const { byDay } = groupEntriesByDay(visible);
-  const monthCount = [...byDay].filter(([date]) => date.startsWith(`${monthKey(calendar.month)}-`))
-    .reduce((sum, [, entries]) => sum + entries.length, 0);
   function openDay(key) {
     const next = new URLSearchParams(params);
-    next.set('view', 'calendar'); next.set('month', key.slice(0, 7)); next.set('date', key);
+    next.delete('view'); next.set('month', key.slice(0, 7)); next.set('date', key);
     navigate(`/journal/day/${key}`, { state: { journalOrigin: journalOrigin(location, userId, { to: `/history?${next}` }) } });
   }
   const last = getLastOpened(userId);
   const fromList = !searching && last && source.entries.find(entry => entry.id === last.id);
-  const recent = useJournalEntry(!calendarView && !searching && !error && source.status === 'ready' && last && !fromList ? last.id : null);
+  const recent = useJournalEntry(!searching && !error && source.status === 'ready' && last && !fromList ? last.id : null);
   const recentEntry = fromList || (!searching && recent.entry?.id === last?.id && recent.status === 'ready' && recent.entry);
   const box = useRef(null);
-  const activeFilters = [search.start, search.end, search.category, filter === 'ai', !calendarView && search.sort === 'oldest'].filter(Boolean).length;
+  const activeFilters = [search.start, search.end, search.category, filter === 'ai', search.sort === 'oldest'].filter(Boolean).length;
   useFlip(box, visible.map(entry => entry.id).join(','), { selector: '.journal-card', keyOf: element => element.getAttribute('href') });
   let content;
   if (error) content = <StatePanel title="Check your filters" role="alert" action={<button className="aj-btn aj-btn-quiet" type="button" onClick={clearSearch}>Clear filters</button>}>{error}</StatePanel>;
@@ -106,12 +102,7 @@ function HistoryContent({ userId }) {
   const total = visible.length;
   const heading = source.status === 'error' ? 'Previous results' : search.q ? `${total} ${total === 1 ? 'page mentions' : 'pages mention'} “${search.q}”` : searching ? 'Results' : 'All entries';
   const left = <>
-    <header className="history-title"><h1 className="bk-h">History</h1>
-      <div className="bk-seg history-views" role="group" aria-label="History view">
-        <button type="button" aria-controls="history-results" onClick={() => changeView('list')} aria-pressed={!calendarView}>List</button>
-        <button type="button" aria-controls="history-results" onClick={() => changeView('calendar')} aria-pressed={calendarView}>Calendar</button>
-      </div>
-    </header>
+    <header className="history-title"><h1 className="bk-h">History</h1></header>
     {location.state?.notice && <p className="aj-notice bk-note" role="status">{location.state.notice}</p>}
     <label className="bk-search aj-search"><span className="visually-hidden">Search your journals</span><span aria-hidden="true">⌕</span>
       <input type="search" value={query} placeholder="Search your pages" onChange={event => setInput({ key: location.key, text: event.target.value })} /></label>
@@ -122,8 +113,8 @@ function HistoryContent({ userId }) {
       <label className="bk-field"><span>To</span><input type="date" aria-label="To journal date" value={search.end} min={search.start || '0001-01-01'} max="9999-12-31" onChange={event => update({ end: event.target.value })} /></label>
       <label className="bk-field"><span>Show</span><select aria-label="Show entries" value={filter} onChange={event => update({ filter: event.target.value })}>
         <option value="all">All entries</option><option value="ai">With AI reflection</option></select></label>
-      {!calendarView && <label className="bk-field"><span>Sort</span><select aria-label="Sort by journal date" value={search.sort} onChange={event => update({ sort: event.target.value })}>
-        <option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>}
+      <label className="bk-field"><span>Sort</span><select aria-label="Sort by journal date" value={search.sort} onChange={event => update({ sort: event.target.value })}>
+        <option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
     </div>
     <h2 className="bk-lab">Category</h2>
     <nav className="history-categories bk-chips" aria-label="Journal categories">
@@ -134,28 +125,25 @@ function HistoryContent({ userId }) {
     </details>
     {(search.q || activeFilters > 0) && <div className="history-active-filters bk-chips" aria-label="Active filters">
       {Object.entries({ q: search.q, category: search.category && categoryLabel(search.category), start: search.start && `From ${search.start}`,
-        end: search.end && `To ${search.end}`, filter: filter === 'ai' && 'With AI reflection', sort: !calendarView && search.sort === 'oldest' && 'Oldest first' })
+        end: search.end && `To ${search.end}`, filter: filter === 'ai' && 'With AI reflection', sort: search.sort === 'oldest' && 'Oldest first' })
         .filter(([, value]) => value).map(([key, value]) => <button key={key} className="bk-chip" type="button"
           aria-label={`Clear ${value}`} onClick={() => update({ [key]: '' })}>{value} ×</button>)}
       <button type="button" className="bk-chip" onClick={clearSearch}>Clear filters</button>
     </div>}
-    {!calendarView && recentEntry && !searching && !error && <RecentlyOpened entry={recentEntry} openedAt={last.openedAt} />}
+    {recentEntry && !searching && !error && <RecentlyOpened entry={recentEntry} openedAt={last.openedAt} />}
+    {!error && <div className="history-calendar">
+      <Calendar month={calendar.month} todayKey={calendar.todayKey} selectedKey={calendar.selectedKey} byDay={byDay} status={source.status}
+        onMonthChange={calendar.changeMonth} onToday={calendar.goToday} onSelectDate={openDay} dayLinks />
+    </div>}
   </>;
-  const resultCount = calendarView ? monthCount : total;
   const resultLabel = source.status === 'ready'
-    ? `${resultCount} ${(calendarView ? filtering : searching) ? 'matching ' : ''}${resultCount === 1 ? 'entry' : 'entries'}`
+    ? `${total} ${searching ? 'matching ' : ''}${total === 1 ? 'entry' : 'entries'}`
     : source.status === 'loading' ? 'Loading...' : 'Unavailable';
   return <Spread className="history-page" leftRun={['History']}
-    rightRun={[calendarView ? 'Calendar' : 'List', resultLabel]}
+    rightRun={['All entries', resultLabel]}
     leftLabel="Find a page" rightLabel="Journal results" left={left} right={<div id="history-results">
-      {!calendarView && !error && !(source.status === 'loading' && !loaded) && <h2 className="bk-h history-heading">{heading}</h2>}
-      {calendarView && !error ? <>
-        {source.status === 'loading' && <p className="history-refresh-status" role="status">Loading journals...</p>}
-        {source.status === 'error' && <StatePanel title="Couldn’t load your journals" tone="error" role="alert"
-          action={<button className="aj-btn" type="button" onClick={source.reload}>Try again</button>}>{source.error}</StatePanel>}
-        <Calendar month={calendar.month} todayKey={calendar.todayKey} selectedKey={calendar.selectedKey} byDay={byDay} status={source.status}
-          onMonthChange={calendar.changeMonth} onToday={calendar.goToday} onSelectDate={openDay} dayLinks />
-      </> : content}
+      {!error && !(source.status === 'loading' && !loaded) && <h2 className="bk-h history-heading">{heading}</h2>}
+      {content}
     </div>} />;
 }
 export default function HistoryPage() {
