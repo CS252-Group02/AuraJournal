@@ -144,6 +144,7 @@ export function LumiCompanionWidget({
   onAcceptScenicTheme,
   onCycleScenicTheme,
   quotes = DEFAULT_QUOTES,
+  onStartTutorial,
   onStartEntry,
   onOpenRecap,
 }) {
@@ -626,8 +627,12 @@ export function LumiCompanionWidget({
             <p className="lumi-reaction-note" aria-live="polite">{reaction.note}</p>
           )}
 
-          {hasRecapData && (
-            <div className="lumi-card-recap-row">
+          <div className="lumi-card-recap-row">
+            {onStartTutorial && <button type="button" className="lumi-recap-link lumi-start-tour"
+              onClick={() => { setCardOpen(false); onStartTutorial(); }}>
+              <span aria-hidden="true">✦ </span>Tutorial
+            </button>}
+            {hasRecapData && (
               <button
                 type="button"
                 className="lumi-recap-link"
@@ -638,8 +643,8 @@ export function LumiCompanionWidget({
               >
                 Open 2026 Recap ✨
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
           <span className="lumi-card-tail" aria-hidden="true" />
         </div>

@@ -141,24 +141,19 @@ export const DEFAULT_QUOTES = [
 
 export const DEFAULT_TOUR_STEPS = [
   {
-    id: 'welcome',
-    title: 'Welcome to your quiet book',
-    body: "I'm Lumi. I'll sit softly in the bottom-left margin with a daily quote and gentle reminders whenever you need them.",
-    pose: 'guide',
+    id: 'today', pose: 'guide', targetSelector: '.home-start',
+    title: 'Start on Today',
+    body: 'Choose Write or Record to try a real journal page. Just looking around? You can skip ahead without saving anything.',
   },
   {
-    id: 'voice',
-    title: 'Speak or write effortlessly',
-    body: "Tap the navy microphone in the bottom-right corner whenever you'd rather talk out your day—I'll listen along.",
-    pose: 'listening',
-    targetSelector: "[data-tour='mic-button']",
+    id: 'history', pose: 'reading', targetSelector: '.history-filter-panel summary',
+    title: 'Find a past page',
+    body: 'Open Filters to narrow your journals by date or category. You can also search for a word you remember.',
   },
   {
-    id: 'tabs',
-    title: 'Flip through Today, History & Reflect',
-    body: 'Use the paper tabs along the right edge to revisit past calendar pages or uncover gentle reflections.',
-    pose: 'reading',
-    targetSelector: "[data-tour='book-tabs']",
+    id: 'reflection', pose: 'thinking', targetSelector: '.week-picker',
+    title: 'Look back on your week',
+    body: 'Use the left arrow to visit an earlier week. Choose a week with entries to explore a reflection together.',
   },
 ];
 
