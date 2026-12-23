@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_session
 from app.auth import current_user
@@ -42,6 +42,7 @@ def list_entries(q: str | None = Query(default=None, max_length=5000),
     if sort is None and q is None and start is None and end is None and category is None:
         query = (
             select(JournalEntry)
+            .options(selectinload(JournalEntry.photos))
             .where(JournalEntry.user_id == user.id)
             .order_by(JournalEntry.created_at.desc(), JournalEntry.id.desc())
         )
@@ -51,7 +52,7 @@ def list_entries(q: str | None = Query(default=None, max_length=5000),
         return list(session.scalars(query))
     try:
         return search_entries(session, user.id, q or "", start, end, sort or "newest", limit, offset,
-                              category=category)
+                              category=category, with_photos=True)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
 
@@ -60,8 +61,8 @@ def list_entries(q: str | None = Query(default=None, max_length=5000),
 def entries_by_date(date: JournalDate, category: CategoryFilter | None = None,
                     session: Session = Depends(get_session), user: User = Depends(current_user)):
     if category is not None:
-        return search_entries(session, user.id, start=date, end=date, category=category)
-    return entries_in_range(session, user.id, date, date)
+        return search_entries(session, user.id, start=date, end=date, category=category, with_photos=True)
+    return entries_in_range(session, user.id, date, date, with_photos=True)
 
 
 @router.get("/category-counts", response_model=dict[str, int])

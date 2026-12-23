@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import and_, func, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models import JournalEntry
 from app.models.journal_entry import PRIMARY_CATEGORIES
@@ -18,7 +18,7 @@ def _owner_date_range(user_id: UUID, start: date, end: date):
 
 
 def entries_in_range(
-    session: Session, user_id: UUID, start: date, end: date
+    session: Session, user_id: UUID, start: date, end: date, *, with_photos: bool = False,
 ) -> list[JournalEntry]:
     """Return both boundary dates, newest first with stable ties."""
     query = (
@@ -27,6 +27,8 @@ def entries_in_range(
         .order_by(JournalEntry.journal_date.desc(), JournalEntry.created_at.desc(),
                   JournalEntry.id.desc())
     )
+    if with_photos:
+        query = query.options(selectinload(JournalEntry.photos))
     return list(session.scalars(query))
 
 
@@ -84,7 +86,7 @@ def search_entries(
     session: Session, user_id: UUID, keyword: str = "",
     start: date | None = None, end: date | None = None,
     sort: Literal["newest", "oldest"] = "newest", limit: int | None = None,
-    offset: int = 0, *, category: str | None = None,
+    offset: int = 0, *, category: str | None = None, with_photos: bool = False,
 ) -> list[JournalEntry]:
     """Literal, case-insensitive content search with inclusive optional dates.
 
@@ -97,6 +99,8 @@ def search_entries(
     if offset < 0:
         raise ValueError("The result offset cannot be negative.")
     query = select(JournalEntry).where(*_history_filters(user_id, keyword, start, end, category))
+    if with_photos:
+        query = query.options(selectinload(JournalEntry.photos))
     if sort == "newest":
         query = query.order_by(
             JournalEntry.journal_date.desc(), JournalEntry.created_at.desc(),

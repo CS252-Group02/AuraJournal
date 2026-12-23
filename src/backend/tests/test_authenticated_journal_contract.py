@@ -35,7 +35,8 @@ def test_one_login_supports_private_crud_search_calendar_and_both_reflections(ap
     entry = created.json()
     path = f"/api/entries/{entry['id']}"
     assert set(entry) == {"id", "content", "journal_date", "title", "category", "ai_summary",
-                          "ai_summarized_at", "created_at", "updated_at"}
+                          "ai_summarized_at", "created_at", "updated_at", "photos"}
+    assert entry["photos"] == []
     assert entry["title"] is entry["category"] is None
     assert call(app, "GET", path).json() == entry
     for method, kwargs in [("GET", {}), ("PATCH", {"json": {"content": "Stolen"}}), ("DELETE", {"json": {}})]:

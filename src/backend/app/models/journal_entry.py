@@ -52,5 +52,5 @@ class JournalEntry(CreatedAt, UpdatedAt, Base):
         back_populates="entry", cascade="all, delete-orphan", passive_deletes=True
     )
     photos: Mapped[list[JournalPhoto]] = relationship(
-        order_by="JournalPhoto.position", lazy="selectin", passive_deletes="all",
+        order_by="JournalPhoto.position", passive_deletes="all",
     )
