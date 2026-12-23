@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { clampMemoirProgress, saveMemoirProgress, loadMemoirProgress } from '../src/frontend/src/features/memoir/memoirProgress.ts';
+import { buildMemoirHtmlDocument } from '../src/frontend/src/features/memoir/exportMemoirHtml.ts';
 import { clampCamera, getZoomTier, MAX_ZOOM } from '../src/frontend/src/features/memoir/useMapCamera.ts';
 
 const feature = new URL('../src/frontend/src/features/memoir/', import.meta.url);
@@ -31,7 +33,8 @@ test('memoir map uses cancellable wheel zoom, atmospheric backdrop, walk loop, c
   assert.doesNotMatch(map, /onRewind|rewind|Previous Arc/i);
 
   // Backdrop, SceneArtSvg, Tier-1 fireflies, LOD HUD, and forward-only trail walk
-  assert.match(map, /SceneArtSvg/);
+  assert.match(map, /MemoirEntryArt/);
+  assert.match(await source('MemoirEntryArt.tsx'), /SceneArtSvg/);
   assert.match(map, /lm-firefly-hint/);
   assert.match(map, /lm-packed-hint-badge/);
   assert.match(map, /lm-map-lod-chip/);
@@ -103,7 +106,7 @@ test('storybook uses Midnight-Indigo palette, fixes #0005 peeking Lumi, restores
   assert.match(peeking, /reducedMotion/);
 
   // StoryModal art frame, voice strip, and reducedMotion
-  assert.match(modal, /SceneArtSvg/);
+  assert.match(modal, /MemoirEntryArt/);
   assert.match(modal, /lm-modal-art-frame/);
   assert.match(modal, /lm-voice-strip/);
   assert.match(modal, /reducedMotion/);
@@ -132,4 +135,47 @@ test('storybook uses Midnight-Indigo palette, fixes #0005 peeking Lumi, restores
   assert.match(css, /\.lm-naming-spread/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /html\[data-motion="reduced"\]/);
+});
+
+test('memoir progress is scoped, survives mode changes, and clamps stale indices', t => {
+  const store = new Map();
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: k => store.get(k), setItem: (k, v) => store.set(k, v),
+  }});
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete globalThis.localStorage;
+  });
+  saveMemoirProgress('a', 2026, { bookBound: true, stage: 'chapter', activeChapterIdx: 8,
+    viewingChapterIdx: 9, unlockedChapterIdx: -1, revealedCountByChapter: [99, 0], walkProgress: 2 });
+  saveMemoirProgress('a', 2026, { mode: 'recap', recapSpread: 4 });
+  assert.equal(loadMemoirProgress('b', 2026), null);
+  assert.equal(loadMemoirProgress('a', 2025), null);
+  const saved = loadMemoirProgress('a', 2026);
+  assert.equal(saved.recapSpread, 4);
+  assert.deepEqual(clampMemoirProgress(saved, [3, 2]), {
+    stage: 'chapter', bookBound: true, activeChapterIdx: 1, viewingChapterIdx: 1,
+    unlockedChapterIdx: 1, revealedCountByChapter: [3, 1], walkProgress: 1, storyCompleted: false,
+  });
+  assert.equal(clampMemoirProgress(saved, []).stage, 'toc');
+  store.set([...store.keys()][0], '{bad');
+  assert.equal(loadMemoirProgress('a', 2026), null);
+});
+
+test('offline memoir escapes dynamic text and rejects non-PNG image sources', () => {
+  const unsafe = '<script>"x"&</script>';
+  const html = buildMemoirHtmlDocument({
+    bookTitle: unsafe, recapData: {year: 2026, pagesWritten: 1, subtitle: unsafe,
+      persona: {archetype: unsafe, comment: unsafe, signatureTrait: unsafe}},
+    imageDataUrls: {bad: 'javascript:alert(1)', ok: 'data:image/png;base64,AAAA'},
+    chapters: [{title: unsafe, dateRange: unsafe, tags: [unsafe], arcs: [{
+      title: unsafe, caption: unsafe, dateRange: unsafe, imageUrl: 'bad',
+      sideStories: [{title: unsafe, date: unsafe, mood: unsafe, fullText: [unsafe], imageUrl: 'ok'}],
+    }]}],
+  });
+  assert.doesNotMatch(html, /<script>|javascript:/);
+  assert.match(html, /&lt;script&gt;&quot;x&quot;&amp;/);
+  assert.match(html, /src="data:image\/png;base64,AAAA"/);
+  assert.match(html, /href="#ch-0"/);
 });
