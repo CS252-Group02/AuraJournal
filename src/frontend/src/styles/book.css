@@ -162,10 +162,23 @@ html:has(.book) body, .app-shell:has(.book) { background: transparent; }
 .book-turn-leaf { z-index: 2; transform-style: preserve-3d; will-change: transform; }
 .book-turn-leaf.is-forward { transform-origin: 0 50%; }
 .book-turn-leaf.is-back { transform-origin: 100% 50%; }
-.book-turn-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.book-turn-face {
+  position: absolute; inset: 0; overflow: hidden;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: var(--bk-paper);
+  box-shadow: 0 0 0 1px var(--book-edge), 0 14px 32px rgb(30 24 12 / 24%);
+}
 .book-turn-face.is-back { transform: rotateY(180deg); }
 .book-turn .book-page { box-shadow: none; }
 .book-turn-shade { position: absolute; inset: 0; opacity: 0; }
+.book-turn-gleam {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(var(--curl-angle), transparent 8%, rgb(60 41 19 / 12%) 36%,
+    rgb(255 250 224 / 46%) 67%, rgb(255 255 255 / 55%) 76%,
+    rgb(104 81 53 / 18%) 91%, rgb(37 26 9 / 35%) 99%, var(--book-edge));
+}
 
 @media (max-width: 767px) {
   .book { width: calc(100% - 28px); height: calc(100dvh - 30px); min-height: 0; margin: 8px auto 0 10px; }

@@ -1,11 +1,26 @@
 #!/usr/bin/env bash
-# Run on a disposable Linux CI runner with Docker and local ports 80/443 free.
+# Run on a disposable Linux CI runner with Docker Compose 2.24.4 or newer.
 set -euo pipefail
 export STAGING_CONFIG_DIR
 STAGING_CONFIG_DIR=$(mktemp -d)
 export RELEASE_SHA STAGING_HOST=localhost VITE_RECORD_LIVE_TRANSCRIPTION_ENABLED=false
 RELEASE_SHA=$(git rev-parse HEAD)
-compose() { docker compose -p "aurajournal-staging-ci-$$" -f deploy/staging/compose.yaml "$@"; }
+compose() {
+  docker compose -p "aurajournal-staging-ci-$$" -f deploy/staging/compose.yaml \
+    -f deploy/staging/compose.ci.yaml "$@"
+}
+
+# Keep the canonical URL, certificate name and redirect checks intact. Re-read
+# port assignments after recreating web, including for the child check script.
+configure_test_ports() {
+  local http_address
+  http_address=$(compose port web 80)
+  https_address=$(compose port web 443)
+  [[ $http_address =~ ^127\.0\.0\.1:[0-9]+$ && $https_address =~ ^127\.0\.0\.1:[0-9]+$ ]]
+  export CURL_HOME="$STAGING_CONFIG_DIR"
+  printf 'connect-to = "localhost:80:%s"\nconnect-to = "localhost:443:%s"\n' \
+    "$http_address" "$https_address" > "$CURL_HOME/.curlrc"
+}
 cleanup() {
   local status=$?
   if (( status != 0 )); then
@@ -72,6 +87,7 @@ for attempt in {1..15}; do
   sleep 1
 done
 compose cp web:/data/caddy/pki/authorities/local/root.crt "$STAGING_CONFIG_DIR/caddy-ca.crt"
+configure_test_ports
 curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-max-time 15 \
   --max-time 3 --cacert "$STAGING_CONFIG_DIR/caddy-ca.crt" https://localhost/ >/dev/null
 CURL_CA_BUNDLE="$STAGING_CONFIG_DIR/caddy-ca.crt" bash deploy/staging/check-https.sh https://localhost
@@ -97,13 +113,14 @@ printf '%s\n' 'HTTPS login and journal persistence after API restart passed.'
 
 # The disabled provider rejects the request before decoding WebM or making any paid call.
 printf '\x1a\x45\xdf\xa3' > "$STAGING_CONFIG_DIR/disabled-speech.webm"
-python scripts/smoke-api.py --api-url https://localhost --origin https://localhost \
+python scripts/smoke-api.py --api-url "https://localhost:${https_address##*:}" --origin https://localhost \
   --scenario providers-disabled --audio "$STAGING_CONFIG_DIR/disabled-speech.webm" \
   --ca-file "$STAGING_CONFIG_DIR/caddy-ca.crt"
 
 # Reapply the release to the same volumes and confirm its data and HTTPS routing.
 compose run --rm migrate
 compose up -d --force-recreate --no-build --wait api web
+configure_test_ports
 curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-max-time 15 \
   --max-time 3 --cacert "$STAGING_CONFIG_DIR/caddy-ca.crt" https://localhost/ >/dev/null
 CURL_CA_BUNDLE="$STAGING_CONFIG_DIR/caddy-ca.crt" bash deploy/staging/check-https.sh https://localhost

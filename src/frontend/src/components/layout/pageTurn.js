@@ -1,8 +1,8 @@
 import { prefersReducedMotion } from '../../lib/motion.js';
 
 export const SPREAD_QUERY = '(min-width: 1180px)';
-const DURATION = 820, EASING = 'cubic-bezier(.45, .05, .25, 1)', SCROLLERS = '.book-scroll, .book-facing';
-const SETTLE = 420, BUSY = '.book-spread :is([aria-busy="true"], .aj-skeletons, .dashboard-status)';
+const DURATION = 950, EASING = 'cubic-bezier(.28, .12, .35, 1)', SCROLLERS = '.book-scroll, .book-facing';
+const SETTLE = 80, BUSY = '.book-spread :is([aria-busy="true"], .aj-skeletons, .dashboard-status)';
 
 function freeze(element) {
   const box = element.getBoundingClientRect(), copy = element.cloneNode(true);
@@ -114,11 +114,41 @@ function flip(book, host, { direction, left, right }) {
   Object.assign(root.style, { left: `${bookBox.left}px`, top: `${top}px`, width: `${bookBox.width}px`, height: `${bottom - top}px` });
   host.append(root);
   [staying, turning, fresh].forEach(restoreScroll);
-  const timing = { duration: DURATION, easing: EASING, fill: 'forwards' }, view = 'perspective(3200px)';
+  const timing = { duration: DURATION, easing: EASING, fill: 'forwards' };
+  const view = `perspective(${turning.box.width * 5.8}px)`;
+  // Mirror the curl on the reverse face so the binding stays straight.
+  for (const face of [front, back]) {
+    const edge = (face === front) === forward ? 'Right' : 'Left';
+    const curl = (top, bottom) => ({
+      ['borderTop' + edge + 'Radius']: top,
+      ['borderBottom' + edge + 'Radius']: bottom,
+    });
+    const flat = curl('12px', '12px');
+    face.animate([flat, curl('7% 3%', '32% 18%'), curl('18% 7%', '44% 20%'),
+      curl('15% 7%', '24% 10%'), flat], timing);
+    const gleam = layer('book-turn-gleam');
+    face.append(gleam);
+    const roll = (width, opacity) => ({
+      transform: `scaleX(${width})`, opacity,
+    });
+    gleam.style.transformOrigin = edge.toLowerCase();
+    gleam.style.setProperty('--curl-angle', edge === 'Right' ? '100deg' : '260deg');
+    gleam.animate([roll(.01, 0), roll(.5, .9), roll(.94, 1), roll(.62, .9), roll(.01, 0)], timing);
+  }
+  const shadow = width => ({ transform: `scaleX(${width})` });
+  const origin = forward ? 'left' : 'right';
+  cast.style.transformOrigin = origin;
+  holdShade.style.transformOrigin = forward ? 'right' : 'left';
+  cast.animate([shadow(1), shadow(.15), shadow(0)], timing);
+  holdShade.animate([shadow(0), shadow(.15), shadow(1)], timing);
+  // The lower corner lifts first, then the page settles flush against the spine.
+  const pose = (angle, lift, offset) => ({
+    transform: `${view} rotateY(${forward ? -angle : angle}deg) skewY(${forward ? -lift : lift}deg)`,
+    offset,
+  });
   const turn = leaf.animate([
-    { transform: `${view} rotateY(0deg)` },
-    { transform: `${view} rotateY(${forward ? -90 : 90}deg) translateZ(20px)`, offset: .5 },
-    { transform: `${view} rotateY(${forward ? -180 : 180}deg)` },
+    pose(0, 0, 0), pose(38, 2, .2), pose(90, 3, .5),
+    pose(141, 1.5, .8), pose(180, 0, 1),
   ], timing);
   frontShade.animate([{ opacity: 0 }, { opacity: 1, offset: .5 }, { opacity: 1 }], timing);
   backShade.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], timing);
