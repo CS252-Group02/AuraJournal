@@ -7,7 +7,16 @@ import AnnualRecapBook from '../features/recap/AnnualRecapBook.jsx';
 import { usePreferences } from '../features/settings/usePreferences.js';
 import { api } from '../lib/api.js';
 
+import { useAuth } from '../auth/Auth.jsx';
+import { loadMemoirProgress, saveMemoirProgress } from '../features/memoir/memoirProgress.ts';
+
 export default function AnnualRecapPage() {
+  const { user } = useAuth();
+  const { year } = useParams();
+  return <AnnualRecapPageSession key={JSON.stringify([user?.id, year])} userId={user?.id} />;
+}
+
+function AnnualRecapPageSession({ userId }) {
   const { year: yearParam } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -49,7 +58,7 @@ export default function AnnualRecapPage() {
   useEffect(() => {
     memoirAbortRef.current?.abort();
     setMode('recap');
-    setReturnSpread(0);
+    setReturnSpread(loadMemoirProgress(userId, numericYear)?.recapSpread ?? 0);
     setMemoirState({ status: 'idle', data: null, error: null });
     const controller = new AbortController();
     loadRecap(controller.signal);
@@ -57,7 +66,7 @@ export default function AnnualRecapPage() {
       controller.abort();
       memoirAbortRef.current?.abort();
     };
-  }, [loadRecap]);
+  }, [loadRecap, userId, numericYear]);
 
   const handleClose = useCallback(() => {
     navigate(location.state?.from || '/');
@@ -86,11 +95,16 @@ export default function AnnualRecapPage() {
       });
   }, [numericYear]);
 
+  useEffect(() => {
+    if (loadMemoirProgress(userId, numericYear)?.mode === 'storybook') startStorybookLoad();
+  }, [userId, numericYear, startStorybookLoad]);
+
   const handleBackToRecap = useCallback(() => {
+    saveMemoirProgress(userId, numericYear, { mode: 'recap', recapSpread: 4 });
     memoirAbortRef.current?.abort();
     setReturnSpread(4);
     setMode('recap');
-  }, []);
+  }, [userId, numericYear]);
 
   const handlePersonaUpdated = useCallback((persona) => {
     setState((prev) =>
@@ -145,7 +159,7 @@ export default function AnnualRecapPage() {
     }
 
     return (
-      <LivingMemoirApp
+      <LivingMemoirApp userId={userId}
         recapData={memoirState.data.recap}
         chapters={memoirState.data.chapters}
         initialTitle={memoirState.data.savedTitle}
@@ -205,6 +219,7 @@ export default function AnnualRecapPage() {
       data={state.data}
       reducedMotion={reducedMotion}
       initialSpread={returnSpread}
+      onSpreadChange={recapSpread => saveMemoirProgress(userId, numericYear, { mode: 'recap', recapSpread })}
       onClose={handleClose}
       onStartStorybook={startStorybookLoad}
       onPersonaUpdated={handlePersonaUpdated}

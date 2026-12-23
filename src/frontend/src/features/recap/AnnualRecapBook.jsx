@@ -341,6 +341,7 @@ export default function AnnualRecapBook({
   data,
   reducedMotion = false,
   initialSpread = 0,
+  onSpreadChange,
   onClose,
   onStartStorybook,
   onOpenMemoir,
@@ -386,6 +387,7 @@ export default function AnnualRecapBook({
   useEffect(() => {
     if (prevSpreadRef.current === spread) return;
     prevSpreadRef.current = spread;
+    onSpreadChange?.(spread);
     if (isReduced) {
       setIsFlipping(false);
       return;

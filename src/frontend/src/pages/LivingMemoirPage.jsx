@@ -5,7 +5,16 @@ import LivingMemoirApp from '../features/memoir/LivingMemoirApp.tsx';
 import { loadMemoir, persistMemoirTitle } from '../features/memoir/memoirApi.ts';
 import { usePreferences } from '../features/settings/usePreferences.js';
 
+import { useAuth } from '../auth/Auth.jsx';
+import { saveMemoirProgress } from '../features/memoir/memoirProgress.ts';
+
 export default function LivingMemoirPage() {
+  const { user } = useAuth();
+  const { year } = useParams();
+  return <LivingMemoirPageSession key={JSON.stringify([user?.id, year])} userId={user?.id} />;
+}
+
+function LivingMemoirPageSession({ userId }) {
   const { year: yearParam } = useParams();
   const navigate = useNavigate();
   const [preferences] = usePreferences();
@@ -69,14 +78,17 @@ export default function LivingMemoirPage() {
   }
 
   return (
-    <LivingMemoirApp
+    <LivingMemoirApp userId={userId}
       recapData={state.data.recap}
       chapters={state.data.chapters}
       initialTitle={state.data.savedTitle}
       initialStage="creation"
       reducedMotion={reducedMotion}
       onPersistTitle={(title) => persistMemoirTitle(year, title)}
-      onBackToRecap={() => navigate(`/recap/${year}`)}
+      onBackToRecap={() => {
+        saveMemoirProgress(userId, year, { mode: 'recap', recapSpread: 4 });
+        navigate(`/recap/${year}`);
+      }}
     />
   );
 }
