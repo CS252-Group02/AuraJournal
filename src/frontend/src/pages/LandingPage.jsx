@@ -58,7 +58,6 @@ const SCENIC_SCENES = [
     label: "Fishing Dock",
     themeName: "Lakeside Fishing Pier",
     music: "Lake & breeze",
-    lumiTip: "Lumi casts a quiet line while your thoughts settle.",
     sampleLine: "“Walked home right before sunset. Left my phone in my coat for an entire hour.”",
   },
   {
@@ -66,7 +65,6 @@ const SCENIC_SCENES = [
     label: "Rainy Forest",
     themeName: "Rainy Forest Porch",
     music: "Rain on pines",
-    lumiTip: "Sheltered under pine eaves with warm tea as rain softens the pace.",
     sampleLine: "“Listened to rain on the cedar porch and finally let a busy week slow down.”",
   },
   {
@@ -74,7 +72,6 @@ const SCENIC_SCENES = [
     label: "Campfire",
     themeName: "Starry Meadow Campfire",
     music: "Crackling hearth",
-    lumiTip: "Embers drift into the night sky while Lumi keeps watch beside the tent.",
     sampleLine: "“Sat by the embers until midnight, naming three things I am ready to carry forward.”",
   },
 ];
@@ -86,7 +83,6 @@ const STREAK_SHOWCASE_TIERS = [
     label: "Day 1 · Spark",
     badge: "FIRST SPARK",
     headline: "Warm lantern ignition",
-    note: "Page one lights Lumi's paper lantern with a gentle amber glow.",
   },
   {
     id: "blaze",
@@ -94,7 +90,6 @@ const STREAK_SHOWCASE_TIERS = [
     label: "Day 7 · Blaze",
     badge: "SEVEN-DAY BLAZE",
     headline: "Steady hearth flame",
-    note: "A full week of reflection fans golden embers around Lumi.",
   },
   {
     id: "supernova",
@@ -102,7 +97,6 @@ const STREAK_SHOWCASE_TIERS = [
     label: "Day 14 · Blue Flame",
     badge: "BLUE FLAME",
     headline: "Sapphire focus aura",
-    note: "Two quiet weeks shift the flame into a rare calm blue aura.",
   },
   {
     id: "legend",
@@ -110,7 +104,6 @@ const STREAK_SHOWCASE_TIERS = [
     label: "Day 30+ · Legend",
     badge: "LANTERN LEGEND",
     headline: "Radiant starlight halo",
-    note: "A full month of pages crowns Lumi in full golden starburst.",
   },
 ];
 
@@ -483,9 +476,6 @@ export default function LandingPage() {
               <br />
               <em>in paper.</em>
             </h1>
-            <p className="aj-hero-sub">
-              A calm open-book journal to write, speak under quiet skies, and look back on your year with Lumi.
-            </p>
             <div className="aj-hero-cta">
               <Link to="/register" className="aj-lp-btn aj-lp-btn-md aj-lp-btn-primary">
                 <span>Start page one</span>
@@ -503,9 +493,6 @@ export default function LandingPage() {
               <PeekingLumiSvg />
               <div className="aj-peek-lumi-note">
                 <span className="aj-mono aj-peek-lumi-tag">Lumi · Companion</span>
-                <p className="aj-peek-lumi-copy">
-                  Turns pages with you, naps under a quilt when idle, and cheers every streak milestone.
-                </p>
               </div>
             </div>
 
@@ -580,9 +567,6 @@ export default function LandingPage() {
                           <span style={{ borderRadius: 999, border: "1px solid #e3e1d6", padding: "0.25rem 0.65rem", color: "#66756d" }}>Habits</span>
                           <span style={{ borderRadius: 999, border: "1px solid #e3e1d6", padding: "0.25rem 0.65rem", color: "#66756d" }}>Work</span>
                         </div>
-                        <p style={{ margin: "1.25rem 0 0", fontSize: 12, color: "#66756d", lineHeight: 1.55 }}>
-                          Browse every written page, voice transcript, and AI title across the year.
-                        </p>
                       </div>
                       <div className="aj-lp-page" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", borderRadius: 12, border: "1px solid #ece9df", padding: "0.6rem" }}>
@@ -801,10 +785,6 @@ export default function LandingPage() {
                 </div>
 
                 <div className="aj-voice-footer">
-                  <p className="aj-lumi-tip">
-                    <span className="aj-mono aj-lumi-tip-tag">Lumi</span>
-                    <span>{activeScene.lumiTip}</span>
-                  </p>
                   <button
                     type="button"
                     onClick={toggleVoiceSimulation}
@@ -823,9 +803,6 @@ export default function LandingPage() {
         <section id="pixels" className="aj-section aj-section-alt">
           <div className="aj-container">
             <h2 className="aj-editorial aj-h2">Your week, painted in 256×256.</h2>
-            <p className="aj-section-sub">
-              Every daily memory becomes a keepsake Polaroid, collected into your Annual Recap album at the end of the year.
-            </p>
 
             <div className="aj-pixel-grid">
               {KEEPSAKES.map((k, idx) => (
@@ -862,9 +839,6 @@ export default function LandingPage() {
           <div className="aj-container">
             <div className="aj-journey-head">
               <h2 className="aj-editorial aj-h2">Quiet streaks &amp; milestones with Lumi.</h2>
-              <p className="aj-section-sub">
-                Track daily pages on your calendar and watch Lumi&apos;s flame evolve as your habit grows.
-              </p>
             </div>
 
             <div className="aj-journey-grid">
@@ -874,7 +848,6 @@ export default function LandingPage() {
                   <div>
                     <span className="aj-mono aj-tier-badge">{selectedTier.badge}</span>
                     <h3 className="aj-editorial aj-milestones-title">{selectedTier.headline}</h3>
-                    <p className="aj-milestones-note">{selectedTier.note}</p>
                   </div>
                 </div>
 

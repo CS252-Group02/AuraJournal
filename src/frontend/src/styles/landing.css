@@ -232,14 +232,6 @@
   white-space: nowrap;
 }
 
-.aj-landing .aj-hero-sub {
-  margin: 1.25rem auto 0;
-  max-width: 36rem;
-  font-size: 1.08rem;
-  line-height: 1.55;
-  color: var(--lp-muted);
-}
-
 .aj-landing .aj-hero-cta {
   margin-top: 1.75rem;
   display: flex;
@@ -295,13 +287,6 @@
   letter-spacing: 0.08em;
   color: var(--lp-accent);
   font-weight: 600;
-}
-
-.aj-landing .aj-peek-lumi-copy {
-  margin: 0.15rem 0 0;
-  font-size: 0.78rem;
-  line-height: 1.4;
-  color: var(--lp-muted);
 }
 
 .aj-landing .aj-linen-cover {
@@ -619,14 +604,6 @@
   line-height: 1.1;
 }
 
-.aj-landing .aj-section-sub {
-  margin: 0.75rem 0 0;
-  max-width: 38rem;
-  font-size: 0.96rem;
-  line-height: 1.55;
-  color: var(--lp-muted);
-}
-
 /* Capture Studio */
 .aj-landing .aj-capture-grid {
   margin-top: 2.5rem;
@@ -781,28 +758,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.75rem;
-}
-
-.aj-landing .aj-lumi-tip {
-  margin: 0;
-  font-size: 0.76rem;
-  line-height: 1.4;
-  color: #cde0d5;
-  flex: 1 1 12rem;
-}
-
-.aj-landing .aj-lumi-tip-tag {
-  display: inline-block;
-  margin-right: 0.45rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  padding: 0.1rem 0.45rem;
-  font-size: 9.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #fff3c4;
 }
 
 .aj-landing .aj-voice-sim-btn {
@@ -942,11 +899,6 @@
   margin: 0 auto 2.5rem;
 }
 
-.aj-landing .aj-journey-head .aj-section-sub {
-  margin-left: auto;
-  margin-right: auto;
-}
-
 .aj-landing .aj-journey-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -980,13 +932,6 @@
   margin-top: 0.55rem;
   font-size: 1.5rem;
   font-weight: 400;
-}
-
-.aj-landing .aj-milestones-note {
-  margin: 0.3rem 0 0;
-  font-size: 0.86rem;
-  line-height: 1.5;
-  color: var(--lp-muted);
 }
 
 .aj-landing .aj-lp-streak-preview {
