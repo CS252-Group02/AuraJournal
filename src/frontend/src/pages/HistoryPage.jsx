@@ -145,7 +145,7 @@ function HistoryContent({ userId }) {
   const resultLabel = source.status === 'ready'
     ? `${resultCount} ${(calendarView ? filtering : searching) ? 'matching ' : ''}${resultCount === 1 ? 'entry' : 'entries'}`
     : source.status === 'loading' ? 'Loading...' : 'Unavailable';
-  return <Spread className="history-page" leftRun={['History', 'Search · Filters']}
+  return <Spread className="history-page" leftRun={['History']}
     rightRun={[calendarView ? 'Calendar' : 'List', resultLabel]}
     leftLabel="Find a page" rightLabel="Journal results" left={left} right={<div id="history-results">
       {!calendarView && !error && !(source.status === 'loading' && !loaded) && <h2 className="bk-h history-heading">{heading}</h2>}
