@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { LumiRecapSvg } from "./LumiRecapSvg";
-import { SceneArtSvg } from "./sceneArt";
+import { MemoirEntryArt } from "./MemoirEntryArt";
 import { MAP_HEIGHT, MAP_WIDTH, useMapCamera } from "./useMapCamera";
 import type { ChapterArc, MemoirChapter, SideStory } from "./types";
 
@@ -30,6 +30,8 @@ export interface MapZoomCanvasProps {
   chapter: MemoirChapter;
   revealedArcCount: number;
   activeArcIndex: number;
+  initialWalkProgress?: number;
+  storyCompleted?: boolean;
   isActiveChapter: boolean;
   reducedMotion?: boolean;
   isStoryPlaying?: boolean;
@@ -50,6 +52,8 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
   revealedArcCount,
   activeArcIndex,
   isActiveChapter,
+  initialWalkProgress,
+  storyCompleted = false,
   reducedMotion = false,
   isStoryPlaying = false,
   onWalkProgress,
@@ -102,7 +106,9 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
   const safeActiveIdx = Math.max(0, Math.min(chapter.arcs.length - 1, activeArcIndex));
   const liveArc = chapter.arcs[safeActiveIdx];
 
-  const initialWalkT = liveArc?.pathT ?? 0.12;
+  // The parent keys each canvas by chapter. Capture the cursor once per mount.
+  const initialWalkT = useRef(initialWalkProgress ??
+    (chapter.arcs.length === 1 && isActiveChapter && !storyCompleted ? 0.08 : liveArc?.pathT ?? 0.12)).current;
   const walkProgressRef = useRef<number>(initialWalkT);
   const lastEmittedProgressRef = useRef<number>(initialWalkT);
   const lastLumiXRef = useRef<number>(liveArc?.x ?? 0);
@@ -150,7 +156,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
     resetImmediate();
     setFocusedArcId(null);
     setExpandedClusters({});
-    const startT = chapter.arcs[0]?.pathT ?? 0.12;
+    const startT = initialWalkT;
     walkProgressRef.current = startT;
     lastEmittedProgressRef.current = startT;
     lastLumiXRef.current = chapter.arcs[0]?.x ?? 0;
@@ -160,7 +166,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
   // Sync walk progress forward when user manually clicks Lumi or "Next Arc ->"
   useEffect(() => {
     if (!liveArc) return;
-    if (liveArc.pathT > walkProgressRef.current) {
+    if (safeActiveIdx > 0 && liveArc.pathT > walkProgressRef.current) {
       walkProgressRef.current = liveArc.pathT;
       lastEmittedProgressRef.current = liveArc.pathT;
     }
@@ -168,6 +174,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
   }, [liveArc, positionLumiAtProgress]);
 
   const isWalkingNow =
+    !storyCompleted &&
     isActiveChapter &&
     isStoryPlaying &&
     !isReduced &&
@@ -333,6 +340,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
           transformOrigin: "0 0",
         }}
       >
+        <div className="lm-spine-gutter lm-map-spine-gutter" aria-hidden="true" />
         <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} className="lm-map-svg">
           <defs>
             <linearGradient id={skyGradId} x1="0" y1="0" x2="0" y2="1">
@@ -453,7 +461,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
                 onClick={() => focusArcAtZoom(arc)}
               >
                 <div className="lm-arc-card-art">
-                  <SceneArtSvg sceneType={arc.sceneType} />
+                  <MemoirEntryArt imageUrl={arc.imageUrl ?? arc.heroStory?.imageUrl} sceneType={arc.sceneType} alt={arc.title} />
                 </div>
                 <div className="lm-arc-card-top">
                   <span className="lm-arc-date">{arc.dateRange}</span>
@@ -518,7 +526,7 @@ export const MapZoomCanvas: React.FC<MapZoomCanvasProps> = ({
                       onClick={() => onSelectStory(story, arc)}
                     >
                       <span className="lm-poi-thumb">
-                        <SceneArtSvg sceneType={story.sceneType} />
+                        <MemoirEntryArt imageUrl={story.imageUrl} sceneType={story.sceneType} alt={story.title} />
                       </span>
                       <span className="lm-poi-label">
                         <small>

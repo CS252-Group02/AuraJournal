@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { SceneArtSvg } from "./sceneArt";
+import { MemoirEntryArt } from "./MemoirEntryArt";
 import type { ChapterArc, SideStory } from "./types";
 
 export interface StoryModalProps {
@@ -89,7 +89,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
         </header>
 
         <div className="lm-modal-art-frame">
-          <SceneArtSvg sceneType={story.sceneType} />
+          <MemoirEntryArt imageUrl={story.imageUrl} sceneType={story.sceneType} alt={story.title} />
         </div>
 
         {story.hasVoice && (
