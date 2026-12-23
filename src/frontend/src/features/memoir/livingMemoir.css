@@ -1760,3 +1760,18 @@ html[data-motion="reduced"] .lm-modal-backdrop *::after,
   scroll-behavior: auto !important;
   transition-duration: 0.01ms !important;
 }
+
+.lm-entry-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lm-map-spine-gutter { z-index: 8; pointer-events: none; }
+.lm-export {
+  width: min(90vw, 28rem);
+  margin: auto;
+  padding: 2rem;
+  color: #1c2541;
+  background: #fbfaf6;
+  border: 1px solid #e4ba6c;
+  border-radius: 1rem;
+}
+.lm-export::backdrop { background: rgb(28 37 65 / 60%); }
+.lm-export p { margin: 1rem 0; }
+.lm-export button { margin: .25rem; }

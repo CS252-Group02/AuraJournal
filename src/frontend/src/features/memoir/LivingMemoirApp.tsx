@@ -1,8 +1,10 @@
+import { clampMemoirProgress, loadMemoirProgress, saveMemoirProgress } from "./memoirProgress";
+import { ExportDialog } from "./ExportDialog";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BookCreationSequence } from "./BookCreationSequence";
 import { MapZoomCanvas } from "./MapZoomCanvas";
 import { PeekingLumi } from "./PeekingLumi";
-import { SceneArtSvg } from "./sceneArt";
+import { MemoirEntryArt } from "./MemoirEntryArt";
 import { StoryModal } from "./StoryModal";
 import type { ChapterArc, MemoirChapter, RecapData, SideStory } from "./types";
 import "./livingMemoir.css";
@@ -10,6 +12,7 @@ import "./livingMemoir.css";
 export type MemoirStage = "creation" | "toc" | "chapter";
 
 export interface LivingMemoirAppProps {
+  userId?: string | null;
   recapData: RecapData;
   chapters: MemoirChapter[];
   initialTitle?: string | null;
@@ -39,6 +42,7 @@ function isDomReducedMotion(): boolean {
  *      IG/FB Segmented Story Bar, Semantic Zoom MapZoomCanvas, 3-Layer PeekingLumi & StoryModal
  */
 export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
+  userId,
   recapData,
   chapters,
   initialTitle,
@@ -50,23 +54,63 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   const effectiveInitialStage: MemoirStage =
     initialStage === "chapter" && chapters.length === 0 ? "toc" : initialStage;
 
-  const [stage, setStage] = useState<MemoirStage>(effectiveInitialStage);
+  const year = recapData.year;
+  const startAt = (chapter?: MemoirChapter) =>
+    chapter?.arcs.length === 1 ? 0.08 : chapter?.arcs[0]?.pathT ?? 0;
+  const [initial] = useState(() => {
+    const saved = loadMemoirProgress(userId, year);
+    const state = clampMemoirProgress(saved, chapters.map(ch => ch.arcs.length));
+    if (!saved?.bookBound && chapters.length) {
+      state.stage = effectiveInitialStage;
+      state.bookBound = effectiveInitialStage !== "creation";
+    }
+    if (!saved?.walkProgress) state.walkProgress = startAt(chapters[state.activeChapterIdx]);
+    return state;
+  });
+  const [stage, setStage] = useState<MemoirStage>(initial.stage);
   const [bookTitle, setBookTitle] = useState(
     initialTitle || recapData.recommendedTitles[0] || "A Year of New Pages"
   );
-  const [bookBound, setBookBound] = useState(effectiveInitialStage !== "creation");
+  const [bookBound, setBookBound] = useState(initial.bookBound);
 
-  // Forward-only progression state
-  const [activeChapterIdx, setActiveChapterIdx] = useState(0);
-  const [viewingChapterIdx, setViewingChapterIdx] = useState(0);
-  const [unlockedChapterIdx, setUnlockedChapterIdx] = useState(0);
-  const [revealedCountByChapter, setRevealedCountByChapter] = useState<number[]>(() =>
-    chapters.map((_, idx) => (idx === 0 ? 1 : 0))
-  );
+  const [activeChapterIdx, setActiveChapterIdx] = useState(initial.activeChapterIdx);
+  const [viewingChapterIdx, setViewingChapterIdx] = useState(initial.viewingChapterIdx);
+  const [unlockedChapterIdx, setUnlockedChapterIdx] = useState(initial.unlockedChapterIdx);
+  const [revealedCountByChapter, setRevealedCountByChapter] = useState(initial.revealedCountByChapter);
+  const [walkProgress, setWalkProgress] = useState(initial.walkProgress);
+  const [storyCompleted, setStoryCompleted] = useState(initial.storyCompleted);
+  const [showExportPrompt, setShowExportPrompt] = useState(false);
+  const [userPaused, setUserPaused] = useState(initial.storyCompleted);
 
-  // Story bar & walk loop state
-  const [walkProgress, setWalkProgress] = useState<number>(() => chapters[0]?.arcs[0]?.pathT ?? 0.12);
-  const [userPaused, setUserPaused] = useState(false);
+  // Keep mode separate so a final cursor flush cannot override Back to Recap.
+  useEffect(() => {
+    saveMemoirProgress(userId, year, { mode: "storybook" });
+  }, [userId, year]);
+
+  const cursor = useRef(walkProgress);
+  useEffect(() => { cursor.current = walkProgress; }, [walkProgress]);
+  useEffect(() => {
+    saveMemoirProgress(userId, year, { stage, bookBound, activeChapterIdx, viewingChapterIdx,
+      unlockedChapterIdx, revealedCountByChapter, storyCompleted, walkProgress: cursor.current });
+  }, [userId, year, stage, bookBound, activeChapterIdx, viewingChapterIdx,
+      unlockedChapterIdx, revealedCountByChapter, storyCompleted]);
+
+  useEffect(() => {
+    let saved = cursor.current;
+    const flush = () => {
+      if (saved === cursor.current) return;
+      saved = cursor.current;
+      saveMemoirProgress(userId, year, { walkProgress: saved });
+    };
+    const timer = window.setInterval(flush, 500);
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("beforeunload", flush);
+      flush();
+    };
+  }, [userId, year]);
+
   const [isZoomed, setIsZoomed] = useState(false);
 
   // 3D page flip overlay & locked feedback
@@ -154,7 +198,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   );
 
   const isOnPreviousPage =
-    bookBound &&
+    bookBound && !storyCompleted &&
     chapters.length > 0 &&
     (stage === "toc" || (stage === "chapter" && viewingChapterIdx !== activeChapterIdx));
 
@@ -170,7 +214,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
 
   const handleAdvanceLumi = useCallback(() => {
     const ch = chapters[activeChapterIdx];
-    if (!ch) return;
+    if (!ch || storyCompleted) return;
 
     if (stage !== "chapter" || viewingChapterIdx !== activeChapterIdx) {
       navigateTo("chapter", activeChapterIdx, "next");
@@ -192,7 +236,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
       setActiveChapterIdx(nextCh);
       setUnlockedChapterIdx((prev) => Math.max(prev, nextCh));
       setRevealedCountByChapter((prev) => prev.map((c, i) => (i === nextCh ? Math.max(1, c) : c)));
-      setWalkProgress(nextChapter?.arcs[0]?.pathT ?? 0.12);
+      setWalkProgress(startAt(nextChapter));
       navigateTo("chapter", nextCh, "next");
       if (nextChapter) {
         showToast(`Unlocked Chapter ${nextChapter.roman}!`);
@@ -201,11 +245,15 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
       const lastT = ch.arcs[ch.arcs.length - 1]?.pathT ?? 1;
       setWalkProgress(lastT);
       setUserPaused(true);
+      setStoryCompleted(true);
+      setPeekVisible(false);
+      setShowExportPrompt(true);
       showToast(`You walked every chapter of ${recapData.year}! Zoom into any arc to revisit.`);
     }
   }, [
     activeChapterIdx,
     chapters,
+    storyCompleted,
     navigateTo,
     recapData.year,
     revealedCountByChapter,
@@ -223,7 +271,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
         const current = prev[activeChapterIdx] ?? 0;
         let nextRevealed = current;
         ch.arcs.forEach((arc, idx) => {
-          if (progress >= arc.pathT - 0.008 && nextRevealed < idx + 1) {
+          if (progress >= arc.pathT && nextRevealed < idx + 1) {
             nextRevealed = idx + 1;
           }
         });
@@ -246,9 +294,20 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   const activeChapter = chapters[activeChapterIdx];
   const isViewingActiveChapter = stage === "chapter" && viewingChapterIdx === activeChapterIdx;
   const isStoryPlaying =
-    isViewingActiveChapter && !userPaused && !isZoomed && !selectedStory && !isReduced;
+    isViewingActiveChapter && !storyCompleted && !userPaused && !isZoomed && !selectedStory && !isReduced;
 
-  const storyStatusLabel = !isViewingActiveChapter
+  useEffect(() => {
+    if (!isStoryPlaying || !activeChapter?.arcs.length) return;
+    const last = activeChapter.arcs.at(-1)!;
+    if (revealedCountByChapter[activeChapterIdx] < activeChapter.arcs.length ||
+        walkProgress < last.pathT - 0.002) return;
+    const timer = window.setTimeout(handleAdvanceLumi, 1200);
+    return () => window.clearTimeout(timer);
+  }, [isStoryPlaying, activeChapter, activeChapterIdx, revealedCountByChapter, walkProgress, handleAdvanceLumi]);
+
+  const exportButton = <button type="button" className="lm-btn-primary"
+    onClick={() => setShowExportPrompt(true)}>Export HTML</button>;
+  const storyStatusLabel = storyCompleted ? "Story complete" : !isViewingActiveChapter
     ? `Paused · Lumi is on Ch. ${activeChapter?.roman ?? "I"}`
     : isZoomed
     ? "Paused while exploring map"
@@ -262,6 +321,8 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
 
   return (
     <div className={`lm-app-shell${isReduced ? " is-reduced-motion" : ""}`}>
+      {showExportPrompt && <ExportDialog bookTitle={bookTitle} recapData={recapData}
+        chapters={chapters} onClose={() => setShowExportPrompt(false)} />}
       {stage === "creation" && (
         <BookCreationSequence
           recommendedTitles={recapData.recommendedTitles}
@@ -298,6 +359,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                   <span className="lm-story-state-badge">{storyStatusLabel}</span>
                 </div>
                 <div className="lm-story-bar-actions">
+                  {storyCompleted ? exportButton : <>
                   <button
                     type="button"
                     className="lm-btn-ghost lm-story-ctrl-btn"
@@ -319,6 +381,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                   >
                     Next Arc →
                   </button>
+                  </>}
                 </div>
               </div>
               <div
@@ -354,7 +417,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
           <div className="lm-book-outer-anchor">
             {/* 3-Layer Sibling Peeking Lumi (direct sibling of .lm-book-frame, outside overflow:hidden) */}
             <PeekingLumi
-              visible={peekVisible}
+              visible={peekVisible && !storyCompleted}
               activeChapterRoman={activeChapter?.roman ?? "I"}
               reducedMotion={isReduced}
               onContinue={() => {
@@ -370,7 +433,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
             <div className="lm-book-frame lm-recap-book-frame">
               <div className="lm-book-paper-deck lm-recap-paper-deck">
                 <div className="lm-book-spread lm-recap-spread">
-                  <div className="lm-spine-gutter" aria-hidden="true" />
+                  {stage !== "chapter" && <div className="lm-spine-gutter" aria-hidden="true" />}
                   {flipDir && (
                     <div className={`lm-page-flip-overlay is-${flipDir}`} aria-hidden="true">
                       <div className={`lm-flip-leaf lm-flip-${flipDir}`} />
@@ -380,6 +443,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                   {stage === "toc" && (
                     <div className="lm-toc-spread">
                       <div className="lm-text-center">
+                        {storyCompleted && exportButton}
                         <span className="lm-page-kicker">TABLE OF CONTENTS · READ-ONLY</span>
                         <h2 className="lm-section-heading">{bookTitle}</h2>
                         {chapters.length > 0 && (
@@ -398,7 +462,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                         <div className="lm-toc-grid">
                           {chapters.map((ch, idx) => {
                             const locked = idx > unlockedChapterIdx;
-                            const isLive = idx === activeChapterIdx;
+                            const isLive = !storyCompleted && idx === activeChapterIdx;
                             const badgeTone = isLive ? "live" : locked ? "locked" : "seen";
                             const cardKey = `toc-${ch.id}`;
                             return (
@@ -418,7 +482,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                                 }}
                               >
                                 <div className="lm-toc-thumb">
-                                  <SceneArtSvg sceneType={ch.arcs[0]?.sceneType ?? "wandering"} />
+                                  <MemoirEntryArt imageUrl={ch.arcs.find(arc => arc.imageUrl)?.imageUrl} sceneType={ch.arcs[0]?.sceneType ?? "wandering"} alt={ch.title} />
                                 </div>
                                 <div className="lm-toc-card-body">
                                   <div className="lm-toc-card-top">
@@ -426,7 +490,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                                       Ch. {ch.roman} · {ch.dateRange}
                                     </span>
                                     <span className={`lm-toc-badge is-${badgeTone} ${badgeTone}`}>
-                                      {isLive ? "Lumi here ●" : locked ? "🔒 Locked" : "✓ Seen"}
+                                      {storyCompleted ? "✓ Complete" : isLive ? "Lumi here ●" : locked ? "🔒 Locked" : "✓ Seen"}
                                     </span>
                                   </div>
                                   <div className="lm-toc-title">{ch.title}</div>
@@ -450,6 +514,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                       )}
 
                       <div className="lm-text-center">
+                        {storyCompleted && exportButton}
                         {chapters.length > 0 ? (
                           <button
                             type="button"
@@ -477,6 +542,8 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                       chapter={viewingChapter}
                       revealedArcCount={revealedCountByChapter[viewingChapterIdx] ?? 0}
                       activeArcIndex={Math.max(0, (revealedCountByChapter[viewingChapterIdx] ?? 1) - 1)}
+                      initialWalkProgress={isViewingActiveChapter ? walkProgress : undefined}
+                      storyCompleted={storyCompleted}
                       isActiveChapter={isViewingActiveChapter}
                       isStoryPlaying={isStoryPlaying}
                       reducedMotion={isReduced}
@@ -513,7 +580,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                 {chapters.map((ch, idx) => {
                   const locked = idx > unlockedChapterIdx;
                   const active = stage === "chapter" && viewingChapterIdx === idx;
-                  const isLumiHere = idx === activeChapterIdx;
+                  const isLumiHere = !storyCompleted && idx === activeChapterIdx;
                   const tabKey = `bm-${ch.id}`;
                   return (
                     <button
@@ -536,7 +603,7 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
                       <span>Ch. {ch.roman}</span>
                       {locked ? (
                         <span aria-hidden="true">🔒</span>
-                      ) : isLumiHere ? (
+                      ) : storyCompleted ? <span>✓ Seen</span> : isLumiHere ? (
                         <span className="lm-bm-dot" title="Lumi is here" />
                       ) : null}
                     </button>
