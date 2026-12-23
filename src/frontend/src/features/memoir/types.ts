@@ -65,6 +65,7 @@ export interface SideStory {
   fullText: string[];
   mood: string;
   sceneType: string;
+  imageUrl?: string | null;
   keepsakeScore: number;
   hasVoice?: boolean;
   voiceDuration?: string;
@@ -82,6 +83,7 @@ export interface ChapterArc {
   title: string;
   caption: string;
   sceneType: string;
+  imageUrl?: string | null;
   /** Normalized progress along SVG trail path [0..1] */
   pathT: number;
   /** Waypoint coordinates in 1200x620 logical space */

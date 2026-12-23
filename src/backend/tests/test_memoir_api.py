@@ -142,3 +142,27 @@ def test_memoir_title_is_not_returned_for_another_user(app):
     loaded = asyncio.run(request(app, "GET", "/api/memoir/2026"))
     assert loaded.status_code == 200
     assert loaded.json()["savedTitle"] is None
+
+
+def test_memoir_only_exposes_verified_images():
+    from unittest.mock import Mock
+    from app.models import JournalImage
+
+    entry = JournalEntry(id=uuid4(), user_id=uuid4(), content="Test page", category="study",
+                         journal_date=date(2026, 1, 3), created_at=datetime.now(timezone.utc))
+    storage = Mock()
+
+    def check(expected):
+        arc = _build_chapters([entry], storage)[0]["arcs"][0]
+        assert arc["imageUrl"] == arc["sideStories"][0]["imageUrl"] == expected
+
+    check(None)
+    image_id = uuid4()
+    key = f"pixel-art/{entry.id}/{image_id}.png"
+    entry.image = JournalImage(id=image_id, entry_id=entry.id, image_url=key, file_format="png")
+    storage.exists.return_value = False
+    check(None)
+    storage.exists.return_value = True
+    check(f"/api/entries/{entry.id}/pixel-art/content")
+    entry.image.image_url = f"pixel-art/{uuid4()}/{image_id}.png"
+    check(None)

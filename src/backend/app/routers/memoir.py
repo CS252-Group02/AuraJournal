@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Path, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,12 +14,13 @@ router = APIRouter(prefix="/api/memoir", tags=["memoir"])
 
 @router.get("/{year}", response_model=MemoirResponse)
 def memoir_for_year(
+    request: Request,
     year: int = Path(ge=1970, le=2100),
     tz_offset_minutes: int = Query(default=0, ge=-840, le=840),
     session: Session = Depends(get_session),
     user: User = Depends(current_user),
 ):
-    return build_memoir(session, user.id, year, tz_offset_minutes)
+    return build_memoir(session, user.id, year, tz_offset_minutes, image_storage=request.app.state.image_storage)
 
 
 @router.post("/{year}/title", response_model=SaveMemoirTitleResponse)

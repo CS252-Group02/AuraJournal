@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.services.journal_images import has_owned_image_reference
 from app.models import JournalEntry, MemoirTitle
 from app.models.journal_entry import PRIMARY_CATEGORIES
 from app.services.recap_annual import category_distribution
@@ -103,7 +104,16 @@ def _story_excerpt(content: str) -> str:
     return clean[:160] + ("…" if len(clean) > 160 else "")
 
 
-def _side_story(entry: JournalEntry, score: float, index: int, total: int, clustered: bool) -> dict:
+def _verified_image_url(entry: JournalEntry, image_storage) -> str | None:
+    image = entry.image
+    if image is None or not has_owned_image_reference(image):
+        return None
+    if image_storage is not None and not image_storage.exists(image.image_url):
+        return None
+    return f"/api/entries/{entry.id}/pixel-art/content"
+
+
+def _side_story(entry: JournalEntry, score: float, index: int, total: int, clustered: bool, image_url: str | None = None) -> dict:
     ring_index = index // 8
     ring_position = index % 8
     ring_count = min(8, total - ring_index * 8)
@@ -117,6 +127,7 @@ def _side_story(entry: JournalEntry, score: float, index: int, total: int, clust
         "excerpt": _story_excerpt(entry.content),
         "fullText": paragraphs or [entry.content],
         "mood": _mood_label(entry),
+        "imageUrl": image_url,
         "sceneType": CATEGORY_SCENE.get(entry.category, "wandering"),
         "keepsakeScore": score,
         "hasVoice": False,
@@ -167,6 +178,10 @@ def _arc_positions(count: int, chapter_index: int) -> list[tuple[float, float]]:
 def _path_for_points(points: list[tuple[float, float]]) -> str:
     if not points:
         return ""
+    if len(points) == 1:
+        # A move-only SVG path has zero length. Give Lumi a short approach.
+        x, y = points[0]
+        return f"M {x + 180} {y + 90} Q {x + 60} {y + 105} {x} {y}"
     path = f"M {points[0][0]} {points[0][1]}"
     for left, right in zip(points, points[1:]):
         middle_x = (left[0] + right[0]) / 2
@@ -175,9 +190,10 @@ def _path_for_points(points: list[tuple[float, float]]) -> str:
     return path
 
 
-def _build_chapters(entries: list[JournalEntry]) -> list[dict]:
+def _build_chapters(entries: list[JournalEntry], image_storage=None) -> list[dict]:
     if not entries:
         return []
+    images = {entry.id: _verified_image_url(entry, image_storage) for entry in entries}
     source = [
         SegmentationEntry(
             id=str(entry.id),
@@ -188,7 +204,7 @@ def _build_chapters(entries: list[JournalEntry]) -> list[dict]:
             mood_label=_mood_label(entry),
             embedding=_stable_embedding(entry.content, entry.category),
             entities={entry.category} if entry.category else set(),
-            has_photo=entry.image is not None,
+            has_photo=images[entry.id] is not None,
             has_voice=False,
             bookmarked=False,
         )
@@ -212,7 +228,8 @@ def _build_chapters(entries: list[JournalEntry]) -> list[dict]:
             score_by_id = {item.id: item.keepsake_score for item in arc_group}
             clustered_by_id = {item["id"]: item["clustered"] for item in clustered["side_stories"]}
             stories = [
-                _side_story(entry, score_by_id[str(entry.id)], index, len(arc_entries), clustered_by_id[str(entry.id)])
+                _side_story(entry, score_by_id[str(entry.id)], index, len(arc_entries), clustered_by_id[str(entry.id)],
+                            image_url=images[entry.id])
                 for index, entry in enumerate(arc_entries)
             ]
             hero = max(stories, key=lambda story: (story["keepsakeScore"], story["date"], story["id"]))
@@ -237,6 +254,7 @@ def _build_chapters(entries: list[JournalEntry]) -> list[dict]:
                 "tiltDeg": (-4, 3, -2, 4, -3)[arc_index % 5],
                 "density": clustered["density"],
                 "totalEntries": len(arc_entries),
+                "imageUrl": hero["imageUrl"] or next((s["imageUrl"] for s in stories if s["imageUrl"]), None),
                 "heroStory": hero,
                 "sideStories": stories,
             })
@@ -396,7 +414,7 @@ def _local_hour(entry: JournalEntry, tz_offset_minutes: int) -> int:
     return (utc_time + timedelta(minutes=tz_offset_minutes)).hour
 
 
-def build_memoir(session: Session, user_id: UUID, year: int, tz_offset_minutes: int = 0) -> dict:
+def build_memoir(session: Session, user_id: UUID, year: int, tz_offset_minutes: int = 0, image_storage=None) -> dict:
     entries = list(session.scalars(
         select(JournalEntry)
         .options(selectinload(JournalEntry.image), selectinload(JournalEntry.mood_record))
@@ -407,7 +425,7 @@ def build_memoir(session: Session, user_id: UUID, year: int, tz_offset_minutes: 
         )
         .order_by(JournalEntry.journal_date, JournalEntry.created_at, JournalEntry.id)
     ))
-    chapters = _build_chapters(entries)
+    chapters = _build_chapters(entries, image_storage)
     saved_title = session.scalar(select(MemoirTitle.title).where(
         MemoirTitle.user_id == user_id,
         MemoirTitle.year == year,

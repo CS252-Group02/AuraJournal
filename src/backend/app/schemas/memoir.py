@@ -71,6 +71,7 @@ class SideStory(BaseModel):
     fullText: list[str]
     mood: str
     sceneType: str
+    imageUrl: str | None = None
     keepsakeScore: float
     hasVoice: bool = False
     dx: int
@@ -85,6 +86,7 @@ class ChapterArc(BaseModel):
     title: str
     caption: str
     sceneType: str
+    imageUrl: str | None = None
     pathT: float
     x: float
     y: float
