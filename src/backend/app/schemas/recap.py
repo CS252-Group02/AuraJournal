@@ -1,6 +1,7 @@
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class StreakEvent(BaseModel):
@@ -31,3 +32,50 @@ class AnnualRecapResponse(BaseModel):
     illustrations: list[AnnualRecapIllustration]
     archetypeTitle: str
     archetypeLine: str
+    dayRhythm: list["AnnualRecapDayRhythm"]
+    categories: list["AnnualRecapCategory"]
+    writerPersona: "AnnualRecapWriterPersona"
+
+
+class AnnualRecapDayRhythm(BaseModel):
+    label: str
+    percent: int
+    isPrimary: bool
+
+
+class AnnualRecapCategory(BaseModel):
+    id: str
+    name: str
+    percent: int
+    count: int
+    color: str
+
+
+class AnnualRecapWriterPersona(BaseModel):
+    title: str
+    description: str
+    dominantCategory: str | None
+    source: Literal["groq", "fallback"]
+    cached: bool
+
+
+class AnnualRecapPersonaRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    year: int = Field(ge=1970, le=2100)
+    ai_consent: bool = Field(strict=True)
+    force_refresh: bool = False
+
+
+class GeneratedWriterPersona(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=2, max_length=60)
+    description: str = Field(min_length=10, max_length=280)
+
+    @field_validator("title", "description")
+    @classmethod
+    def plain_text(cls, value):
+        if any(ord(char) < 32 or char in "*`_#" for char in value) or value != value.strip():
+            raise ValueError("Text must be plain, single-line text.")
+        if value[0] in "\"'“”‘’" or value[-1] in "\"'“”‘’":
+            raise ValueError("Enclosing quotes are not allowed.")
+        return value

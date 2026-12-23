@@ -122,7 +122,7 @@ export default function AppShell() {
     hasEntryToday={Boolean(lumiSignal.hasEntryToday)}
     hasRecapData={Boolean(lumiSignal.hasRecapData)}
     onStartEntry={() => navigate(preferences.startWith === 'writing' ? '/journal/new' : '/record')}
-    onOpenRecap={() => navigate(`/recap/${year}`)}
+    onOpenRecap={() => navigate(`/recap/${year}`, { state: { fromJourney: true } })}
   />;
   return <LumiContext.Provider value={lumiValue}>
     <div className={`app-shell${mode.floatingRecord ? ' has-floating-record' : ''}`}

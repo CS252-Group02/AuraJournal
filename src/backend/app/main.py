@@ -27,6 +27,7 @@ from app.routers.reflection_chat import router as reflection_chat_router
 from app.routers.weekly_reflections import router as weekly_reflections_router
 from app.services.weekly_recap import WeeklyRecapGenerator
 from app.services.weekly_reflection import GroqWeeklyReflectionGenerator
+from app.services.recap_persona import RecapPersonaGenerator
 from app.services.reflection_chat import ReflectionChatAssistant
 from app.services import JournalSummarizer, JournalTitleGenerator
 from app.services.ai_metadata import JournalMetadataGenerator
@@ -49,6 +50,7 @@ from app.services.pixellab import PixelLabClient
 from app.services.pixel_jobs import PixelArtWorkers
 from app.routers.transcriptions import router as transcriptions_router
 from app.routers.transcription_upload import router as transcription_upload_router
+from app.routers.memoir import router as memoir_router
 from app.services import DeepgramStreamingClient
 from app.services.deepgram_recorded import DeepgramRecordedClient
 
@@ -81,6 +83,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.state.journal_metadata_generator = JournalMetadataGenerator()
     app.state.weekly_recap_generator = WeeklyRecapGenerator()
     app.state.weekly_reflection_generator = GroqWeeklyReflectionGenerator()
+    app.state.recap_persona_generator = RecapPersonaGenerator()
     app.state.journal_question_answerer = GroqJournalQuestionAnswerer()
     app.state.reflection_chat_assistant = ReflectionChatAssistant()
     app.state.deepgram_streaming_client = DeepgramStreamingClient(open_timeout=8)
@@ -143,6 +146,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     from app.routers.recap import router as recap_router
     app.include_router(calendar_router)
     app.include_router(recap_router)
+    app.include_router(memoir_router)
     app.include_router(journal_qa_router)
     app.include_router(entries_router)
     app.include_router(summaries_router)

@@ -2,10 +2,58 @@ import asyncio
 from datetime import date, datetime, timezone
 from uuid import UUID, uuid4
 
-from sqlalchemy.orm import Session
+import pytest
 
-from app.models import JournalEntry, JournalImage, User
+from sqlalchemy.orm import Session
+from sqlalchemy import select, text
+
+from app.models import AnnualRecapPersona, JournalEntry, JournalImage, User
+from app.schemas.recap import AnnualRecapPersonaRequest, GeneratedWriterPersona
+from app.services.recap_annual import category_distribution
 from test_api import app, request  # noqa: F401 - shared authenticated fixture
+
+
+def test_recap_category_distribution_uses_real_categories_and_largest_remainder():
+    entries = [JournalEntry(category=category) for category in ("personal", "study", "work", "habits", "other", None)]
+    categories, percentages, signature, dominant, _, _ = category_distribution(entries)
+    assert [item["id"] for item in categories] == ["personal", "study", "work", "habits", "other", "uncategorized"]
+    assert sum(item["percent"] for item in categories) == 100
+    assert percentages["uncategorized"] == 16
+    assert signature.startswith("personal:17|study:17|work:17")
+    assert dominant == "personal"
+
+
+def test_persona_request_and_generated_text_are_strict():
+    assert AnnualRecapPersonaRequest(year=2026, ai_consent=True).force_refresh is False
+    with pytest.raises(Exception):
+        AnnualRecapPersonaRequest(year=2026, ai_consent=1)
+    with pytest.raises(Exception):
+        AnnualRecapPersonaRequest(year=2026, ai_consent=True, extra_field=True)
+    with pytest.raises(Exception):
+        GeneratedWriterPersona(title="**writer**", description="A patient writer with a steady rhythm.")
+
+
+def test_persona_consent_and_cache_avoid_groq(app):
+    denied = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": False}))
+    assert denied.status_code == 409
+
+    with Session(app.state.engine) as session:
+        session.add(JournalEntry(user_id=app.user_id, content="private text", category="study", journal_date=date(2026, 2, 1)))
+        session.commit()
+        _, _, signature, _, _, _ = category_distribution(list(session.query(JournalEntry).filter_by(user_id=app.user_id)))
+        session.add(AnnualRecapPersona(user_id=app.user_id, year=2026, distribution_signature=signature,
+                                      title="The Study Writer", description="Your pages follow a patient study rhythm.", source="groq"))
+        session.commit()
+
+    class NoCall:
+        def generate(self, *args):
+            raise AssertionError("cache hit called Groq")
+
+    app.state.recap_persona_generator = NoCall()
+    response = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": True}))
+    assert response.status_code == 200
+    assert response.json()["cached"] is True
+    assert response.json()["source"] == "groq"
 
 
 def test_streak_event_endpoint_transitions_and_isolation(app):
@@ -219,6 +267,16 @@ def test_annual_recap_stats_filters_missing_images_and_isolates_user(app):
             "date": "Oct 03",
         }
     ]
+    assert sum(item["percent"] for item in data["categories"]) == 100
+    assert sum(item["percent"] for item in data["dayRhythm"]) == 100
+    assert data["dayRhythm"] == [
+        {"label": "Dawn", "percent": 0, "isPrimary": False},
+        {"label": "Midday", "percent": 0, "isPrimary": False},
+        {"label": "Dusk", "percent": 0, "isPrimary": False},
+        {"label": "Night", "percent": 100, "isPrimary": True},
+    ]
+    assert data["writerPersona"]["source"] == "fallback"
+    assert data["writerPersona"]["cached"] is False
 
 
 def test_annual_recap_empty_year(app):
@@ -235,3 +293,125 @@ def test_annual_recap_empty_year(app):
     assert data["peakHourLabel"] == "—"
     assert data["peakWindowLabel"] == "—"
     assert data["illustrations"] == []
+    assert [item["id"] for item in data["categories"]] == ["personal", "study", "work", "habits", "other"]
+    assert all(item["count"] == 0 and item["percent"] == 0 for item in data["categories"])
+    assert data["dayRhythm"] == [
+        {"label": "Dawn", "percent": 0, "isPrimary": False},
+        {"label": "Midday", "percent": 0, "isPrimary": False},
+        {"label": "Dusk", "percent": 0, "isPrimary": False},
+        {"label": "Night", "percent": 0, "isPrimary": False},
+    ]
+    assert data["writerPersona"] == {
+        "title": "The Blank Page",
+        "description": "Your writing rhythm will appear after your first page.",
+        "dominantCategory": None,
+        "source": "fallback",
+        "cached": False,
+    }
+
+
+@pytest.mark.parametrize("created_at,expected", [
+    (datetime(2026, 1, 1, 0, 30, tzinfo=timezone.utc), "Dawn"),
+    (datetime(2026, 1, 1, 20, 0, tzinfo=timezone.utc), "Night"),
+])
+def test_annual_recap_rhythm_uses_shifted_local_hour(app, created_at, expected):
+    with Session(app.state.engine) as session:
+        entry = JournalEntry(user_id=app.user_id, content="time", category="study", journal_date=date(2026, 1, 1), created_at=created_at)
+        session.add(entry)
+        session.commit()
+    data = asyncio.run(request(app, "GET", "/api/recap/annual?year=2026&tz_offset_minutes=420")).json()
+    rhythm = {item["label"]: item["percent"] for item in data["dayRhythm"]}
+    assert rhythm[expected] == 100
+    assert rhythm["Night" if expected == "Dawn" else "Dawn"] == 0
+    assert sum(rhythm.values()) == 100
+
+
+def test_persona_post_sends_only_aggregates_and_caches(app):
+    with Session(app.state.engine) as session:
+        session.add(JournalEntry(user_id=app.user_id, content="secret journal prose", title="Private title", category="study", journal_date=date(2026, 2, 1)))
+        session.commit()
+
+    class FakeGroq:
+        calls = []
+        def generate(self, year, category_percentages):
+            self.calls.append((year, category_percentages))
+            return {"title": "The Study Writer", "description": "Your pages follow a patient study rhythm."}
+
+    generator = FakeGroq()
+    app.state.recap_persona_generator = generator
+    post = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": True}))
+    assert post.status_code == 200 and post.json()["source"] == "groq"
+    assert generator.calls == [(2026, {"personal": 0, "study": 100, "work": 0, "habits": 0, "other": 0, "uncategorized": 0})]
+    get = asyncio.run(request(app, "GET", "/api/recap/annual?year=2026"))
+    assert get.json()["writerPersona"]["source"] == "groq"
+    assert get.json()["writerPersona"]["cached"] is True
+
+
+@pytest.mark.parametrize("mode", ["failure", "invalid", "missing"])
+def test_persona_fallback_is_deterministic_and_preserves_cache(app, mode):
+    with Session(app.state.engine) as session:
+        entry = JournalEntry(user_id=app.user_id, content="words", category="work", journal_date=date(2026, 3, 1))
+        session.add(entry)
+        session.flush()
+        _, _, signature, _, _, _ = category_distribution([entry])
+        row = AnnualRecapPersona(user_id=app.user_id, year=2026, distribution_signature=signature, title="Cached Work Writer", description="Cached description.", source="groq")
+        session.add(row)
+        session.commit()
+    class Broken:
+        def generate(self, *args):
+            if mode == "failure": raise RuntimeError("offline")
+            return {"title": "bad", "description": "bad"}
+    app.state.recap_persona_generator = None if mode == "missing" else Broken()
+    response = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": True, "force_refresh": True}))
+    assert response.status_code == 200
+    assert response.json()["source"] == "fallback" and response.json()["cached"] is False
+    with Session(app.state.engine) as session:
+        persisted = session.scalar(select(AnnualRecapPersona).where(AnnualRecapPersona.user_id == app.user_id, AnnualRecapPersona.year == 2026))
+        assert persisted.title == "Cached Work Writer"
+        assert persisted.source == "groq"
+
+
+def test_empty_year_persona_does_not_call_generator_or_consume_budget(app, monkeypatch):
+    class NoCall:
+        def generate(self, *args):
+            raise AssertionError("empty year called Groq")
+    app.state.recap_persona_generator = NoCall()
+    import app.routers.recap as recap_router
+    monkeypatch.setattr(recap_router, "consume_ai_budget", lambda *args: (_ for _ in ()).throw(AssertionError("empty year consumed budget")))
+    response = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2024, "ai_consent": True}))
+    assert response.status_code == 200
+    assert response.json() == {"title": "The Blank Page", "description": "Your writing rhythm will appear after your first page.", "dominantCategory": None, "source": "fallback", "cached": False}
+
+
+def test_persona_busy_advisory_lock_returns_retry_after(app):
+    with Session(app.state.engine) as session:
+        session.add(JournalEntry(user_id=app.user_id, content="words", category="study", journal_date=date(2026, 4, 1)))
+        session.commit()
+    lock_key = f"recap-persona:{app.user_id}:2026"
+    with app.state.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as lock_conn:
+        lock_conn.execute(text("SELECT pg_advisory_lock(hashtextextended(:key, 0))"), {"key": lock_key})
+        app.state.recap_persona_generator = object()
+        response = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": True}))
+        assert response.status_code == 429
+        assert response.headers["retry-after"] == "5"
+        lock_conn.execute(text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))"), {"key": lock_key})
+
+
+def test_persona_category_change_invalidates_cached_signature(app):
+    with Session(app.state.engine) as session:
+        entry = JournalEntry(user_id=app.user_id, content="words", category="study", journal_date=date(2026, 5, 1))
+        session.add(entry)
+        session.flush()
+        _, _, signature, _, _, _ = category_distribution([entry])
+        session.add(AnnualRecapPersona(user_id=app.user_id, year=2026, distribution_signature=signature, title="Old cached writer", description="Old cached description.", source="groq"))
+        entry.category = "work"
+        session.commit()
+    get = asyncio.run(request(app, "GET", "/api/recap/annual?year=2026"))
+    assert get.json()["writerPersona"]["source"] == "fallback"
+    class FakeGroq:
+        def generate(self, year, category_percentages):
+            assert category_percentages["work"] == 100
+            return {"title": "The Work Writer", "description": "Your pages follow a steady work rhythm."}
+    app.state.recap_persona_generator = FakeGroq()
+    post = asyncio.run(request(app, "POST", "/api/recap/annual/persona", json={"year": 2026, "ai_consent": True}))
+    assert post.json()["source"] == "groq"
