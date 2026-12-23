@@ -28,7 +28,7 @@ test('memoir map uses cancellable wheel zoom, atmospheric backdrop, walk loop, c
   const map = await source('MapZoomCanvas.tsx');
   assert.match(map, /addEventListener\("wheel", handleWheel, \{ passive: false \}\)/);
   assert.match(map, /removeEventListener\("wheel", handleWheel\)/);
-  assert.match(map, /disabled=\{!isActiveChapter\}/);
+  assert.match(map, /disabled=\{!isActiveChapter \|\| storyCompleted\}/);
   assert.match(map, /onClick=\{onAdvanceLumi\}/);
   assert.doesNotMatch(map, /onRewind|rewind|Previous Arc/i);
 
@@ -173,9 +173,9 @@ test('offline memoir escapes dynamic text and rejects non-PNG image sources', ()
       title: unsafe, caption: unsafe, dateRange: unsafe, imageUrl: 'bad',
       sideStories: [{title: unsafe, date: unsafe, mood: unsafe, fullText: [unsafe], imageUrl: 'ok'}],
     }]}],
-  });
+  }, {js: '/* bundled reader */', css: ''});
   assert.doesNotMatch(html, /<script>|javascript:/);
   assert.match(html, /&lt;script&gt;&quot;x&quot;&amp;/);
-  assert.match(html, /src="data:image\/png;base64,AAAA"/);
-  assert.match(html, /href="#ch-0"/);
+  assert.match(html, /data:image\/png;base64,AAAA&quot;/);
+  assert.match(html, /id="memoir-data"/);
 });
