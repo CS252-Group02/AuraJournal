@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { LumiRecapSvg } from "./LumiRecapSvg";
+import { suggestMemoirBookTitles } from "./memoirApi";
 import type { MemoirChapter, RecapData } from "./types";
 
 export type CreationPhase = "naming" | "writing" | "morph-to-tada" | "tada" | "opening";
@@ -7,6 +8,7 @@ export type CreationPhase = "naming" | "writing" | "morph-to-tada" | "tada" | "o
 export interface BookCreationSequenceProps {
   recommendedTitles: string[];
   initialTitle?: string;
+  personalizeTitles?: boolean;
   statsSummary: string;
   year: number;
   pagesWritten: number;
@@ -48,7 +50,7 @@ function buildTitleBatches(
     .slice(0, 3);
   while (batch0.length < 3) {
     const fallbacks = [
-      `A Year of New Pages`,
+      `My ${year} Journal`,
       `Lanterns Along the ${year} Trail`,
       `The ${year} Living Memoir`,
     ];
@@ -57,14 +59,10 @@ function buildTitleBatches(
     else batch0.push(`Pages of ${year} · Vol. ${batch0.length + 1}`);
   }
 
-  const topCat = recapData?.categories
-    ?.slice()
-    .sort((a, b) => b.percent - a.percent)[0]?.name;
   const archetypeBase = recapData?.persona?.archetype?.replace(/^The\s+/i, "") || "Quiet";
   const firstCh = chapters?.[0]?.title;
   const lastCh = chapters && chapters.length > 1 ? chapters[chapters.length - 1]?.title : undefined;
   const favHour = recapData?.favoriteHour && recapData.favoriteHour !== "—" ? recapData.favoriteHour : null;
-  const days = recapData?.daysShownUp ?? 0;
 
   const candidatesBatch1 = [
     firstCh && lastCh ? `From ${firstCh} to ${lastCh}` : `Between Dusk & ${year} Pages`,
@@ -74,7 +72,7 @@ function buildTitleBatches(
 
   const candidatesBatch2 = [
     favHour ? `Pages Written Around ${favHour}` : `Lanterns Along the ${year} Trail`,
-    topCat && days > 0 ? `${days} Days of ${topCat}` : `${year} in Quiet Chapters`,
+    `${year} in Quiet Chapters`,
     `${year} Storybook · ${pagesWritten} Pages`,
   ].map(clampTitle);
 
@@ -125,6 +123,7 @@ const SLIP_OFFSETS = [
 export const BookCreationSequence: React.FC<BookCreationSequenceProps> = ({
   recommendedTitles,
   initialTitle,
+  personalizeTitles = false,
   statsSummary,
   year,
   pagesWritten,
@@ -135,13 +134,14 @@ export const BookCreationSequence: React.FC<BookCreationSequenceProps> = ({
   onBookOpened,
   onBackToRecap,
 }) => {
+  const [personalized, setPersonalized] = useState<string[] | null>(null);
   const titleBatches = useMemo(
-    () => buildTitleBatches(recommendedTitles, year, pagesWritten, chapterCount, recapData, chapters),
-    [recommendedTitles, year, pagesWritten, chapterCount, recapData, chapters]
+    () => buildTitleBatches(personalized ?? recommendedTitles, year, pagesWritten, chapterCount, recapData, chapters),
+    [personalized, recommendedTitles, year, pagesWritten, chapterCount, recapData, chapters]
   );
 
   const [batchIndex, setBatchIndex] = useState(0);
-  const [title, setTitle] = useState(initialTitle || titleBatches[0][0] || "A Year of New Pages");
+  const [titleChoice, setTitle] = useState<string | undefined>(initialTitle);
   const [phase, setPhase] = useState<CreationPhase>("naming");
   const [writeStep, setWriteStep] = useState(0);
   const [barStarted, setBarStarted] = useState(false);
@@ -151,7 +151,24 @@ export const BookCreationSequence: React.FC<BookCreationSequenceProps> = ({
 
   const isReduced = Boolean(reducedMotion || isDomReducedMotion());
   const currentChoices = titleBatches[batchIndex % titleBatches.length];
-  const effectiveTitle = title.trim() || currentChoices[0] || "A Year of New Pages";
+  const defaultTitle = titleBatches[0][0] || `My ${year} Journal`;
+  const title = titleChoice ?? defaultTitle;
+  const effectiveTitle = title.trim() || defaultTitle;
+
+  useEffect(() => {
+    if (phase !== "naming" || !personalizeTitles || initialTitle || !pagesWritten) return;
+    const controller = new AbortController();
+    // Cancel the deferred request if React immediately remounts the effect.
+    const timer = window.setTimeout(() => {
+      void suggestMemoirBookTitles(year, controller.signal).then(({ titles }) => {
+        if (!controller.signal.aborted && Array.isArray(titles)
+          && titles.length === 3 && titles.every(item => typeof item === "string" && item.trim())) {
+          setPersonalized(titles);
+        }
+      }).catch(() => { /* Local titles remain available. */ });
+    }, 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [phase, personalizeTitles, initialTitle, pagesWritten, year]);
 
   const writeSteps = [
     `Gathering ${pagesWritten} pages from ${year}…`,
@@ -223,7 +240,6 @@ export const BookCreationSequence: React.FC<BookCreationSequenceProps> = ({
   const handleCycleTitles = () => {
     const nextIdx = (batchIndex + 1) % titleBatches.length;
     setBatchIndex(nextIdx);
-    setTitle(titleBatches[nextIdx][0]);
   };
 
   return (
@@ -246,7 +262,7 @@ export const BookCreationSequence: React.FC<BookCreationSequenceProps> = ({
               </div>
               <div>
                 <h2 className="lm-section-heading">What shall we title your book?</h2>
-                <p className="lm-muted-sub">Pick a title Lumi crafted from your entries, or write your own.</p>
+                <p className="lm-muted-sub">Pick a suggested title or write your own.</p>
               </div>
             </div>
 
@@ -286,6 +302,7 @@ export const BookCreationSequence: React.FC<BookCreationSequenceProps> = ({
                 type="button"
                 className="lm-btn-primary"
                 onClick={() => {
+                  setTitle(effectiveTitle);
                   setWriteStep(0);
                   setBarStarted(false);
                   setPhase("writing");

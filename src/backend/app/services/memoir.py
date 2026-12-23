@@ -15,6 +15,7 @@ from app.models import JournalEntry, MemoirChapterTitles, MemoirTitle
 from app.models.journal_entry import PRIMARY_CATEGORIES
 from app.schemas.memoir import RecapData
 from app.services.journal_images import has_owned_image_reference
+from app.services.memoir_book_titles import local_book_titles, sample_moments
 from app.services.memoir_chapter_titles import (
     CHAPTER_PREFIX_RE,
     MAX_CHAPTER_TITLE_LENGTH,
@@ -535,24 +536,6 @@ def _longest_dates(dates: list[date]) -> list[date]:
     return [best_start + timedelta(days=offset) for offset in range(best_length)]
 
 
-def _suggested_titles(year: int, pages: int, archetype: str, category: str, peak_window: str) -> list[str]:
-    category_name = CATEGORY_DISPLAY[category][0]
-    if not pages:
-        return ["A Year of New Pages", "The Blank Page", f"Your {year} Storybook"]
-    rhythm = {
-        "Quiet night writer": "After Dusk",
-        "Early morning scribe": "First Light",
-        "Afternoon reflector": "Open Hours",
-        "Golden hour keeper": "Golden Hour",
-    }.get(peak_window, "Steady Days")
-    base = archetype.removeprefix("The ")
-    return [
-        f"A Year of {category_name}",
-        f"The {base} Pages of {year}",
-        f"{rhythm} Along the {year} Trail",
-    ]
-
-
 def _build_recap(entries: list[JournalEntry], year: int, tz_offset_minutes: int, chapter_count: int) -> RecapData:
     pages = len(entries)
     words = sum(len(entry.content.split()) for entry in entries)
@@ -570,7 +553,6 @@ def _build_recap(entries: list[JournalEntry], year: int, tz_offset_minutes: int,
 
     raw_categories, _, _, _, _, _ = category_distribution(entries)
     categories = [{"id": item["id"], "name": item["name"], "percent": item["percent"], "color": item["color"], "entryCount": item["count"]} for item in raw_categories]
-    group_counts = Counter(_category_group(entry.category) for entry in entries)
 
     rhythm_ranges = (("Dawn", 5, 12), ("Midday", 12, 17), ("Dusk", 17, 20), ("Night", 20, 5))
     rhythm_counts = []
@@ -611,9 +593,9 @@ def _build_recap(entries: list[JournalEntry], year: int, tz_offset_minutes: int,
         }
         for index, (month, count) in enumerate(zip(MONTHS, monthly_counts))
     ]
-    active_order = [key for key in CATEGORY_ORDER if key != "uncategorized" or group_counts[key]]
-    category = max(active_order, key=lambda key: (group_counts[key], -active_order.index(key))) if active_order else "personal"
-    recommended_titles = _suggested_titles(year, pages, archetype, category, peak_window)
+    recommended_titles = local_book_titles(year, sample_moments([
+        (entry.journal_date, entry.content[:360]) for entry in entries
+    ]))
 
     return RecapData(
         year=year,

@@ -461,7 +461,7 @@ export default function LandingPage() {
               Log in
             </Link>
             <Link to="/register" className="aj-lp-btn aj-lp-btn-sm aj-lp-btn-primary">
-              Open your book
+              Create account
             </Link>
           </div>
         </div>
@@ -476,6 +476,10 @@ export default function LandingPage() {
               <br />
               <em>in paper.</em>
             </h1>
+            <p className="aj-hero-description">
+              AuraJournal is a private journal for writing or recording your day. Find old entries in your calendar,
+              reflect on what happened each week, and revisit the year as a storybook.
+            </p>
             <div className="aj-hero-cta">
               <Link to="/register" className="aj-lp-btn aj-lp-btn-md aj-lp-btn-primary">
                 <span>Start page one</span>

@@ -63,6 +63,54 @@ function fixture() {
   };
 }
 
+test('yearbook title suggestions keep a custom choice and landing names account creation', {skip: !process.env.BROWSER_BIN, timeout: 90000}, async t => {
+  const server = await createServer({root: resolve('src/frontend'), logLevel: 'error',
+    server: {host: '127.0.0.1', port: 0}});
+  await server.listen();
+  t.after(() => server.close());
+  const browser = await launchBrowser(process.env.BROWSER_BIN);
+  t.after(() => browser.close());
+  const {call, evaluate, waitFor} = browser;
+  const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+  await call('Page.addScriptToEvaluateOnNewDocument', {source: `(${fixture.toString()})();
+    localStorage.removeItem('aurajournal:memoir-progress:v1:reader:' + new Date().getFullYear());
+    memoirData.savedTitle = null;
+    memoirData.recap.recommendedTitles = ['A Walk to the Library', 'My Journal', 'Pages from This Year'];
+    const originalFetch = fetch;
+    window.titleRequests = 0;
+    window.fetch = (url, options) => {
+      if (new URL(url, location.href).pathname.endsWith('/title-suggestions')) {
+        titleRequests++;
+        return new Promise(resolve => {
+          window.releaseTitles = () => resolve(Response.json({titles:['Between Library Shelves', 'Walks After Class', 'Quiet Evenings']}));
+        });
+      }
+      return originalFetch(url, options);
+    };`});
+  await call('Emulation.setDeviceMetricsOverride', {width: 390, height: 850, deviceScaleFactor: 1, mobile: true});
+  await call('Page.navigate', {url: origin + '/welcome'});
+  await waitFor("document.querySelector('.aj-hero-description')");
+  assert.equal(await evaluate("document.querySelector('.aj-nav a[href=\"/register\"]').textContent.trim()"), 'Create account');
+  assert.match(await evaluate("document.querySelector('.aj-hero-description').textContent"), /private journal/);
+  assert.equal(await evaluate('titleRequests'), 0);
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
+  await call('Emulation.setDeviceMetricsOverride', {width: 1440, height: 900, deviceScaleFactor: 1, mobile: false});
+  await call('Page.navigate', {url: origin + '/memoir/' + new Date().getFullYear()});
+  await waitFor("document.querySelector('.lm-title-input') && window.releaseTitles");
+  assert.equal(await evaluate("document.querySelector('.lm-title-input').value"), 'A Walk to the Library');
+  await evaluate(`(() => {
+    const input = document.querySelector('.lm-title-input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'My own title');
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  })()`);
+  await evaluate('releaseTitles()');
+  await waitFor("document.querySelector('.lm-title-choice').textContent.includes('Between Library Shelves')");
+  assert.equal(await evaluate('titleRequests'), 1);
+  assert.equal(await evaluate("document.querySelector('.lm-title-input').value"), 'My own title');
+  await evaluate("document.querySelector('.lm-more-titles-btn').click()");
+  assert.equal(await evaluate("document.querySelector('.lm-title-input').value"), 'My own title');
+});
+
 test('resume, auto-advance, complete, export and return to recap', {skip: !process.env.BROWSER_BIN}, async t => {
   const server = await createServer({root: resolve('src/frontend'), logLevel:'error',
     server:{host:'127.0.0.1',port:0}});

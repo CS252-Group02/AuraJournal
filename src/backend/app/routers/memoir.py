@@ -1,4 +1,5 @@
 import logging
+from datetime import date
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, Request, Response
 from sqlalchemy import func, select, text
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.auth import current_user, revalidate_session_owner
 from app.database import get_session
 from app.limits import consume_ai_budget
-from app.models import MemoirChapterTitles, MemoirTitle, User
+from app.models import JournalEntry, MemoirChapterTitles, MemoirTitle, User
 from app.schemas.memoir import (
     GenerateChapterTitlesRequest,
     GenerateChapterTitlesResponse,
@@ -23,6 +24,8 @@ from app.services.memoir import (
     entries_for_year,
 )
 from app.services.memoir_chapter_titles import validate_chapter_titles_for_ids
+from app.services._groq import JournalSummaryError
+from app.services.memoir_book_titles import BookTitleSuggestions, local_book_titles, sample_moments
 
 
 router = APIRouter(prefix="/api/memoir", tags=["memoir"])
@@ -58,6 +61,39 @@ def save_memoir_title(
         title.title = payload.title
     session.commit()
     return {"title": title.title}
+
+
+def book_title_moments(session, owner, year):
+    rows = session.execute(
+        select(JournalEntry.journal_date, func.substr(JournalEntry.content, 1, 360))
+        .where(JournalEntry.user_id == owner,
+               JournalEntry.journal_date.between(date(year, 1, 1), date(year, 12, 31)))
+        .order_by(JournalEntry.journal_date, JournalEntry.created_at, JournalEntry.id)
+    ).all()
+    return sample_moments(rows)
+
+
+@router.post("/{year}/title-suggestions", response_model=BookTitleSuggestions)
+def suggest_book_titles(request: Request, year: int = Path(ge=1970, le=2100),
+                        session: Session = Depends(get_session), user: User = Depends(current_user)):
+    owner = user.id
+    moments = book_title_moments(session, owner, year)
+    fallback = {"titles": local_book_titles(year, moments)}
+    generator = getattr(request.app.state, "memoir_book_title_generator", None)
+    if not moments or generator is None or not getattr(generator, "configured", True):
+        return fallback
+
+    consume_ai_budget(request, user, session)
+    session.rollback()
+    try:
+        result = BookTitleSuggestions.model_validate(generator.generate(moments))
+    except (JournalSummaryError, ValueError):
+        result = None
+    revalidate_session_owner(request, session, owner)
+    latest = book_title_moments(session, owner, year)
+    if latest != moments:
+        return {"titles": local_book_titles(year, latest)}
+    return result or fallback
 
 
 @router.delete("/{year}/title", status_code=204)
