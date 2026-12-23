@@ -35,7 +35,8 @@ BEGIN
                               'rate_limit_buckets','weekly_reflections','pixel_art_jobs',
                               'reflection_chats','reflection_chat_messages',
                               'reflection_chat_sources','memoir_titles',
-                              'annual_recap_personas','alembic_version'] LOOP
+                              'memoir_chapter_titles','annual_recap_personas',
+                              'alembic_version'] LOOP
     EXECUTE format('ALTER TABLE public.%I OWNER TO aurajournal_owner', item);
     EXECUTE format('REVOKE ALL ON TABLE public.%I FROM PUBLIC, aurajournal_runtime', item);
     IF item <> 'alembic_version' THEN

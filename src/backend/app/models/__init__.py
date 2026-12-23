@@ -10,10 +10,12 @@ from app.models.weekly_reflection import WeeklyReflection
 from app.models.pixel_art_job import PixelArtJob
 from app.models.reflection_chat import ReflectionChat, ReflectionChatMessage, ReflectionChatSource
 from app.models.memoir_title import MemoirTitle
+from app.models.memoir_chapter_titles import MemoirChapterTitles
 from app.models.annual_recap_persona import AnnualRecapPersona
 
 __all__ = [
     "Base", "User", "JournalEntry", "MoodRecord", "JournalImage", "JournalImageBlob", "AuthSession",
     "LoginAttempt", "RateLimitBucket", "WeeklyReflection", "PixelArtJob",
-    "ReflectionChat", "ReflectionChatMessage", "ReflectionChatSource", "MemoirTitle", "AnnualRecapPersona",
+    "ReflectionChat", "ReflectionChatMessage", "ReflectionChatSource", "MemoirTitle", "MemoirChapterTitles",
+    "AnnualRecapPersona",
 ]

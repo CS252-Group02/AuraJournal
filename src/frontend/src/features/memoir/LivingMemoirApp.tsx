@@ -7,7 +7,7 @@ import { MapZoomCanvas } from "./MapZoomCanvas";
 import { PeekingLumi } from "./PeekingLumi";
 import { MemoirEntryArt } from "./MemoirEntryArt";
 import { StoryModal } from "./StoryModal";
-import type { ChapterArc, MemoirChapter, RecapData, SideStory } from "./types";
+import type { ChapterArc, ChapterTitlesResponse, MemoirChapter, RecapData, SideStory } from "./types";
 import "./livingMemoir.css";
 
 export type MemoirStage = "creation" | "toc" | "chapter";
@@ -17,10 +17,12 @@ export interface LivingMemoirAppProps {
   userId?: string | null;
   recapData: RecapData;
   chapters: MemoirChapter[];
+  chapterTitlesSource?: "groq" | "fallback";
   initialTitle?: string | null;
   initialStage?: MemoirStage;
   reducedMotion?: boolean;
   onPersistTitle?: (title: string) => void | Promise<void>;
+  onGenerateChapterTitles?: (signal: AbortSignal) => Promise<ChapterTitlesResponse>;
   onBackToRecap?: () => void;
 }
 
@@ -48,17 +50,48 @@ export const LivingMemoirApp: React.FC<LivingMemoirAppProps> = ({
   userId,
   recapData,
   chapters: sourceChapters,
+  chapterTitlesSource = "fallback",
   initialTitle,
   initialStage = "creation",
   reducedMotion = false,
   onPersistTitle,
+  onGenerateChapterTitles,
   onBackToRecap,
 }) => {
-  const chapters = React.useMemo(() => sourceChapters.map(measureTrail), [sourceChapters]);
+  const [chapterTitleOverrides, setChapterTitleOverrides] = useState<Record<string, string>>({});
+  const measuredChapters = React.useMemo(() => sourceChapters.map(measureTrail), [sourceChapters]);
+  const chapters = React.useMemo(
+    () =>
+      measuredChapters.map((chapter) => {
+        const nextTitle = chapterTitleOverrides[chapter.id];
+        return nextTitle && nextTitle !== chapter.title ? { ...chapter, title: nextTitle } : chapter;
+      }),
+    [measuredChapters, chapterTitleOverrides]
+  );
   const effectiveInitialStage: MemoirStage =
     initialStage === "chapter" && chapters.length === 0 ? "toc" : initialStage;
 
   const year = recapData.year;
+
+  useEffect(() => {
+    setChapterTitleOverrides({});
+  }, [userId, year, sourceChapters]);
+
+  useEffect(() => {
+    if (offline || !onGenerateChapterTitles || sourceChapters.length === 0 || chapterTitlesSource === "groq") {
+      return;
+    }
+    const controller = new AbortController();
+    void Promise.resolve(onGenerateChapterTitles(controller.signal))
+      .then((result) => {
+        if (controller.signal.aborted || !result || result.source !== "groq" || !result.titles) return;
+        setChapterTitleOverrides((prev) => ({ ...prev, ...result.titles }));
+      })
+      .catch(() => {
+        // Silently preserve content-aware fallback titles if AI generation is unavailable.
+      });
+    return () => controller.abort();
+  }, [offline, onGenerateChapterTitles, sourceChapters, chapterTitlesSource, userId, year]);
   const startAt = (chapter?: MemoirChapter) =>
     chapter?.arcs.length === 1 ? 0.08 : chapter?.arcs[0]?.pathT ?? 0;
   const [initial] = useState(() => {
