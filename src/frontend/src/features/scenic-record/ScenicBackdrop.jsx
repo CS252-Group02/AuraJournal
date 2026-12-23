@@ -234,8 +234,106 @@ function SharedLumiDefs({ prefix }) {
   );
 }
 
-function FishingScene({ isRecording }) {
+// Reuse one layered silhouette at different depths. Fixed variation keeps the
+// landscape still across transcript updates and during server rendering.
+function LandscapeDefs({ prefix }) {
+  return (
+    <defs>
+      <g id={`${prefix}-fir`}>
+        <path d="M-2 0L0 -100 2 0Z" />
+        <path d="M0 -100L-5 -85 -3 -86 -10 -74 -5 -76 -15 -63 -8 -66 -19 -52 -11 -54
+          -22 -40 -13 -43 -26 -28 -19 -30 -28 -21 -16 -24 -32 -9 -22 -12 -25 -8
+          -7 -12 0 -9 15 -12 30 -7 23 -15 32 -12 15 -27 26 -23 17 -34 23 -31
+          12 -45 22 -41 10 -57 18 -54 7 -69 13 -66 6 -80 9 -77Z" />
+        <path d="M0 -94L-7 -75 -3 -77 -13 -62 -6 -64 -17 -48 -9 -51 -21 -35 -12 -38
+          -25 -22 -12 -27 -27 -12 -4 -18 0 -34Z" fill="#cadfc6" opacity=".12" />
+      </g>
+      <g id={`${prefix}-grass`}>
+        <path d="M0 0Q-16 -34 -44 -43Q-17 -42 -7 -20Q-12 -62 -26 -71Q-7 -64 -2 -30
+          Q-1 -80 14 -91Q4 -68 7 -25Q20 -57 44 -61Q16 -42 12 -14Q30 -31 50 -23
+          Q25 -20 13 0Z" />
+        <path d="M3 -4Q-8 -46 -16 -56M7 -7Q15 -41 30 -52" stroke="#ffeab2" strokeOpacity=".2" fill="none" />
+      </g>
+    </defs>
+  );
+}
+
+function TreeLine({ prefix, y, height, color, count, offset = 0 }) {
+  // Animate small stands rather than every distant tree. The water reflection
+  // uses the same grouping and delays, mirrored around the shoreline.
+  const stands = Array.from({ length: 10 }, () => []);
+  for (let i = 0; i < count; i++) {
+    const x = (i + .36 * Math.sin(i * 4.34)) * 1600 / (count - 1);
+    const h = height * (.7 + .23 * Math.cos(i * 2.8 + offset) + .17 * Math.sin(i * .33) + .12 * Math.sin(i ** 2));
+    stands[Math.floor(i * stands.length / count)].push(
+      <use key={i} href={`#${prefix}-fir`} transform={`translate(${x} 0) scale(${h / 100})`} />
+    );
+  }
+  return <g fill={color} transform={`translate(0 ${y})`}>
+    {stands.map((trees, i) => (
+      <g key={i} className="scenic-forest-sway" style={{ animationDelay: `-${i * .43 + offset * .33}s` }}>
+        {trees}
+      </g>
+    ))}
+  </g>;
+}
+
+function SwayingFir({ prefix, x, y, scale, fill }) {
+  return <g transform={`translate(${x} ${y}) scale(${scale})`} fill={fill}>
+    <use href={`#${prefix}-fir`} className="scenic-foliage-sway"
+      style={{ animationDelay: `-${x / 310}s`, animationDuration: `${5.2 + scale * .46}s` }} />
+  </g>;
+}
+
+function WaterSurface({ prefix, y, forest = false, sunX = 460 }) {
+  return <g transform={`translate(0 ${y})`}>
+    <g opacity=".19" transform="scale(1 -.52)">
+      <TreeLine prefix={prefix} y={0} height={forest ? 225 : 84} color="#173a39"
+        count={forest ? 28 : 86} offset={forest ? 2 : 0} />
+    </g>
+    <path d="M0 0H1600" stroke="#f7e4ac" opacity={forest ? .18 : .65} strokeWidth="3" />
+    <g className="scenic-surface" strokeLinecap="round">
+      {Array.from({ length: 128 }, (_, i) => {
+        const depth = ((i * 37) % 131) / 131;
+        const x = (i * 631) % 1600;
+        const length = 8 + (i % 7) * (3 + 11 * depth);
+        const lit = !forest && Math.abs(x - sunX) < 115 + depth * 115;
+        return <path key={i} d={`M${x} ${6 + depth ** 2 * 480} q${length / 2} -2 ${length} 0`}
+          stroke={lit ? '#fff3c5' : i % 3 ? '#cce3d9' : '#123e42'}
+          strokeWidth={1 + depth * 2} opacity={lit ? .66 : .12 + (i % 4) * .04} />;
+      })}
+    </g>
+  </g>;
+}
+
+function Bank({ prefix, night = false }) {
+  return <g>
+    <path d="M0 728Q300 894 543 846T998 865Q1340 854 1600 738V1120H0Z" fill={night ? '#0d1d25' : '#1a3836'} />
+    <g className="scenic-reeds" fill={night ? '#625a43' : '#95673e'}>
+      {[42, 113, 146, 520, 561, 609, 715, 1290, 1465, 1501, 1570].map((x, i) => (
+        <g key={x} transform={`translate(${x} 865) rotate(${11 * Math.sin(i * 5)}) scale(${1 + .24 * Math.sin(i * 2)})`}>
+          <path d="M0 0Q-10 -55 0 -138" fill="none" stroke="#415b45" strokeWidth="4" />
+          <rect x="-5" y="-161" width="10" height="42" rx="5" transform="rotate(6 0 -138)" />
+        </g>
+      ))}
+    </g>
+    {[0, 1].map(row => (
+      <g className="scenic-bank-grass" style={{ animationDelay: row ? "-2s" : "-.4s" }} key={row} fill={night ? ['#243f40', '#10252b'][row] : ['#406657', '#183c38'][row]}>
+        {Array.from({ length: 42 }, (_, i) => {
+          const x = i * 40 + row * 16 + 13 * Math.sin(i * 7.6);
+          const y = 890 - 130 * ((x - 800) / 800) ** 2 + 40 * row + 12 * Math.sin(i * 8);
+          const size = .84 + .48 * Math.sin(i * 3.7 + row) + .28 * Math.sin(i * .5);
+          return <use key={i} href={`#${prefix}-grass`}
+            transform={`translate(${x} ${y}) rotate(${22 * Math.cos(i)}) scale(${i % 2 ? -1 : 1} ${size})`} />;
+        })}
+      </g>
+    ))}
+  </g>;
+}
+
+function FishingScene({ isRecording, mobile }) {
   const prefix = 'scenic-fishing';
+  const sunX = mobile ? 978 : 460;
 
   return (
     <>
@@ -263,11 +361,11 @@ function FishingScene({ isRecording }) {
           <stop offset="54%" stopColor="#467375" />
           <stop offset="100%" stopColor="#214249" />
         </linearGradient>
-        <linearGradient id={`${prefix}-sun-reflect`} x1="0%" y1="0%" x2="0%" y2="100%">
+        <radialGradient id={`${prefix}-sun-reflect`}>
           <stop offset="0%" stopColor="#fff3c4" stopOpacity="0.72" />
           <stop offset="52%" stopColor="#f7cf86" stopOpacity="0.28" />
           <stop offset="100%" stopColor="#f7cf86" stopOpacity="0" />
-        </linearGradient>
+        </radialGradient>
         <linearGradient id={`${prefix}-plank-top`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#b98a5b" />
           <stop offset="52%" stopColor="#9c6e44" />
@@ -288,10 +386,11 @@ function FishingScene({ isRecording }) {
       </defs>
 
       {/* Golden-hour sky */}
+      <LandscapeDefs prefix={prefix} />
       <rect width="1600" height="440" fill={`url(#${prefix}-sky)`} />
 
       {/* Low golden sun & gentle sunbeams */}
-      <g className="scenic-sun-group">
+      <g className="scenic-sun-group" transform={mobile ? 'translate(518 -29)' : undefined}>
         <circle cx="460" cy="340" r="240" fill={`url(#${prefix}-sun)`} />
         <circle cx="460" cy="340" r="56" fill="#fff7da" opacity="0.92" />
         <polygon points="460,340 160,0 320,0" fill={`url(#${prefix}-sunbeam)`} className="scenic-sunbeam" />
@@ -329,6 +428,16 @@ function FishingScene({ isRecording }) {
         />
       </g>
 
+      <g transform={mobile ? 'translate(784 284) scale(.64)' : 'translate(0 186)'}>
+        <g data-scenic-part="flock" className="scenic-flock" fill="none" stroke="#624e3f" strokeWidth="3" strokeLinecap="round">
+          {[[0, 36], [60, 10], [113, 29], [148, 55]].map(([x, y], i) => (
+            <g key={x} transform={`translate(${x} ${y}) scale(${1 - i * .1})`}>
+              <path className="scenic-bird" style={{ animationDelay: `-${.37 * i}s` }}
+                d="M-20 -10Q-9 -13 0 0Q8 -14 21 -11" />
+            </g>
+          ))}
+        </g>
+      </g>
       {/* Distant forested hills */}
       <path
         d="M0 402 Q170 318 350 356 Q560 398 760 342 Q990 278 1220 338 Q1420 388 1600 326 L1600 442 L0 442 Z"
@@ -344,11 +453,29 @@ function FishingScene({ isRecording }) {
         fill="#3d6157"
       />
 
-      {/* Shimmering lake water */}
-      <rect y="434" width="1600" height="466" fill={`url(#${prefix}-lake)`} />
+      <TreeLine prefix={prefix} y={435} height={84} count={86} color="#34594f" />
+      <g transform="translate(642 420)">
+        <rect x="-40" width="80" height="14" fill="#765139" />
+        <path d="M-40 0L-16 -24H22L40 0Z" fill="#693f32" />
+        <path d="M-40 0L-16 -24 5 0V14H-40Z" fill="#ac7548" />
+        <path d="M-46 3L-16 -26 9 2M-16 -26H22" fill="none" stroke="#402f2b" strokeWidth="4" />
+        <path d="M-24 4h12v9h-12zM15 3h13v8H15z" fill="#ffe5a0" />
+      </g>
+      <rect y="434" width="1600" height="680" fill={`url(#${prefix}-lake)`} />
+      <WaterSurface prefix={prefix} y={434} sunX={sunX} />
+      <g transform={mobile ? 'translate(960 765)' : 'translate(520 697)'}>
+        <g className="scenic-shoal" data-scenic-part="shoal" fill="#103f46">
+          {[[0, 0], [-58, -22], [-76, 18]].map(([x, y], i) => (
+            <g key={x} transform={`translate(${x} ${y}) scale(${1 - i * .15})`}>
+              <ellipse rx="21" ry="7" />
+              <path className="scenic-tail" style={{ animationDelay: `-${i * .16}s` }} d="M-15 0L-34 -10Q-29 0 -34 10Z" />
+            </g>
+          ))}
+        </g>
+      </g>
 
       {/* Warm golden reflection column on lake */}
-      <ellipse cx="465" cy="545" rx="185" ry="118" fill={`url(#${prefix}-sun-reflect)`} />
+      <ellipse cx={sunX} cy="531" rx="180" ry="98" fill={`url(#${prefix}-sun-reflect)`} />
 
       {/* Gentle horizontal sunlight ripples */}
       <g className="scenic-water-ripples" stroke="#fff2c9" strokeLinecap="round" opacity="0.62">
@@ -383,7 +510,7 @@ function FishingScene({ isRecording }) {
       <g data-scenic-part="lakeside-trees">
         {/* Left pine & weeping willow bank */}
         <path d="M0 420 Q118 424 195 456 L145 486 L0 488 Z" fill="#2d4f43" />
-        <g className="scenic-foliage-sway scenic-foliage-sway--left">
+        <g className="scenic-foliage-sway scenic-willow">
           <path d="M76 445 L76 230" stroke="#4f3b2b" strokeWidth="12" strokeLinecap="round" />
           <path d="M76 248 Q128 214 194 238 Q162 288 182 365" fill="none" stroke="#3f6b53" strokeWidth="4" strokeLinecap="round" opacity="0.85" />
           <ellipse cx="62" cy="242" rx="92" ry="64" fill="#3a6650" />
@@ -395,12 +522,8 @@ function FishingScene({ isRecording }) {
 
         {/* Right shoreline pines */}
         <path d="M1370 448 Q1475 418 1600 424 L1600 486 L1390 482 Z" fill="#29483e" />
-        <g className="scenic-foliage-sway scenic-foliage-sway--right">
-          <polygon points="1455,235 1402,374 1508,374" fill="#2e5245" />
-          <polygon points="1455,286 1392,438 1518,438" fill="#244338" />
-          <polygon points="1548,186 1482,356 1614,356" fill="#365e4d" />
-          <polygon points="1548,252 1474,444 1622,444" fill="#294a3d" />
-        </g>
+        <SwayingFir prefix={prefix} x={1435} y={456} scale={2.1} fill="#2d5547" />
+        <SwayingFir prefix={prefix} x={1540} y={462} scale={2.95} fill="#233f35" />
       </g>
 
       {/* Reflections of wooden pier pilings in lake */}
@@ -408,6 +531,30 @@ function FishingScene({ isRecording }) {
         <rect x="858" y="704" width="22" height="106" rx="4" />
         <rect x="1076" y="756" width="26" height="114" rx="4" />
         <rect x="1330" y="810" width="30" height="90" rx="4" />
+      </g>
+
+      <g data-scenic-part="jumping-fish" transform={mobile ? 'translate(836 536)' : 'translate(788 514)'}>
+        <g className="scenic-leap">
+          <path d="M-12 0 Q-27 -15 -22 0 Q-28 15 -12 0" fill="#d96632" />
+          <path d="M-14 0 Q-1 -17 16 -1 Q4 12 -14 0" fill="#f5a14d" stroke="#90472f" strokeWidth="1.5" />
+          <path d="M-9 1 Q1 3 14 -1 Q4 10 -9 1" fill="#fff0c1" />
+          <circle cx="8" cy="-3" r="1.8" fill="#442b23" />
+        </g>
+        {[0, 116].map(x => (
+          <g key={x} transform={`translate(${x} 0)`} style={{ '--impact': x ? '1s' : '0s' }}>
+            <ellipse className="scenic-impact" rx="40" ry="8" fill="none" stroke="#fff9d4" strokeWidth="2" />
+            <path className="scenic-spray" d="M-14 -2l-6 -5M-5 -6l-2 -8M9 -5l4 -8M18 -2l5 -3"
+              stroke="#fff9d4" strokeWidth="3" strokeLinecap="round" />
+          </g>
+        ))}
+      </g>
+      <g data-scenic-part="dragonfly" transform="translate(940 363)">
+        <g className="scenic-hover">
+          <path className="scenic-wings" d="M0 0Q-30 -19 -28 -6L0 0Q-28 20 -28 7ZM0 0Q9 -22 12 -9L0 0Q14 20 13 8Z"
+            fill="#fffadc" fillOpacity=".85" stroke="#759899" />
+          <path d="M-21 0H4" stroke="#245d5c" strokeWidth="4" strokeLinecap="round" />
+          <circle cx="4" r="3.8" fill="#3c9893" />
+        </g>
       </g>
 
       {/* Foreground weathered wooden plank pier / boardwalk extending over the water */}
@@ -586,6 +733,16 @@ function FishingScene({ isRecording }) {
       {/* Warm glowing lantern resting right on the wooden planks beside Lumi */}
       <LumiLantern prefix={prefix} x={1166} y={560} scale={0.95} isRecording={isRecording} />
 
+      <g transform={mobile ? 'translate(1237 649) scale(.75)' : 'translate(1310 666)'}>
+        <ellipse rx="76" ry="13" cx="24" fill="#3c241d" opacity=".46" />
+        <path d="M-38 -69L-29 -6Q0 6 29 -6L38 -69Z" fill="#547477" stroke="#293f42" strokeWidth="3" />
+        <path d="M-31 -63L-24 -9L-14 -6L-18 -60" fill="#e3d5ac" opacity=".52" />
+        <ellipse cy="-69" rx="38" ry="11" fill="#2b424a" stroke="#e3cfac" strokeWidth="4" />
+        <path d="M-37 -54C-44 -124 44 -124 37 -54" fill="none" stroke="#46372b" strokeWidth="4" />
+        <path d="M-11 -95H11" stroke="#b4733f" strokeWidth="8" strokeLinecap="round" />
+      </g>
+      <Bank prefix={prefix} />
+
       {/* Gentle golden fireflies drifting over the lake when recording */}
       <g data-scenic-part="fireflies" className={`scenic-fireflies${isRecording ? ' is-recording' : ''}`}>
         <circle className="scenic-firefly scenic-firefly--1" cx="620" cy="450" r="4" fill="#fff0a6" />
@@ -599,7 +756,7 @@ function FishingScene({ isRecording }) {
   );
 }
 
-function RainyForestScene({ isRecording }) {
+function RainyForestScene({ isRecording, mobile }) {
   const prefix = 'scenic-rainy';
 
   return (
@@ -632,30 +789,33 @@ function RainyForestScene({ isRecording }) {
       </defs>
 
       {/* Misty emerald forest backdrop */}
+      <LandscapeDefs prefix={prefix} />
       <rect width="1600" height="520" fill={`url(#${prefix}-sky)`} />
 
       {/* Distant misty cedar ridges */}
       <path d="M0 450 Q240 310 520 390 Q860 470 1180 340 Q1410 265 1600 355 L1600 540 L0 540 Z" fill="#32544b" opacity="0.82" />
 
-      {/* Swaying cedar trees */}
-      <g data-scenic-part="cedar-forest" className="scenic-foliage-sway scenic-foliage-sway--left">
-        <polygon points="150,145 78,430 222,430" fill="#23423a" />
-        <polygon points="290,190 226,450 354,450" fill="#2b4e44" />
-        <polygon points="445,230 388,465 502,465" fill="#2f564b" />
-      </g>
-      <g className="scenic-foliage-sway scenic-foliage-sway--right">
-        <polygon points="730,210 668,465 792,465" fill="#284a40" />
-        <polygon points="900,170 830,460 970,460" fill="#223f37" />
-        <polygon points="1090,195 1020,465 1160,465" fill="#2a4c42" />
-        <polygon points="1295,145 1215,465 1375,465" fill="#1f3b33" />
-        <polygon points="1485,180 1410,475 1560,475" fill="#1a322b" />
+      <TreeLine prefix={prefix} y={426} height={210} color="#40645d" count={35} />
+      <TreeLine prefix={prefix} y={462} height={225} color="#31564c" count={28} offset={2} />
+      <g data-scenic-part="cedar-forest">
+        <SwayingFir prefix={prefix} x={61} y={479} scale={4.3} fill="#17352f" />
+        <SwayingFir prefix={prefix} x={204} y={480} scale={3.2} fill="#234339" />
+        <SwayingFir prefix={prefix} x={420} y={478} scale={2.5} fill="#294f44" />
+        {[735, 878, 1120, 1320, 1510].map((x, i) =>
+          <SwayingFir key={x} prefix={prefix} x={x} y={477} scale={[2.5, 3.2, 2, 3, 3.5][i]}
+            fill={i % 2 ? '#193831' : '#24493e'} />)}
       </g>
 
       {/* Drifting forest mist layer */}
-      <rect className="scenic-mist" x="-120" y="310" width="1840" height="175" fill={`url(#${prefix}-mist)`} />
+      <g className="scenic-mist" fill={`url(#${prefix}-mist)`}>
+        <path d="M-120 339Q210 240 530 332T1080 338T1720 315V484H-120Z" />
+        <ellipse cx="710" cy="400" rx="372" ry="46" opacity=".5" />
+      </g>
 
       {/* Rain-dappled forest pond / wet clearing */}
-      <rect y="460" width="1600" height="440" fill={`url(#${prefix}-water)`} />
+      <rect y="460" width="1600" height="650" fill={`url(#${prefix}-water)`} />
+      <WaterSurface prefix={prefix} y={460} forest />
+      <Bank prefix={prefix} />
 
       {/* Rippling rain puddles */}
       <g data-scenic-part="puddle-ripples" fill="none" stroke="#c8e3dc" strokeWidth="1.8" opacity="0.52">
@@ -668,27 +828,26 @@ function RainyForestScene({ isRecording }) {
 
       {/* Diagonal rain streaks behind porch */}
       <g data-scenic-part="rain-streaks" className="scenic-rain" stroke="#d9eee8" strokeLinecap="round">
-        <g className="scenic-rain-layer scenic-rain-layer--back" strokeWidth="1.5" opacity="0.34">
-          <line x1="140" y1="60" x2="108" y2="170" />
-          <line x1="290" y1="140" x2="258" y2="250" />
-          <line x1="430" y1="40" x2="398" y2="150" />
-          <line x1="590" y1="190" x2="558" y2="300" />
-          <line x1="740" y1="90" x2="708" y2="200" />
-          <line x1="890" y1="150" x2="858" y2="260" />
-          <line x1="1060" y1="60" x2="1028" y2="170" />
-          <line x1="210" y1="320" x2="178" y2="430" />
-          <line x1="490" y1="350" x2="458" y2="460" />
-          <line x1="790" y1="310" x2="758" y2="420" />
-        </g>
-        <g className="scenic-rain-layer scenic-rain-layer--front" strokeWidth="2.1" opacity="0.52">
-          <line x1="88" y1="210" x2="52" y2="335" />
-          <line x1="355" y1="240" x2="319" y2="365" />
-          <line x1="635" y1="130" x2="599" y2="255" />
-          <line x1="820" y1="265" x2="784" y2="390" />
-          <line x1="510" y1="460" x2="474" y2="585" />
-          <line x1="260" y1="485" x2="224" y2="610" />
-          <line x1="720" y1="440" x2="684" y2="565" />
-        </g>
+        {['back', 'front'].map((layer, i) => (
+          <path key={layer} className={`scenic-rain-layer scenic-rain-layer--${layer}`}
+            strokeWidth={i ? 1.7 : 1.1} d={Array.from({ length: i ? 60 : 108 }, (_, n) => {
+              const x = (n * 563 + 93 * i) % 1650;
+              const y = (n * 173 + n ** 2 * 7 + 120 * i) % (x > 975 ? 386 : 620);
+              const length = (i ? 28 : 13) + (n % 7) * 2;
+              return `M${x} ${y}l${-length * .28} ${length}`;
+            }).join(' ')} />
+        ))}
+      </g>
+
+      <g data-scenic-part="windblown-leaves">
+        {[390, 705, 1120, 1320].map((x, i) => (
+          <g key={x} transform={`translate(${x} 110)`}>
+            <g className="scenic-falling-leaf" style={{ animationDelay: `-${i * 3.7}s` }}>
+              <path d="M-15 4Q-8 -12 14 -4Q6 11 -15 4" fill={i % 2 ? '#dba95f' : '#b9cd77'} />
+              <path d="M-18 6Q-7 0 8 -2" fill="none" stroke="#596735" strokeWidth="1.5" />
+            </g>
+          </g>
+        ))}
       </g>
 
       {/* Sheltered wooden porch roof, beams, railing & deck */}
@@ -712,14 +871,71 @@ function RainyForestScene({ isRecording }) {
         </g>
 
         {/* Porch floor planks */}
-        <polygon points="886,628 1600,628 1600,900 796,900" fill={`url(#${prefix}-porch-wood)`} stroke="#2b1b11" strokeWidth="2.6" />
-        <g stroke="#2f1e13" strokeWidth="2" opacity="0.55">
-          <line x1="870" y1="670" x2="1600" y2="670" />
-          <line x1="850" y1="718" x2="1600" y2="718" />
-          <line x1="826" y1="772" x2="1600" y2="772" />
-        </g>
+        <polygon points="886,628 1600,628 1600,1110 727,1110" fill={`url(#${prefix}-porch-wood)`} stroke="#2b1b11" strokeWidth="2.6" />
+        {[632, 670, 718, 772, 838, 916, 1006].map((y, i) => {
+          const x = 888 - (y - 628) * .33;
+          const seam = 1040 + (i * 163) % 460;
+          return <g key={y} transform={`translate(0 ${y})`}>
+            <path d={`M${x} 0H1600M${seam} 0l-6 ${36 + i * 9}`} stroke="#352012" strokeWidth="3" />
+            <path d={`M${x} 3H1600M${x + 20} 18q90 -5 222 1t165 -2M1340 27q100 -8 240 -4`}
+              fill="none" stroke="#ffcb89" strokeWidth="2" opacity=".19" />
+            <circle cx={x + 14} cy="9" r="2.5" fill="#382314" />
+          </g>;
+        })}
+        <path d="M970 628L921 901H967L1005 628M1478 628L1515 901H1560L1518 628" fill="#26180f" opacity=".29" />
         {/* Warm hanging lantern reflection on porch floor */}
-        <ellipse cx="1142" cy="644" rx="115" ry="28" fill="#ffcf75" opacity={isRecording ? 0.28 : 0.18} />
+        <radialGradient id={`${prefix}-lamplight`}>
+          <stop stopColor="#ffc669" stopOpacity={isRecording ? .58 : .42} />
+          <stop offset="1" stopColor="#f69c41" stopOpacity="0" />
+        </radialGradient>
+        <ellipse className="scenic-lantern-reflection" cx="1080" cy="660" rx="212" ry="94" fill={`url(#${prefix}-lamplight)`} />
+        <path d="M988 644h137M1020 651h63M1006 681h98M1038 689h114M1000 738h70" stroke="#ffe0a4" opacity=".35" strokeWidth="3" />
+        <g data-scenic-part="tea-tray" transform="translate(1128 738)">
+          <ellipse cx="22" cy="6" rx="119" ry="25" fill="#27160f" opacity=".43" />
+          <ellipse rx="98" ry="23" fill="#693b25" stroke="#402317" strokeWidth="3" />
+          <ellipse cy="-6" rx="98" ry="21" fill="#aa6640" stroke="#d39a65" strokeWidth="3" />
+          <ellipse cy="-6" rx="87" ry="16" fill="#754128" />
+          <g transform="translate(-27 -12)" stroke="#2a3830" strokeWidth="3">
+            <path d="M-25 -37C-70 -51 -66 -2 -29 -11" fill="none" strokeWidth="9" />
+            <path d="M27 -29Q42 -29 49 -47L61 -46Q46 -10 24 -9" fill="#689381" />
+            <path d="M-22 -45Q-53 -11 -23 0Q0 7 23 0Q53 -11 22 -45Z" fill="#689381" />
+            <path d="M6 -42Q32 -4 -9 2Q52 7 22 -42" fill="#3a5d52" stroke="none" />
+            <path d="M-26 -43Q0 -63 26 -43Q0 -36 -26 -43Z" fill="#abb998" />
+            <circle cy="-55" r="5" fill="#e2b577" />
+            <path d="M-19 -34Q-27 -27 -26 -19" fill="none" stroke="#ffe6a7" strokeLinecap="round" />
+          </g>
+          <ellipse cx="50" cy="-6" rx="27" ry="8" fill="#e7ceb1" />
+          <path d="M33 -31H67L62 -8Q50 -2 38 -8Z" fill="#bdcbb0" stroke="#354936" strokeWidth="2" />
+          <ellipse cx="50" cy="-31" rx="17" ry="5" fill="#934e24" stroke="#fff2cc" strokeWidth="3" />
+          <g transform="translate(50 -36)" stroke="#fff7db" strokeWidth="3" strokeLinecap="round" fill="none">
+            <path className="scenic-tea-vapor" d="M-6 0C-20 -14 8 -24 -6 -41" />
+            <path className="scenic-tea-vapor" style={{ animationDelay: '-1.8s' }} d="M6 0C24 -20 -6 -26 12 -46" />
+          </g>
+        </g>
+        <g transform={mobile ? 'translate(1350 698) scale(.85)' : 'translate(1394 682)'}>
+          <ellipse cx="23" rx="84" ry="14" fill="#261d1b" opacity=".52" />
+          <path d="M-43 -62L-31 -4Q0 5 31 -4L43 -62Z" fill="#ae6244" stroke="#472b1f" strokeWidth="3" />
+          <path d="M4 -59L0 0L31 -4L43 -61" fill="#713d31" />
+          <rect x="-48" y="-70" width="96" height="17" rx="4" fill="#cf8254" stroke="#542e23" strokeWidth="3" />
+          {[-68,-42,-18,12,35,66].map((angle, i) =>
+            <g key={angle} transform={`translate(0 -70) rotate(${angle}) scale(1 ${i % 2 ? 1 : .78})`}>
+              <g className="scenic-porch-leaf" style={{ animationDelay: `-${i * .47}s` }}>
+                <path d="M0 0Q-5 -48 19 -100Q-30 -89 0 0" fill={i < 3 ? '#96b466' : '#537a48'} />
+                <path d="M0 0Q-6 -70 19 -100Q42 -62 0 0" fill={i < 3 ? '#597d4c' : '#32583e'} />
+              </g>
+            </g>)}
+        </g>
+      </g>
+
+      <g data-scenic-part="roof-drips" fill="#e2fbff" style={{ '--drop-distance': mobile ? '356px' : '398px' }}>
+        {(mobile ? [1350, 1366] : [924, 940]).map((x, i) => (
+          <g key={x} transform={`translate(${x} ${mobile ? 172 : 140})`} style={{ '--drip-delay': i ? '-1.8s' : '0s' }}>
+            <path className="scenic-roof-drop" d="M0 0Q-9 16 0 16Q9 16 0 0" />
+            <g transform="translate(0 414)" visibility={mobile ? 'hidden' : 'visible'}>
+              <ellipse className="scenic-drip-ring" rx="32" ry="7" fill="none" stroke="#d5f4ef" strokeWidth="2" />
+            </g>
+          </g>
+        ))}
       </g>
 
       {/* Hanging warm porch lantern swaying gently from the eaves */}
@@ -801,7 +1017,7 @@ function RainyForestScene({ isRecording }) {
   );
 }
 
-function CampfireScene({ isRecording }) {
+function CampfireScene({ isRecording, mobile }) {
   const prefix = 'scenic-campfire';
 
   return (
@@ -829,10 +1045,17 @@ function CampfireScene({ isRecording }) {
       </defs>
 
       {/* Deep starry twilight sky */}
+      <LandscapeDefs prefix={prefix} />
       <rect width="1600" height="520" fill={`url(#${prefix}-sky)`} />
+      <g fill="#f9f0dd">
+        {Array.from({ length: 124 }, (_, i) => (
+          <circle key={i} cx={(i * 617) % 1600} cy={30 + (i * i * 37) % 358}
+            r={.7 + i % 5 * .25} opacity={.32 + i % 4 * .16} />
+        ))}
+      </g>
 
       {/* Crescent moon */}
-      <g data-scenic-part="crescent-moon" transform="translate(300 172)">
+      <g data-scenic-part="crescent-moon" transform={mobile ? 'translate(952 299) scale(.65)' : 'translate(300 172)'}>
         <circle cx="0" cy="0" r="96" fill={`url(#${prefix}-moon-halo)`} />
         <path
           d="M14 -38 A40 40 0 1 0 14 38 A31 31 0 1 1 14 -38 Z"
@@ -859,19 +1082,53 @@ function CampfireScene({ isRecording }) {
         <path className="scenic-star scenic-star--1" d="M1345 104 Q1345 112 1353 112 Q1345 112 1345 120 Q1345 112 1337 112 Q1345 112 1345 104 Z" />
       </g>
 
+      <g data-scenic-part="shooting-stars">
+        {(mobile ? [[1160, 332], [1060, 295]] : [[1160, 214], [680, 110]]).map(([x, y], i) => (
+          <g key={x} transform={`translate(${x} ${y}) rotate(-25)`}>
+            <g className="scenic-meteor" style={{ animationDelay: i ? '-6s' : '-13s' }}>
+              <path d="M0 -2L155 0L0 2Z" fill="#fff6ce" opacity=".65" />
+              <circle r="9" fill="#ffe6a8" opacity=".18" />
+              <circle r="3" fill="#fffbea" />
+            </g>
+          </g>
+        ))}
+      </g>
+
       {/* Silhouetted pine forest horizon */}
+      <path fill="#344e69" d="M0 310L154 269 289 366 499 218 596 303 627 291 794 381 977 322 1020 336 1239 232 1470 380 1600 299V510H0Z" />
+      <path fill="#7892a5" opacity=".64" d="M375 305L499 218 596 303 512 251 537 290 487 246 471 278 465 262ZM1155 272L1239 232 1331 291 1245 254 1251 268 1228 250 1212 268 1211 257Z" />
+      <path fill="#233b51" d="M0 360L272 310 433 389 686 295 816 382 926 360 986 391 1180 338 1334 376 1600 296V525H0Z" />
+      <TreeLine prefix={prefix} y={472} height={135} count={61} color="#192f42" />
       <g fill="#12212c">
         <path d="M0 475 Q320 418 760 452 Q1190 486 1600 422 L1600 540 L0 540 Z" />
-        <polygon points="88,288 30,478 146,478" />
-        <polygon points="184,328 134,478 234,478" />
-        <polygon points="315,346 270,478 360,478" />
-        <polygon points="1245,326 1192,478 1298,478" />
-        <polygon points="1368,284 1306,478 1430,478" />
-        <polygon points="1498,256 1428,478 1568,478" />
+        <TreeLine prefix={prefix} y={479} height={104} count={43} color="#12212c" offset={3} />
+        {[78, 180, 326, 1250, 1370, 1520].map((x, i) => (
+          <SwayingFir key={x} prefix={prefix} x={x} y={480} scale={[3.4, 2.2, 1.4, 1.5, 2.5, 3.45][i]} />
+        ))}
       </g>
 
       {/* Rolling starry meadow */}
-      <path d="M0 470 Q420 434 860 474 Q1240 508 1600 454 L1600 900 L0 900 Z" fill={`url(#${prefix}-meadow)`} />
+      <path d="M0 470 Q420 434 860 474 Q1240 508 1600 454 L1600 1120 L0 1120 Z" fill={`url(#${prefix}-meadow)`} />
+      <g data-scenic-part="tent" transform={mobile ? 'translate(1220 472) scale(.59)' : 'translate(620 471)'}>
+        <ellipse cy="85" rx="185" ry="32" fill="#091c24" />
+        <path d="M-144 80L-34 -62 65 -48 151 71 18 92Z" fill="#965538" stroke="#261d21" strokeWidth="4" />
+        <path d="M-144 80L-34 -62 18 92Z" fill="#55363a" />
+        <path d="M-109 83L-35 -39 -8 89Z" fill="#ffc76e" />
+        <path d="M-34 -62L-8 89 18 92ZM-144 80L-34 -62 -109 83Z" fill="#c8814d" />
+        <path d="M-34 -62L65 -48 151 71M-34 -62L18 92 151 71M9 -56L72 83" fill="none" stroke="#edab5d" strokeWidth="3" />
+        <path d="M-34 -62L-184 93M65 -48L184 84" fill="none" stroke="#b0a095" strokeWidth="1.8" />
+        <ellipse className="scenic-tent-light" cx="-55" cy="53" rx="134" ry="120" fill={`url(#${prefix}-fire-glow)`} />
+      </g>
+      <ellipse cx="968" cy="615" rx="365" ry="128" fill={`url(#${prefix}-fire-glow)`} opacity=".28" />
+      <g fill="#405c4e">
+        {Array.from({ length: 65 }, (_, i) => {
+          const x = (i * 283) % 1600;
+          const y = 578 + (i * 137) % 280;
+          return <use key={i} href={`#${prefix}-grass`} opacity={.38 + .1 * (i % 4)}
+            transform={`translate(${x} ${y}) scale(${(y - 450) / 600})`} />;
+        })}
+      </g>
+      <Bank prefix={prefix} night />
 
       {/* Warm radial campfire light pool on meadow */}
       <ellipse
@@ -882,6 +1139,13 @@ function CampfireScene({ isRecording }) {
         ry={isRecording ? 115 : 95}
         fill={`url(#${prefix}-fire-glow)`}
       />
+
+      <g data-scenic-part="woodsmoke" transform="translate(935 510)" fill="none" stroke="#d8cddd" strokeLinecap="round">
+        {[0, 1, 2].map(i => (
+          <path key={i} className="scenic-smoke" style={{ animationDelay: `-${i * 2}s` }}
+            d="M0 0C-32 -26 26 -34 4 -62S-34 -94 -18 -112" strokeWidth="12" />
+        ))}
+      </g>
 
       {/* Glowing crackling campfire */}
       <g data-scenic-part="campfire" className={`scenic-campfire${isRecording ? ' is-recording' : ''}`} transform="translate(935 586)">
@@ -924,6 +1188,17 @@ function CampfireScene({ isRecording }) {
         </g>
       </g>
 
+      <g transform="translate(1138 706) rotate(-9)">
+        <ellipse cx="12" cy="13" rx="91" ry="21" fill="#08181a" opacity=".66" />
+        {[[0, 0], [30, 12], [14, -17]].map(([x, y]) => (
+          <g key={x} transform={`translate(${x - 53} ${y})`}>
+            <rect y="-16" width="95" height="32" rx="12" fill="#4d342c" stroke="#261e1a" strokeWidth="2" />
+            <path d="M5 -12H82M32 -5L60 -7" stroke="#935933" strokeWidth="3" />
+            <ellipse rx="13" ry="16" fill="#be8250" stroke="#533427" strokeWidth="3" />
+            <ellipse rx="7" ry="10" fill="none" stroke="#865632" strokeWidth="2" />
+          </g>
+        ))}
+      </g>
       {/* Mossy wooden log beside the campfire */}
       <g data-scenic-part="mossy-log" transform="translate(1152 586)">
         <ellipse cx="0" cy="48" rx="110" ry="18" fill="#091215" opacity="0.52" />
@@ -966,6 +1241,16 @@ function CampfireScene({ isRecording }) {
         </g>
       </g>
 
+      <g data-scenic-part="meadow-lights" fill="#fff0a6">
+        {[[425,530], [674,618], [774,386], [875,428], [1025,697], [1240,645], [1370,548], [1480,405]].map(([x,y], i) => (
+          <g key={x} transform={`translate(${x} ${y})`}>
+            <g className="scenic-glowbug" style={{ animationDelay: `-${i * 2.4}s`, animationDuration: `${7 + i % 4}s` }}>
+              <circle r="16" fill={`url(#${prefix}-fire-glow)`} />
+              <circle r="2.7" />
+            </g>
+          </g>
+        ))}
+      </g>
       {/* Subtle meadow fireflies when recording */}
       <g data-scenic-part="fireflies" className={`scenic-fireflies${isRecording ? ' is-recording' : ''}`}>
         <circle className="scenic-firefly scenic-firefly--1" cx="560" cy="520" r="3.6" fill="#fff0a6" />
@@ -1030,11 +1315,11 @@ export function ScenicBackdrop({
     >
       <title>{theme.name}</title>
       {theme.id === 'rainy-forest' ? (
-        <RainyForestScene isRecording={isRecording} />
+        <RainyForestScene isRecording={isRecording} mobile={isMobileViewport} />
       ) : theme.id === 'campfire' ? (
-        <CampfireScene isRecording={isRecording} />
+        <CampfireScene isRecording={isRecording} mobile={isMobileViewport} />
       ) : (
-        <FishingScene isRecording={isRecording} />
+        <FishingScene isRecording={isRecording} mobile={isMobileViewport} />
       )}
     </svg>
   );

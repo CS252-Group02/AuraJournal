@@ -637,6 +637,43 @@ test(
         assert.equal(idleState.isIdleClass, true);
         assert.equal(idleState.hasWaves, false);
 
+        const ambientMotion = {
+          fishing: ['scenicCrossing', 'scenicSwim'],
+          'rainy-forest': ['scenicVapor', 'scenicReflectedLight'],
+          campfire: ['scenicWander', 'scenicTentLight'],
+        }[themeId];
+        const animations = "document.querySelector('.scenic-backdrop').getAnimations({subtree:true})";
+        const running = `${JSON.stringify(ambientMotion)}.every(name =>
+          ${animations}.some(a => a.animationName === name && a.playState === 'running'))`;
+        await wait(running);
+        const wind = await evaluate(`(() => {
+          const trees = [...document.querySelectorAll('.scenic-forest-sway, use.scenic-foliage-sway')];
+          return trees.map(tree => {
+            const sway = tree.getAnimations().find(a => a.animationName === 'scenicFoliageSway');
+            const { delay, duration } = sway.effect.getTiming();
+            const sample = fraction => {
+              sway.currentTime = delay + duration * fraction;
+              const matrix = tree.getScreenCTM();
+              return { x: matrix.e, y: matrix.f, crown: matrix.e - 100 * matrix.c };
+            };
+            const start = sample(.32), end = sample(.92);
+            return { near: tree.matches('use'), fixed: Math.hypot(start.x - end.x, start.y - end.y) < .1,
+              travel: Math.abs(start.crown - end.crown) };
+          });
+        })()`);
+        assert.ok(wind.some(t => t.near) && wind.some(t => !t.near), themeId);
+        assert.ok(wind.every(t => t.fixed && t.travel > 1), `Tree roots and crowns in ${themeId}`);
+        try {
+          await browser.call('Emulation.setEmulatedMedia', {
+            features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+          });
+          await wait(`${animations}.length === 0`);
+        } finally {
+          await browser.call('Emulation.setEmulatedMedia', {
+            features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+          });
+        }
+
         if (themeId === 'fishing') {
           await browser.screenshot(resolve(screenshotDir, 'scenic-fishing-idle.png'));
         }
@@ -657,6 +694,7 @@ test(
         assert.equal(recState.isRecordingClass, true);
         assert.equal(recState.hasListeningFace, true);
         assert.equal(recState.hasWaves, true);
+        await wait(running);
 
         if (themeId === 'fishing') {
           await browser.screenshot(resolve(screenshotDir, 'scenic-fishing-recording.png'));

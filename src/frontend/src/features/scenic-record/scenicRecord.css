@@ -497,8 +497,10 @@
 }
 
 @keyframes scenicFoliageSway {
-  0%, 100% { transform: rotate(-1.2deg); }
-  50% { transform: rotate(1.5deg); }
+  0%, 100% { transform: skewX(calc(var(--sway) * -.55)); }
+  32% { transform: skewX(var(--sway)); }
+  52% { transform: skewX(calc(var(--sway) * .25)); }
+  67% { transform: skewX(calc(var(--sway) * .62)); }
 }
 
 @keyframes scenicBobberFloat {
@@ -597,9 +599,16 @@
 .scenic-ripple--b { animation: scenicRippleShimmer 6.8s ease-in-out -2.2s infinite; }
 .scenic-ripple--c { animation: scenicRippleShimmer 7.4s ease-in-out -4.1s infinite; }
 
-.scenic-foliage-sway { transform-box: fill-box; }
-.scenic-foliage-sway--left { transform-origin: bottom left; animation: scenicFoliageSway 7.5s ease-in-out infinite; }
-.scenic-foliage-sway--right { transform-origin: bottom right; animation: scenicFoliageSway 8.4s ease-in-out -2.8s infinite; }
+/* Local y=0 is the root line. Skew moves the crown without lifting the trunk. */
+.scenic-forest-sway, .scenic-foliage-sway {
+  --sway: 1.6deg;
+  transform-origin: 0 0;
+  animation: scenicFoliageSway 7.8s ease-in-out infinite;
+}
+.scenic-foliage-sway { --sway: 3.4deg; }
+.scenic-backdrop--rainy-forest .scenic-foliage-sway { --sway: 4.2deg; }
+.scenic-backdrop--campfire .scenic-foliage-sway { --sway: 2.7deg; }
+.scenic-willow { transform-origin: 76px 445px; }
 
 .scenic-bobber {
   transform-box: fill-box;
@@ -991,6 +1000,192 @@
   .scenic-topbar input[type="range"] {
     width: 64px;
   }
+}
+
+/* Anchor the wind at ground level so the plants stay rooted. */
+.scenic-reeds, .scenic-bank-grass {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: scenicBreeze 6.4s ease-in-out infinite;
+}
+.scenic-bank-grass { animation-duration: 5.7s; }
+.scenic-porch-leaf { animation: scenicBreeze 4.8s ease-in-out infinite; }
+@keyframes scenicBreeze {
+  0%, 100% { transform: skewX(-2deg); }
+  32% { transform: skewX(5deg); }
+  51% { transform: skewX(1deg); }
+  68% { transform: skewX(3deg); }
+}
+.scenic-surface { animation: scenicCurrent 7s ease-in-out infinite alternate; }
+.scenic-lily-group { animation: scenicCurrent 5s ease-in-out -3s infinite alternate-reverse; }
+@keyframes scenicCurrent {
+  from { transform: translate(-6px, 0); }
+  45% { transform: translate(2px, 4px); }
+  to { transform: translate(11px, -2px); }
+}
+.scenic-flock { transform: translateX(410px); animation: scenicCrossing 32s linear -13s infinite; }
+@keyframes scenicCrossing {
+  0% { transform: translate(0, 36px); opacity: 0; }
+  12%, 80% { opacity: .78; }
+  55% { transform: translate(840px, -12px); }
+  100% { transform: translate(1530px, 40px); opacity: 0; }
+}
+.scenic-bird { animation: scenicWingbeat 1.6s ease-in-out infinite; }
+@keyframes scenicWingbeat {
+  0%, 62%, 100% { transform: scaleY(.85); }
+  31% { transform: scaleY(-.5); }
+}
+.scenic-shoal { opacity: .28; animation: scenicSwim 15s ease-in-out -5s infinite; }
+.scenic-tail { animation: scenicWings .36s ease-in-out alternate infinite; }
+@keyframes scenicSwim {
+  0% { opacity: 0; transform: translate(-92px, 16px); }
+  24% { opacity: .34; transform: translate(25px, -8px); }
+  55% { opacity: .26; transform: translate(148px, 3px); }
+  85%, 100% { opacity: 0; transform: translate(302px, -27px); }
+}
+.scenic-tea-vapor { opacity: 0; animation: scenicVapor 3.6s ease-out infinite; }
+@keyframes scenicVapor {
+  0% { transform: scale(.5, .1); opacity: 0; }
+  32% { transform: translate(-2px, -4px) scale(.7); opacity: .7; }
+  100% { transform: translate(14px, -42px) scale(1.2); opacity: 0; }
+}
+.scenic-lantern-reflection { animation: scenicReflectedLight 5.2s ease-in-out infinite alternate; }
+@keyframes scenicReflectedLight {
+  from { transform: translateX(-14px); opacity: .75; }
+  to { transform: translateX(14px); opacity: 1; }
+}
+.scenic-tent-light { animation: scenicTentLight 4s ease-in-out infinite; }
+@keyframes scenicTentLight {
+  0%, 100% { opacity: .65; }
+  42% { opacity: 1; }
+  56% { opacity: .74; }
+  73% { opacity: .91; }
+}
+.scenic-glowbug { animation: scenicWander 8s ease-in-out infinite; }
+@keyframes scenicWander {
+  0%, 100% { transform: translate(0, 0); opacity: .12; }
+  25% { transform: translate(-38px, -28px); opacity: .93; }
+  56% { transform: translate(16px, -57px); opacity: .2; }
+  82% { transform: translate(43px, -16px); opacity: .86; }
+}
+
+/* Reserve transcript space only once capture starts. */
+.scenic-record[data-record-phase="ready"] .scenic-dock {
+  width: min(358px, calc(100vw - 24px));
+  gap: 10px;
+  padding: 14px 18px;
+}
+.scenic-record[data-record-phase="ready"] .record-primary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 16px;
+  width: 100%;
+  text-align: left;
+}
+.scenic-record[data-record-phase="ready"] .record-orbit {
+  grid-row: 1 / 4;
+  width: 80px;
+}
+.scenic-record[data-record-phase="ready"] .record-primary > :not(.record-orbit) {
+  grid-column: 2;
+  margin: 0;
+}
+.scenic-record[data-record-phase="ready"] .scenic-dock-transcript {
+  min-height: 0;
+  padding-top: 10px;
+}
+.scenic-record[data-record-phase="ready"] .scenic-dock-header {
+  margin-bottom: 0;
+  align-items: baseline;
+}
+.scenic-record[data-record-phase="ready"] .scenic-dock-status {
+  font: 500 12px/1.4 var(--bk-sans);
+  letter-spacing: normal;
+  text-align: right;
+  text-transform: none;
+}
+.scenic-record[data-record-phase="ready"] .record-transcript { display: none; }
+@media (max-width: 900px) {
+  .scenic-record[data-record-phase="ready"] .scenic-dock { align-self: center; }
+}
+
+/* Keep transient details hidden when motion is disabled. SVG parents anchor
+   each animation in scene coordinates, including the mobile view boxes. */
+.scenic-leap, .scenic-impact, .scenic-spray, .scenic-falling-leaf,
+.scenic-roof-drop, .scenic-drip-ring, .scenic-meteor, .scenic-smoke {
+  opacity: 0;
+}
+
+/* The one-second arc and both splashes share a ten-second cycle. */
+.scenic-leap { animation: scenicLeap 10s linear infinite; }
+.scenic-impact { animation: scenicImpact 10s ease-out var(--impact) infinite; }
+.scenic-spray { animation: scenicSpray 10s ease-out var(--impact) infinite; }
+@keyframes scenicLeap {
+  0% { opacity: 0; transform: translate(0, 6px) rotate(-58deg); }
+  1% { opacity: 1; transform: translate(12px, -14px) rotate(-49deg); }
+  2.5% { transform: translate(29px, -33px) rotate(-34deg); }
+  5% { transform: translate(58px, -44px); }
+  7.5% { transform: translate(87px, -33px) rotate(34deg); }
+  9% { opacity: 1; transform: translate(104px, -14px) rotate(49deg); }
+  10%, 100% { opacity: 0; transform: translate(116px, 6px) rotate(58deg); }
+}
+@keyframes scenicImpact {
+  0% { opacity: .95; transform: scale(.12); }
+  15%, 100% { opacity: 0; transform: scale(1.15); }
+}
+@keyframes scenicSpray {
+  0% { opacity: 0; transform: scale(.2); }
+  1.5% { opacity: .9; transform: translateY(-5px); }
+  4%, 100% { opacity: 0; transform: translateY(6px) scale(1.4); }
+}
+.scenic-hover { animation: scenicHover 13s ease-in-out infinite; }
+.scenic-wings { animation: scenicWings .11s ease-in-out infinite alternate; }
+@keyframes scenicHover {
+  0%, 100% { transform: translate(-62px, 8px); }
+  22% { transform: translate(-47px, -5px); }
+  31% { transform: translate(61px, -51px); }
+  52% { transform: translate(68px, -44px); }
+  64% { transform: translate(4px, -18px) scaleX(-1); }
+  91% { transform: translate(-74px, 14px) scaleX(-1); }
+}
+@keyframes scenicWings { to { transform: scaleY(.28); } }
+
+.scenic-falling-leaf { animation: scenicLeafFall 12s ease-in-out infinite; }
+@keyframes scenicLeafFall {
+  0%, 82%, 100% { opacity: 0; }
+  0% { transform: rotate(-15deg); }
+  14% { opacity: .9; transform: translate(-74px, 82px) rotate(-50deg); }
+  32% { transform: translate(10px, 158px) rotate(38deg); }
+  51% { transform: translate(-96px, 259px) rotate(-32deg); }
+  70% { opacity: .8; transform: translate(-58px, 356px) rotate(24deg); }
+  82%, 100% { transform: translate(-122px, 424px) rotate(-35deg); }
+}
+.scenic-roof-drop { animation: scenicDrip 4.3s linear var(--drip-delay) infinite; }
+.scenic-drip-ring { animation: scenicDripRing 4.3s ease-out var(--drip-delay) infinite; }
+@keyframes scenicDrip {
+  0% { opacity: 0; transform: scale(.1); }
+  32% { opacity: .88; transform: scale(.8); animation-timing-function: ease-in; }
+  51% { opacity: .88; transform: translateY(var(--drop-distance)) scale(.65, 1); }
+  52%, 100% { opacity: 0; transform: translateY(var(--drop-distance)); }
+}
+@keyframes scenicDripRing {
+  0%, 50% { opacity: 0; transform: scale(.1); }
+  52% { opacity: .85; transform: scale(.2); }
+  78%, 100% { opacity: 0; transform: scale(1.12); }
+}
+
+.scenic-meteor { animation: scenicMeteor 16s linear infinite; }
+@keyframes scenicMeteor {
+  0% { opacity: 0; transform: translateX(80px) scaleX(.1); }
+  2% { opacity: .95; transform: translateX(-25px); }
+  6%, 100% { opacity: 0; transform: translateX(-235px) scaleX(.45); }
+}
+.scenic-smoke { animation: scenicSmoke 6s ease-out infinite; }
+@keyframes scenicSmoke {
+  0% { opacity: 0; transform: scale(.22); }
+  25% { opacity: .18; transform: translate(-6px, -42px) scale(.58); }
+  65% { opacity: .08; transform: translate(20px, -112px) scale(1.1); }
+  100% { opacity: 0; transform: translate(78px, -158px) scale(1.5); }
 }
 
 /* ── Reduced Motion Overrides ─────────────────────────────────────────────── */
