@@ -21,6 +21,12 @@ export async function deleteMemoirTitle(year: number): Promise<void> {
   await request(`/api/memoir/${encodeURIComponent(year)}/title`, { method: "DELETE" });
 }
 
+export function suggestMemoirBookTitles(year: number, signal: AbortSignal): Promise<{ titles: string[] }> {
+  return request(`/api/memoir/${encodeURIComponent(year)}/title-suggestions`, {
+    method: "POST", body: {}, signal,
+  }) as Promise<{ titles: string[] }>;
+}
+
 export function generateMemoirChapterTitles(
   year: number,
   { forceRefresh = false, signal }: { forceRefresh?: boolean; signal?: AbortSignal } = {}

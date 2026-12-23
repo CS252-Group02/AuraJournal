@@ -45,6 +45,7 @@ export function PrivacyPolicyPage() {
       to avoid those two suggestions. Recorded entries can prepare suggestions automatically when a valid transcript enters review,
       before you edit the fields or save the entry. You can review and change suggested metadata before saving.
       Turning off proofreading does not turn off other AI features. Generate pixel art sends journal text for processing.
+      Opening the yearbook naming screen can send a few dated excerpts to Groq to suggest a title.
       Personal photos are kept with your journal and are not sent to the artwork service.</p>
     <p>Reflection Chat sends relevant messages and selected journal excerpts to Groq. Sending the first message starts a conversation
       with journal access acknowledged. Existing conversations without access offer <strong>Continue with journals</strong>.
