@@ -164,7 +164,7 @@ function SettingsContent({ user }) {
   }
 
   return (
-    <Spread className="settings-page" leftRun={['Settings', 'Look and feel · Journaling']} rightRun={['Your data and privacy']}
+    <Spread className="settings-page" leftRun={['Settings']} rightRun={['Your data and privacy']}
       left={<>
         <h1 className="bk-h settings-title">Settings</h1>
         <Section id="settings-look" title="Look and feel">

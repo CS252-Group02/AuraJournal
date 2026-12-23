@@ -82,7 +82,7 @@ function WeekSpread({ weekKey, start, isCurrentWeek, move, content }) {
   const question=params.has('question') ? reflection.data?.questions?.[Number(params.get('question'))] || '' : '';
   function discussion(value,index) { const next=new URLSearchParams(params);next.delete('question');if(value)next.set('discuss','1');else next.delete('discuss');if(index!==undefined)next.set('question',String(index));setParams(next); }
   return (
-    <Spread className="reflection-page" leftRun={['Weekly review', weekLabel(start)]} rightRun={['Questions for you']}
+    <Spread className="reflection-page" leftRun={['Weekly review', weekLabel(start)]} rightRun={discussing ? ['Discussion'] : undefined}
       left={<>
         <header className="aj-title reflection-title">
           <h1 className="visually-hidden">Weekly recap</h1>
